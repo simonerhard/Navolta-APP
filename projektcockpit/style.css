@@ -2,3 +2,6 @@
 .hero{aspect-ratio:3 / 1;min-height:0;background-image:url('assets/projektcockpit-banner.jpg');background-size:100% 100%;padding:0}.hero>div{display:none}
 
 .sp-toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:-12px 0 22px;padding:9px 12px;background:white;border:1px solid var(--line);border-radius:8px}.sp-connect{white-space:nowrap;background:#e8f4fa;border-color:#b9d8e7}.sp-folder{white-space:nowrap;color:var(--blue);font-size:12px;text-decoration:none}.sp-folder:hover{text-decoration:underline}#sp-backup-status{font-size:12px;color:var(--muted)}
+
+#offerReview[hidden], #uploadOfferLink[hidden] { display: none; }
+#offerReview { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }

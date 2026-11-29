@@ -9,6 +9,15 @@ function projectFolder(project) {
   }
 }
 
+let documentCategory = '';
+
+function offerOptions(projectId, selected = '') {
+  return '<option value="">Ohne Angebotszuordnung</option>' + state.files
+    .filter(file => file.project === projectId && file.category === 'Angebot')
+    .map(file => `<option value="${esc(file.id)}" ${file.id === selected ? 'selected' : ''}>${esc(file.offer?.number || file.name)}</option>`)
+    .join('');
+}
+
 function renderDocuments(view) {
   const projects = state.projects.filter(project => !chosen() || project.id === chosen());
   const folders = projects.map(project => {
@@ -23,13 +32,46 @@ function renderDocuments(view) {
         <button type="button" data-project-folder="${id}">${url ? 'Ordnerlink bearbeiten' : 'Ordner verknüpfen'}</button>
       </div></article>`;
   }).join('');
-  const files = state.files.filter(match);
-  const rows = files.map(file => `<tr><td><a href="${esc(file.data)}" download="${esc(file.name)}">${esc(file.name)}</a><small>${(file.size / 1024).toFixed(0)} KB</small></td><td>${esc(projectName(file.project))}<small>${esc(parentName(file.parent))}</small></td><td><button type="button" data-file-ocr="${esc(file.id)}">Text / OCR</button> <button type="button" data-file-remove="${esc(file.id)}">Entfernen</button></td></tr>`).join('');
+  const query = $('#search').value.trim().toLowerCase();
+  const files = state.files.filter(file => (!chosen() || file.project === chosen())
+    && (!documentCategory || file.category === documentCategory)
+    && [file.name, file.category, projectName(file.project), parentName(file.parent),
+      JSON.stringify(file.offer ?? {}), state.files.find(item => item.id === file.offerId)?.offer?.number, file.text]
+      .some(value => String(value ?? '').toLowerCase().includes(query)));
+  const rows = files.map(file => {
+    const offer = file.offer;
+    const linkedOffer = file.offerId && state.files.find(item => item.id === file.offerId);
+    const linkedFiles = offer ? state.files.filter(item => item.offerId === file.id) : [];
+    const amount = [offer?.net && `${money(offer.net)} exkl. MWST`, offer?.gross && `${money(offer.gross)} inkl. MWST`].filter(Boolean).join(' · ');
+    return `<tr><td><a href="${esc(file.data)}" download="${esc(file.name)}">${esc(file.name)}</a>
+      <small>${esc(file.category || 'Sonstiges')} · ${(file.size / 1024).toFixed(0)} KB</small>
+      ${offer ? `<small>${esc([offer.number, offer.customer, offer.date && fmt(offer.date)].filter(Boolean).join(' · '))}</small>
+        ${amount ? `<small>${esc(amount)}</small>` : ''}
+        <details><summary>Offertendaten</summary><div>
+          ${[offer.projectNumber && `Projekt-Nr. ${offer.projectNumber}`, offer.customerNumber && `Kunden-Nr. ${offer.customerNumber}`, offer.reference, offer.start && offer.end && `Lieferperiode ${fmt(offer.start)}–${fmt(offer.end)}`, offer.vat && `MWST ${money(offer.vat)}`].filter(Boolean).map(detail => `<small>${esc(detail)}</small>`).join('')}
+        </div></details>
+        ${linkedFiles.length ? `<div class="files">${linkedFiles.map(item => `<a href="${esc(item.data)}" download="${esc(item.name)}">${esc(item.category)} · ${esc(item.name)}</a>`).join('')}</div>` : ''}` : ''}</td>
+      <td>${esc(projectName(file.project))}<small>${esc(parentName(file.parent))}</small>
+      ${linkedOffer ? `<small>Angebot ${esc(linkedOffer.offer?.number || linkedOffer.name)}</small>` : ''}</td>
+      <td>${offer ? `<button type="button" data-add-followup="${esc(file.id)}">+ Auftragsbestätigung / Rechnung</button> ` : ''}
+      <button type="button" data-file-ocr="${esc(file.id)}">Text / OCR</button> <button type="button" data-file-remove="${esc(file.id)}">Entfernen</button></td></tr>`;
+  }).join('');
   view.innerHTML = `<div class="note">Cockpit-Dateien werden im Browser gespeichert und sind in der JSON-Sicherung enthalten. Für Unterlagen, die das Team gemeinsam nutzt, öffne den verknüpften Ordner und lade sie dort hoch.</div>
-    <div class="grid">${folders}</div><h2>Dateien im Cockpit</h2>
+    <div class="actions"><button type="button" class="primary" id="readOfferPdf">+ Angebot als PDF einlesen</button></div>
+    <div class="grid">${folders}</div>
+    <div class="row"><h2>Dateien im Cockpit</h2>
+      <label>Dokumentart<select id="documentCategory"><option value="">Alle Dokumentarten</option>
+        ${commercialDocumentTypes.map(type => `<option>${type}</option>`).join('')}</select></label></div>
     ${rows ? `<div class="tablewrap"><table><tr><th>Dokument</th><th>Projekt / Zuordnung</th><th>Verarbeitung</th></tr>${rows}</table></div>` : '<p class="muted">Keine Dateien für diese Auswahl.</p>'}
     <a class="button" href="assets/Vorlage.docx" download>Original-Wordvorlage</a>`;
+  $('#readOfferPdf').onclick = () => showOfferImport(chosen());
+  $('#documentCategory').value = documentCategory;
+  $('#documentCategory').onchange = event => { documentCategory = event.target.value; render(); };
   for (const [selector, key, action] of [
+    ['[data-add-followup]', 'addFollowup', id => {
+      const offer = state.files.find(file => file.id === id);
+      if (offer) uploadDialog(offer.project, offer.id);
+    }],
     ['[data-project-files]', 'projectFiles', id => { $('#project').value = id; render(); }],
     ['[data-upload-project]', 'uploadProject', uploadDialog],
     ['[data-project-folder]', 'projectFolder', editProjectFolder],
@@ -73,11 +115,14 @@ function editProjectFolder(id) {
   };
 }
 
-function uploadDialog(projectId) {
+function uploadDialog(projectId, selectedOfferId = '') {
   if (!state.projects.some(project => project.id === projectId)) return;
   show(`<h2>Dateien ablegen</h2><form id="projectUploadForm">
     <label>Projekt<select name="project" required>${options(projectId)}</select></label>
+    <label>Dokumentart<select name="category"><option value="">Sonstiges</option>
+      ${commercialDocumentTypes.map(type => `<option>${type}</option>`).join('')}</select></label>
     <label>Zuordnung<select name="parent"></select></label>
+    <label id="uploadOfferLink" hidden>Angebot<select name="offerId" disabled></select></label>
     <label>Dateien<input name="documents" type="file" multiple required></label>
     <p class="muted">Bis zu 25 MB je Datei. Die Dateien werden im Cockpit gespeichert.</p>
     <p role="status" id="projectUploadStatus"></p>
@@ -85,19 +130,32 @@ function uploadDialog(projectId) {
   const form = $('#projectUploadForm');
   const projectField = form.elements.namedItem('project');
   const parentField = form.elements.namedItem('parent');
+  const categoryField = form.elements.namedItem('category');
+  const offerField = form.elements.namedItem('offerId');
+  const offerLabel = $('#uploadOfferLink');
+  if (selectedOfferId) categoryField.value = 'Auftragsbestätigung';
   const linked = [...state.tasks, ...state.entries, ...state.invoices, ...(state.materialOrders || [])];
   function updateParents() {
     parentField.innerHTML = '<option value="">Projektablage</option>' + linked
       .filter(item => item.project === projectField.value)
       .map(item => `<option value="${esc(item.id)}">${esc(item.title || item.number)}</option>`).join('');
   }
-  projectField.onchange = updateParents;
+  function updateOffers(selected = offerField.value) {
+    const canLink = ['Auftragsbestätigung', 'Rechnung'].includes(categoryField.value);
+    offerLabel.hidden = offerField.disabled = !canLink;
+    offerField.innerHTML = offerOptions(projectField.value, selected);
+  }
+  projectField.onchange = () => { updateParents(); updateOffers(); };
+  categoryField.onchange = () => updateOffers();
   updateParents();
+  updateOffers(selectedOfferId);
   form.onsubmit = async event => {
     event.preventDefault();
     const files = Array.from(form.elements.namedItem('documents').files);
     const project = projectField.value;
     const parent = parentField.value;
+    const category = categoryField.value;
+    const offerId = offerField.disabled ? '' : offerField.value;
     const status = $('#projectUploadStatus');
     const submit = form.querySelector('button');
     const tooLarge = files.find(file => file.size > 25 * 1024 * 1024);
@@ -110,18 +168,23 @@ function uploadDialog(projectId) {
     let added = [];
     try {
       added = await Promise.all(files.map(async file => ({
-        id: uid(), project, parent, name: file.name, size: file.size, type: file.type, data: await readData(file)
+        id: uid(), project, parent, category, offerId, name: file.name, size: file.size, type: file.type, data: await readData(file)
       })));
+      if (!state.projects.some(item => item.id === project)
+        || (offerId && !state.files.some(file => file.id === offerId && file.project === project))) {
+        throw Error('Das gewählte Projekt oder Angebot ist nicht mehr vorhanden.');
+      }
       state.files.push(...added);
       await save();
       $('#project').value = project;
       $('#search').value = '';
+      documentCategory = category;
       $('#modal').close();
       render();
       toast(`${added.length} ${added.length === 1 ? 'Datei abgelegt' : 'Dateien abgelegt'}.`);
-    } catch {
+    } catch (error) {
       state.files = state.files.filter(file => !added.includes(file));
-      status.textContent = 'Dateien konnten nicht gespeichert werden. Bitte erneut versuchen.';
+      status.textContent = error?.message || 'Dateien konnten nicht gespeichert werden. Bitte erneut versuchen.';
       submit.disabled = false;
     }
   };
