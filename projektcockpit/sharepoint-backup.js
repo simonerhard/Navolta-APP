@@ -1,21 +1,38 @@
 (function(){
 'use strict';
-const cfg=window.NAVOLTA_SP_CONFIG?.projectCockpit;
+// Public Microsoft Entra SPA identifiers and the Projektstatusbericht backup folder.
+const cfg = {
+ clientId: '37f518d3-a58a-4300-a806-4ed467f4ddac',
+ tenantId: '396449b5-27ff-49b4-9679-bb4df66349fb',
+ redirectUri: 'https://simonerhard.github.io/Navolta-APP/',
+ driveId: 'b!b5iR_pRghEe1DiZpZl7_Knjq7Uzrl55Cg9dOf02SExyMjj2nhbNVT7cGKmo2_qh1',
+ backupFolderId: '01L2JIA2REEEWNFD6BSRAJTILVV6KPZGCZ'
+};
 const statusEl=document.getElementById('sp-backup-status');
 const connectButton=document.getElementById('sp-connect');
-const scopes=['User.Read','Files.ReadWrite.All','Sites.ReadWrite.All'];
-const redirectUri=cfg?.redirectUri||'https://simonerhard.github.io/Navolta-APP/';
+const scopes=['Files.ReadWrite.All'];
+const {redirectUri}=cfg;
+const backupIdKey='navolta-projektcockpit-backup-id';
+let backupId;
 let client=null,account=null,readyPromise=null,latestState=null,timer=null,uploading=false,rerun=false;
 
 function status(text){if(statusEl)statusEl.textContent=text}
 function localDate(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich'}).format(new Date())}
-function filename(){return 'Navolta-Cockpit-'+localDate()+'.json'}
+function filename(){
+ if(!backupId){
+  try{backupId=localStorage.getItem(backupIdKey)}catch{}
+  if(!/^[a-f0-9]{12}$/.test(backupId||'')){
+   backupId=crypto.randomUUID().replace(/-/g,'').slice(0,12);
+   try{localStorage.setItem(backupIdKey,backupId)}catch{}
+  }
+ }
+ return 'Navolta-Cockpit-'+localDate()+'-'+backupId+'.json';
+}
 async function init(){
- if(!cfg||!window.NAVOLTA_SP_CONFIG?.clientId||!window.NAVOLTA_SP_CONFIG?.tenantId)throw Error('SharePoint-Konfiguration fehlt.');
  if(!window.msal)throw Error('Microsoft-Anmeldung konnte nicht geladen werden.');
  if(!readyPromise)readyPromise=(async()=>{
   client=new msal.PublicClientApplication({
-   auth:{clientId:window.NAVOLTA_SP_CONFIG.clientId,authority:'https://login.microsoftonline.com/'+window.NAVOLTA_SP_CONFIG.tenantId,redirectUri,navigateToLoginRequestUrl:false},
+   auth:{clientId:cfg.clientId,authority:'https://login.microsoftonline.com/'+cfg.tenantId,redirectUri,navigateToLoginRequestUrl:false},
    cache:{cacheLocation:'sessionStorage'}
   });
   await client.initialize();
@@ -53,10 +70,10 @@ function targetUrl(name,action='content'){
  const drive=encodeURIComponent(cfg.driveId),folder=encodeURIComponent(cfg.backupFolderId),file=encodeURIComponent(name);
  return 'https://graph.microsoft.com/v1.0/drives/'+drive+'/items/'+folder+':/'+file+':/'+action;
 }
-async function uploadLarge(url,blob,token){
+async function uploadLarge(url,name,blob,token){
  const session=await graph(url.replace(/\/content$/,'/createUploadSession'),{
   method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({item:{name:filename(),'@microsoft.graph.conflictBehavior':'replace'}})
+  body:JSON.stringify({item:{name,'@microsoft.graph.conflictBehavior':'replace'}})
  },token);
  const {uploadUrl}=await session.json();
  if(!uploadUrl)throw Error('SharePoint hat keine Upload-Sitzung bereitgestellt.');
@@ -64,17 +81,21 @@ async function uploadLarge(url,blob,token){
  for(let start=0;start<blob.size;start+=chunkSize){
   const end=Math.min(start+chunkSize,blob.size)-1;
   const response=await fetch(uploadUrl,{method:'PUT',headers:{'Content-Range':'bytes '+start+'-'+end+'/'+blob.size},body:blob.slice(start,end+1)});
-  if(!response.ok&&response.status!==202){let detail='';try{detail=(await response.text()).slice(0,250)}catch{}throw Error('SharePoint-Upload '+response.status+(detail?': '+detail:''))}
+  const finalChunk=end===blob.size-1;
+  if(finalChunk ? ![200,201].includes(response.status) : response.status!==202){
+   throw Error('SharePoint hat den Upload nicht bestätigt (HTTP '+response.status+').');
+  }
  }
 }
 async function uploadSnapshot(state,interactive=false){
  const token=await accessToken(interactive);
- const snapshot={schema:1,exported:new Date().toISOString(),state:JSON.parse(JSON.stringify(state))};
+ const snapshot={schema:1,exported:new Date().toISOString(),state};
  const blob=new Blob([JSON.stringify(snapshot)],{type:'application/json'});
- const url=targetUrl(filename());
+ const name=filename();
+ const url=targetUrl(name);
  if(blob.size<=3_500_000)await graph(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:blob},token);
- else await uploadLarge(url,blob,token);
- status('SharePoint-Sicherung aktuell · '+new Date().toLocaleTimeString('de-CH',{timeZone:'Europe/Zurich',hour:'2-digit',minute:'2-digit'}));
+ else await uploadLarge(url,name,blob,token);
+ status('In SharePoint gesichert · '+new Date().toLocaleTimeString('de-CH',{timeZone:'Europe/Zurich',hour:'2-digit',minute:'2-digit'}));
 }
 async function runUpload(interactive=false){
  if(!latestState)return;
@@ -99,8 +120,7 @@ async function connect(){
  status('Verbinde mit SharePoint …');
  try{
   await init();
-  if(account)await accessToken(true);
-  else await accessToken(true);
+  await accessToken(true);
   if(latestState)await runUpload(false);
   else status('SharePoint verbunden · nächste Änderung wird automatisch gesichert.');
  }catch(e){console.error('Navolta SharePoint connection:',e);status('SharePoint-Verbindung fehlgeschlagen · '+e.message)}
