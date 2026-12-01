@@ -9,6 +9,7 @@
 <script defer src="template.js"></script>
 <script defer src="pdf-lib.min.js"></script>
 <script defer src="pdf.js"></script>
+<script defer src="media.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -21,6 +22,7 @@
     <a href="#morgen"><span aria-hidden="true">☼</span> Morgenbriefing</a>
     <a href="#abend"><span aria-hidden="true">◐</span> Abendbriefing</a>
     <a href="#massnahmen"><span aria-hidden="true">☑</span> Massnahmen</a>
+    <a href="#nachweise"><span aria-hidden="true">✎</span> Fotos &amp; Unterschriften</a>
   </nav>
   <div class="profile"><span>PB</span><div><strong>Philippe Blum</strong><small>Ersteller</small></div></div>
 </aside>
@@ -70,6 +72,32 @@
   </section>
   <section id="massnahmen" class="view" hidden>
     <div class="card"><div class="card-header"><h2>4. Offene Punkte / Massnahmen</h2><button type="button" class="secondary" id="add-measure">+ Massnahme</button></div><div id="measures"></div></div>
+  </section>
+  <section id="nachweise" class="view" hidden>
+    <div class="card">
+      <div class="card-header"><div><h2>Unterschriften</h2><p>Mit dem Finger, einem Eingabestift oder der Maus direkt im Feld unterzeichnen.</p></div></div>
+      <div class="fields">
+        <div class="signature">
+          <label>Bauleiter<input data-field="leader" placeholder="Name des Bauleiters" maxlength="120"></label>
+          <canvas id="signature-leader" width="640" height="220" aria-label="Unterschriftenfeld Bauleiter"></canvas>
+          <div class="signature-actions"><span id="signature-leader-state"></span><button type="button" class="secondary" id="clear-leader">Bauleiter-Unterschrift löschen</button></div>
+        </div>
+        <div class="signature">
+          <label>Erfasser<input data-field="recorder" placeholder="Name des Erfassers" maxlength="120"></label>
+          <canvas id="signature-recorder" width="640" height="220" aria-label="Unterschriftenfeld Erfasser"></canvas>
+          <div class="signature-actions"><span id="signature-recorder-state"></span><button type="button" class="secondary" id="clear-recorder">Erfasser-Unterschrift löschen</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><h2>Fotos</h2><p>Optional. Die Fotos werden als Anhang ins PDF aufgenommen.</p></div></div>
+      <div class="media-tools">
+        <label class="secondary media-picker">Foto aufnehmen<input id="capture-photo" type="file" accept="image/*" capture="environment"></label>
+        <label class="secondary media-picker">Aus Galerie wählen<input id="select-photos" type="file" accept="image/*" multiple></label>
+      </div>
+      <p id="media-status" role="status" class="inner-note"></p>
+      <div id="photo-list" class="photo-list"></div>
+    </div>
   </section>
 </main>
 <div class="actionbar">

@@ -6,7 +6,7 @@ const logoBytes = fetch('navolta.png').then(response => {
 });
 logoBytes.catch(() => {});
 
-async function createJournalPdf(journal, date) {
+async function createJournalPdf(journal, date, media = {signatures:{},photos:[]}) {
   const {PDFDocument, StandardFonts, PageSizes, rgb} = window.PDFLib;
   const document = await PDFDocument.create();
   document.setTitle('Baujournal – Gebäude G – ' + date);
@@ -79,7 +79,7 @@ async function createJournalPdf(journal, date) {
     write(continuation ? phase.title + ' (Fortsetzung)' : phase.title, margin, 48, continuation ? 17 : 22, regular, navy);
     rule(82, blue);
     top = 91;
-    if (continuation) return;
+    if (continuation || phase.attachment) return;
     paragraph(phase.subtitle, 10, bold);
     paragraph('Projekt / Gebäude: ' + journalProject + '     Datum: ' + displayDate, 10);
     paragraph('Bauleiter: ' + (journal.leader.trim() || '____________________') + '     Monteur / Team: ' + (journal.team.trim() || '________________________'), 10);
@@ -177,6 +177,41 @@ async function createJournalPdf(journal, date) {
   heading('5. Verantwortlichkeiten');
   paragraph(template.responsibilities);
   paragraph('Bauleiter / Kürzel: ' + (journal.leaderInitials.trim() || '__________________') + '     Verantwortlicher Monteur: ' + (journal.leadInstaller.trim() || '__________________'));
+
+  if (top + 126 > 788) startPage(true);
+  heading('Unterschriften');
+  const gap = 17;
+  const box = (bodyWidth-gap)/2;
+  for (const [index,role] of ['leader','recorder'].entries()) {
+    const x = margin+index*(box+gap);
+    const title = role === 'leader' ? 'Bauleiter' : 'Erfasser';
+    const name = role === 'leader' ? journal.leader : (journal.recorder ?? journalAuthor);
+    write(title,x,top,10,bold,navy);
+    const labelLines = wrap(name.trim(),box,9,regular).slice(0,2);
+    labelLines.forEach((line,i)=>write(line,x,top+14+i*11,9));
+    const signatureY = height-top-99;
+    page.drawRectangle({x,y:signatureY,width:box,height:60,borderColor:navy,borderWidth:.55});
+    if (media.signatures[role]) {
+      const signature = await document.embedPng(media.signatures[role]);
+      const dimensions = signature.scaleToFit(box-8,54);
+      page.drawImage(signature,{x:x+(box-dimensions.width)/2,y:signatureY+(60-dimensions.height)/2,...dimensions});
+    }
+  }
+
+  if (media.photos.length) {
+    phase = {title:'Fotodokumentation',attachment:true};
+    for (const [index,data] of media.photos.entries()) {
+      if (index%2 === 0) {
+        startPage();
+        paragraph('Projekt / Gebäude: '+journalProject+'     Datum: '+displayDate,10);
+      }
+      const photo = await document.embedJpg(data);
+      const blockTop = 122+(index%2)*328;
+      const dimensions = photo.scaleToFit(bodyWidth,290);
+      write('Foto '+(index+1),margin,blockTop,12,bold,navy);
+      page.drawImage(photo,{x:margin+(bodyWidth-dimensions.width)/2,y:height-blockTop-22-dimensions.height,...dimensions});
+    }
+  }
 
   const pages = document.getPages();
   pages.forEach((item,index)=>{

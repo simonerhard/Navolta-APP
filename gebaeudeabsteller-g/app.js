@@ -5,9 +5,10 @@ const views = {
   uebersicht: ['Tagesübersicht','Gebäudeabsteller G · Bauleitung Elektro'],
   morgen: ['Morgenbriefing','10 Minuten vor Arbeitsbeginn'],
   abend: ['Abendbriefing','10 Minuten vor Arbeitsende'],
-  massnahmen: ['Massnahmen','Offene Punkte, Zuständigkeiten und Termine']
+  massnahmen: ['Massnahmen','Offene Punkte, Zuständigkeiten und Termine'],
+  nachweise: ['Fotos & Unterschriften','Visierung und Fotodokumentation zum Tagesjournal']
 };
-const emptyJournal = () => ({leader:'',team:'',today:'',tomorrow:'',leaderInitials:'',leadInstaller:'',morning:{},evening:{},measures:[]});
+const emptyJournal = () => ({leader:'',recorder:journalAuthor,team:'',today:'',tomorrow:'',leaderInitials:'',leadInstaller:'',morning:{},evening:{},measures:[]});
 const $ = id => document.getElementById(id);
 const dateInput = $('journal-date');
 const dateFormatting = new Intl.DateTimeFormat('de-CH',{dateStyle:'full',timeZone:'Europe/Zurich'});
@@ -26,6 +27,9 @@ let pdfVersion = 0;
 let pendingPdf;
 let pdfTimer;
 let currentPdf;
+let mediaReady = false;
+let mediaBusy = false;
+let journalMedia = emptyMedia();
 let handlingPdf = false;
 
 function element(tag, props = {}, ...children) {
@@ -140,8 +144,9 @@ function renderMeasures() {
 }
 
 function loadJournal(date) {
+  if (mediaBusy) return;
   activeDate = date;
-  journal = journals[date] || emptyJournal();
+  journal = {...emptyJournal(), ...journals[date]};
   dateInput.value = date;
   $('today-label').textContent = dateLabel(date);
   $('save-status').textContent = journals[date] ? 'Lokal gespeichert' : 'Neues Journal';
@@ -151,6 +156,7 @@ function loadJournal(date) {
   renderChecks('evening');
   renderMeasures();
   refreshSummary();
+  loadJournalMedia(date);
   invalidatePdf();
 }
 
@@ -162,14 +168,14 @@ function invalidatePdf() {
   clearTimeout(pdfTimer);
   // Mobile Safari requires a share call within the original button gesture.
   // Prebuilding the file lets the handler open the share sheet immediately.
-  pdfTimer = setTimeout(()=>preparePdf().catch(()=>{}),250);
+  if (mediaReady && !mediaBusy) pdfTimer = setTimeout(()=>preparePdf().catch(()=>{}),250);
 }
 
 function preparePdf() {
   if (currentPdf) return Promise.resolve(currentPdf);
   if (pendingPdf) return pendingPdf;
   const version = pdfVersion;
-  pendingPdf = createJournalPdf(JSON.parse(JSON.stringify(journal)),activeDate)
+  pendingPdf = createJournalPdf(JSON.parse(JSON.stringify(journal)),activeDate,structuredClone(journalMedia))
     .then(file => {
       if (version === pdfVersion) currentPdf = file;
       return file;
@@ -190,6 +196,10 @@ function download(file) {
 
 async function pdfAction(share) {
   if (handlingPdf) return;
+  if (!mediaReady || mediaBusy) {
+    $('action-status').textContent = 'Fotos und Unterschriften werden verarbeitet. Bitte warte kurz.';
+    return;
+  }
   handlingPdf = true;
   const version = pdfVersion;
   const status = $('action-status');
@@ -237,6 +247,7 @@ $('responsibilities').textContent = template.responsibilities;
 document.querySelectorAll('[data-field]').forEach(field=>{
   field.addEventListener('input',()=>{
     journal[field.dataset.field] = field.value;
+    document.querySelectorAll('[data-field="'+field.dataset.field+'"]').forEach(peer=>{if (peer !== field) peer.value = field.value;});
     save();
   });
 });
@@ -253,5 +264,6 @@ $('add-measure').addEventListener('click',()=>{
 $('download').addEventListener('click',()=>pdfAction(false));
 $('share').addEventListener('click',()=>pdfAction(true));
 window.addEventListener('hashchange',navigate);
+initMedia();
 loadJournal(localDay);
 navigate();
