@@ -107,3 +107,12 @@ dialog::backdrop{background:#10263791}
 .photo-list .remove{padding:5px 0}
 @media(max-width:790px){nav{flex-wrap:wrap}}
 @media(max-width:550px){.media-tools,.photo-list{padding-left:13px;padding-right:13px}.photo-list{grid-template-columns:repeat(auto-fill,minmax(125px,1fr))}}
+.profile div{min-width:0;overflow-wrap:anywhere}
+.topbar .header-tools{justify-content:flex-end;gap:11px}
+.topbar .header-tools img{max-width:none;width:clamp(90px,15vw,154px);height:auto}
+#open-guide{min-height:36px;padding:6px 10px}
+#guide-dialog{max-width:590px;max-height:calc(100dvh - 32px);overflow:auto}
+#guide-dialog h2{font-size:1.3rem}
+#guide-dialog ol{padding-inline-start:22px;margin-block:16px}
+#guide-dialog li{margin-block:12px;line-height:1.45}
+#guide-dialog p{color:var(--muted);font-size:.9rem;line-height:1.45;margin-bottom:0}

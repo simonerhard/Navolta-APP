@@ -8,7 +8,7 @@ const views = {
   massnahmen: ['Massnahmen','Offene Punkte, Zuständigkeiten und Termine'],
   nachweise: ['Fotos & Unterschriften','Visierung und Fotodokumentation zum Tagesjournal']
 };
-const emptyJournal = () => ({leader:'',recorder:journalAuthor,team:'',today:'',tomorrow:'',leaderInitials:'',leadInstaller:'',morning:{},evening:{},measures:[]});
+const emptyJournal = () => ({leader:'',recorder:'',team:'',today:'',tomorrow:'',leaderInitials:'',leadInstaller:'',morning:{},evening:{},measures:[]});
 const $ = id => document.getElementById(id);
 const dateInput = $('journal-date');
 const dateFormatting = new Intl.DateTimeFormat('de-CH',{dateStyle:'full',timeZone:'Europe/Zurich'});
@@ -50,6 +50,7 @@ function save() {
     $('action-status').textContent = 'Lokale Speicherung fehlgeschlagen. Sichere die Angaben als PDF.';
   }
   refreshSummary();
+  showCreator();
   invalidatePdf();
 }
 
@@ -143,10 +144,17 @@ function renderMeasures() {
   list.replaceChildren(...measures);
 }
 
+function showCreator() {
+  const name = journal.recorder.trim();
+  $('creator-name').textContent = name || 'Ersteller offen';
+  $('creator-initials').textContent = name.split(/\s+/).slice(0,2).map(part=>Array.from(part)[0] || '').join('').toUpperCase() || '—';
+}
+
 function loadJournal(date) {
   if (mediaBusy) return;
   activeDate = date;
-  journal = {...emptyJournal(), ...journals[date]};
+  const saved = journals[date];
+  journal = {...emptyJournal(), ...(saved && {recorder:'Philippe Blum', ...saved})};
   dateInput.value = date;
   $('today-label').textContent = dateLabel(date);
   $('save-status').textContent = journals[date] ? 'Lokal gespeichert' : 'Neues Journal';
@@ -156,6 +164,7 @@ function loadJournal(date) {
   renderChecks('evening');
   renderMeasures();
   refreshSummary();
+  showCreator();
   loadJournalMedia(date);
   invalidatePdf();
 }
@@ -264,6 +273,7 @@ $('add-measure').addEventListener('click',()=>{
 $('download').addEventListener('click',()=>pdfAction(false));
 $('share').addEventListener('click',()=>pdfAction(true));
 window.addEventListener('hashchange',navigate);
+$('open-guide').addEventListener('click',()=>$('guide-dialog').showModal());
 initMedia();
 loadJournal(localDay);
 navigate();

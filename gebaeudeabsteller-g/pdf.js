@@ -1,4 +1,3 @@
-const journalAuthor = 'Philippe Blum';
 const journalProject = 'Absteller Gebäude G';
 const logoBytes = fetch('navolta.png').then(response => {
   if (!response.ok) throw new Error('Das Navolta-Logo konnte nicht geladen werden.');
@@ -10,7 +9,8 @@ async function createJournalPdf(journal, date, media = {signatures:{},photos:[]}
   const {PDFDocument, StandardFonts, PageSizes, rgb} = window.PDFLib;
   const document = await PDFDocument.create();
   document.setTitle('Baujournal – Gebäude G – ' + date);
-  document.setAuthor(journalAuthor);
+  const author = journal.recorder?.trim() || '';
+  if (author) document.setAuthor(author);
   document.setCreator('Navolta | Gebäudeabsteller G');
   const regular = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
@@ -185,7 +185,7 @@ async function createJournalPdf(journal, date, media = {signatures:{},photos:[]}
   for (const [index,role] of ['leader','recorder'].entries()) {
     const x = margin+index*(box+gap);
     const title = role === 'leader' ? 'Bauleiter' : 'Erfasser';
-    const name = role === 'leader' ? journal.leader : (journal.recorder ?? journalAuthor);
+    const name = role === 'leader' ? journal.leader : author;
     write(title,x,top,10,bold,navy);
     const labelLines = wrap(name.trim(),box,9,regular).slice(0,2);
     labelLines.forEach((line,i)=>write(line,x,top+14+i*11,9));
@@ -217,9 +217,11 @@ async function createJournalPdf(journal, date, media = {signatures:{},photos:[]}
   pages.forEach((item,index)=>{
     page=item;
     rule(802,blue);
-    write('Ersteller: '+journalAuthor,margin,810,9,regular,navy);
     const numbering='Seite '+(index+1)+' / '+pages.length;
-    write(numbering,width-margin-regular.widthOfTextAtSize(numbering,9),810,9,regular,navy);
+    const numberWidth=regular.widthOfTextAtSize(numbering,9);
+    const creatorLines=wrap('Ersteller: '+(author || '____________________'),bodyWidth-numberWidth-12,9,regular);
+    creatorLines.forEach((line,lineIndex)=>write(line,margin,807+10*lineIndex,9,regular,navy));
+    write(numbering,width-margin-numberWidth,807,9,regular,navy);
   });
   const bytes = await document.save();
   return new File([bytes], 'Baujournal_Gebaeude_G_'+date+'.pdf', {type:'application/pdf'});
