@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#132d3e">
+<title>Gebäudeabsteller G · Navolta</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="template.js"></script>
+<script defer src="pdf-lib.min.js"></script>
+<script defer src="pdf.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <a href="#uebersicht" class="brand"><span class="monogram">N<span></span></span><span>Navolta<span class="brand-sub">Bauleitung Elektro</span></span></a>
+  <div class="project"><span class="building">G</span><div><strong>Gebäude G</strong><span>Gebäudeabsteller</span></div></div>
+  <nav aria-label="Tagesjournal">
+    <a href="#uebersicht" aria-current="page"><span aria-hidden="true">▦</span> Übersicht</a>
+    <a href="#morgen"><span aria-hidden="true">☼</span> Morgenbriefing</a>
+    <a href="#abend"><span aria-hidden="true">◐</span> Abendbriefing</a>
+    <a href="#massnahmen"><span aria-hidden="true">☑</span> Massnahmen</a>
+  </nav>
+  <div class="profile"><span>PB</span><div><strong>Philippe Blum</strong><small>Ersteller</small></div></div>
+</aside>
+<div class="workspace">
+<header class="topbar"><div><strong>Baujournal</strong><span class="top-project">Gebäude G</span></div><img src="navolta.png" alt="Navolta AG" width="154" height="36"></header>
+<main id="main">
+  <div class="pagehead">
+    <div><p class="context" id="today-label"></p><h1 id="view-title">Tagesübersicht</h1><p id="view-description">Gebäudeabsteller G · Bauleitung Elektro</p></div>
+    <div class="date-box"><label for="journal-date">Journaldatum</label><input type="date" id="journal-date" required></div>
+  </div>
+  <section id="uebersicht" class="view">
+    <div class="metrics">
+      <a href="#morgen" class="metric"><span class="tile-icon" aria-hidden="true">☼</span><div><h2>Morgenbriefing</h2><p id="morning-progress"></p></div><progress id="morning-bar" aria-label="Fortschritt Morgenbriefing"></progress></a>
+      <a href="#abend" class="metric"><span class="tile-icon teal" aria-hidden="true">◐</span><div><h2>Abendbriefing</h2><p id="evening-progress"></p></div><progress id="evening-bar" aria-label="Fortschritt Abendbriefing"></progress></a>
+      <a href="#massnahmen" class="metric"><span class="tile-icon amber" aria-hidden="true">☑</span><div><h2>Offene Massnahmen</h2><p id="measures-progress"></p></div></a>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><h2>Angaben zum Baujournal</h2><p>Projekt, Bauleitung und ausführendes Team</p></div><span id="save-status" role="status"></span></div>
+      <div class="fields">
+        <label>Projekt / Gebäude<input value="Absteller Gebäude G" readonly></label>
+        <label>Ersteller<input value="Philippe Blum" readonly></label>
+        <label>Bauleiter<input data-field="leader" placeholder="Name eingeben" maxlength="120"></label>
+        <label>Monteur / Team<input data-field="team" placeholder="Namen oder Team eingeben" maxlength="160"></label>
+      </div>
+    </div>
+    <div class="card history">
+      <div class="card-header"><div><h2>Gespeicherte Journale</h2><p>Auf diesem Gerät und in diesem Browser verfügbar</p></div></div>
+      <div id="history-list"></div>
+    </div>
+  </section>
+  <section id="morgen" class="view" hidden>
+    <p id="morning-note" class="callout"></p>
+    <div class="card"><div class="card-header"><h2>1. Arbeitsplanung und Freigaben</h2></div><div id="morning-checks"></div></div>
+    <div class="card">
+      <div class="card-header"><h2>2. Geplante Arbeiten</h2></div>
+      <div class="fields"><label>Heute<textarea data-field="today" rows="5" placeholder="Arbeiten und Zuständigkeiten erfassen"></textarea></label><label>Morgen<textarea data-field="tomorrow" rows="5" placeholder="Arbeiten für morgen erfassen"></textarea></label></div>
+    </div>
+    <p id="principle" class="callout"></p>
+  </section>
+  <section id="abend" class="view" hidden>
+    <div class="card"><div class="card-header"><h2>3. Tagesabschluss und Vorbereitung</h2></div><div id="evening-checks"></div></div>
+    <div class="card">
+      <div class="card-header"><h2>5. Verantwortlichkeiten</h2></div>
+      <p class="inner-note" id="responsibilities"></p>
+      <div class="fields"><label>Bauleiter / Kürzel<input data-field="leaderInitials" maxlength="120"></label><label>Verantwortlicher Monteur<input data-field="leadInstaller" maxlength="120"></label></div>
+    </div>
+  </section>
+  <section id="massnahmen" class="view" hidden>
+    <div class="card"><div class="card-header"><h2>4. Offene Punkte / Massnahmen</h2><button type="button" class="secondary" id="add-measure">+ Massnahme</button></div><div id="measures"></div></div>
+  </section>
+</main>
+<div class="actionbar">
+  <div class="actionnote" id="action-status" role="status">PDF mit Morgenbriefing, Abendbriefing und Massnahmen</div>
+  <div class="actions"><button type="button" class="secondary" id="download">PDF generieren</button><button type="button" class="primary" id="share">Per WhatsApp teilen</button></div>
+</div>
+</div>
+</div>
+<dialog id="share-dialog"><form method="dialog"><button class="close" aria-label="Schliessen">×</button></form><h2>PDF in WhatsApp senden</h2><p>Öffne den gewünschten Chat in WhatsApp und füge das heruntergeladene PDF als Dokument hinzu.</p><div class="actions"><a class="primary" href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">WhatsApp Web öffnen</a></div></dialog>
+</body>
+</html>
