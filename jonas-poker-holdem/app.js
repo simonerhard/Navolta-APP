@@ -242,7 +242,6 @@ function enter(venue) {
   seats=table.players.slice(1).map(p=>buildSeat(p,venue));
   el('opponents').replaceChildren(...seats.map(seat=>seat.node));
   layoutSeats();
-  selectView(null);
   stopTrick();
   resetPeek();
   lastBoard='';
@@ -285,12 +284,6 @@ function buildSeat(p,venue) {
   node.classList.add('has-body');
   node.dataset.character=p.name.toLowerCase();
   portrait.dataset.image=bodySource;
-  if(p.name==='Simon' || p.name==='Fitim') {
-    const smoke=make('span','smoke','');
-    smoke.setAttribute('aria-hidden','true');
-    smoke.append(make('i','',''),make('i','',''),make('i','',''));
-    portrait.append(smoke);
-  }
   const gesture=document.createElement('img');
   gesture.alt='';
   gesture.className='gesture';
@@ -298,20 +291,15 @@ function buildSeat(p,venue) {
   portrait.append(gesture);
   const tag=make('div','tag','');
   const name=make('b','','');
-  const choose=make('button','choose-seat','');
-  choose.type='button';
-  choose.setAttribute('aria-label',p.name+' ansehen');
-  choose.onclick=()=>selectView(p.i);
-  choose.append(name);
   const dealer=make('span','dealer-token','D');
   dealer.setAttribute('aria-label','Dealer-Button');
   dealer.hidden=true;
   const stack=make('span','','');
   const last=make('span','','');
-  tag.append(choose,dealer,stack,last);
+  tag.append(name,dealer,stack,last);
   const cards=make('div','cards','');
   node.append(portrait,tag,cards);
-  return {node,name,stack,last,cards,dealer,choose,cardKey:'',actionKey:''};
+  return {node,name,stack,last,cards,dealer,cardKey:'',actionKey:''};
 }
 function updateSeat(seat,p) {
   const active=table.actor===p.i;
@@ -358,6 +346,7 @@ function replaceCardsIfChanged(node,cards,slots,previous) {
   return key;
 }
 function render() {
+  syncLook();
   const hero=table.players[0];
   const unlockedNow=recordWin();
   const awardId=table.venue.id;
@@ -564,7 +553,8 @@ let viewX=0;
 let viewY=0;
 let lookDrag=null;
 let viewedPerson=null;
-let sightOrder=[];
+const lookModeKey='navolta-poker-look-v1';
+let followTurn=readStored(lookModeKey)==='turn';
 const ring={
   4:[[14,57],[29,34],[71,34],[86,57]],
   5:[[13,59],[17,43],[30,33],[71,34],[87,59]],
@@ -572,43 +562,40 @@ const ring={
 };
 function layoutSeats() {
   const positions=ring[seats.length];
-  const left=[];
-  const right=[];
   seats.forEach((seat,i)=>{
     const [x,y]=positions[i];
     seat.node.style.setProperty('--seat-x',x+'%');
     seat.node.style.setProperty('--seat-y',y+'%');
     seat.node.style.setProperty('--seat-depth',((y-30)/40).toFixed(3));
-    (x<50?left:right).push(i+1);
   });
-  sightOrder=[...left,'dealer',...right,0];
 }
-function selectView(person) {
+function hasSeat(player) {
+  return player.stack>0 || (!table.done && player.cards.length>0);
+}
+function syncLook() {
+  if(!table) return;
+  const person=followTurn?(shuffling?'dealer':table.done || table.actor<0?null:table.actor):null;
+  if(viewedPerson!==person) applyLook(0,0);
   viewedPerson=person;
-  const scene=el('scene');
-  scene.dataset.view=person===null?'overview':person==='dealer'?'dealer':person===0?'hero':'player';
+  el('scene').dataset.view=person===null?'overview':person==='dealer'?'dealer':person===0?'hero':'player';
   for(const [i,seat] of seats.entries()) {
-    const visible=person===null || person===i+1;
-    seat.node.hidden=!visible;
-    seat.choose.setAttribute('aria-pressed',String(person===i+1));
+    const player=table.players[i+1];
+    seat.node.hidden=!(hasSeat(player) && (person===null || person===player.i));
   }
   el('dealerSeat').hidden=person!==null && person!=='dealer';
   el('viewHero').hidden=person!==null && person!==0;
-  el('lookOverview').disabled=person===null;
-  el('lookLabel').textContent=person===null?'Tischübersicht':person==='dealer'?'Dealerin':table.players[person].name;
-  applyLook(0,0);
+  el('lookOverview').setAttribute('aria-pressed',String(!followTurn));
+  el('lookTurn').setAttribute('aria-pressed',String(followTurn));
+  const label=!followTurn?'Tischübersicht':shuffling?'Dealerin teilt aus':person===null?'Hand beendet':'Am Zug: '+table.players[person].name;
+  if(el('lookLabel').textContent!==label) el('lookLabel').textContent=label;
 }
-function lookAround(step) {
-  if(!sightOrder.length) return;
-  const at=sightOrder.indexOf(viewedPerson);
-  const next=at<0?(step>0?0:sightOrder.length-1):(at+step+sightOrder.length)%sightOrder.length;
-  selectView(sightOrder[next]);
+function setLookMode(follow) {
+  followTurn=follow;
+  try {localStorage.setItem(lookModeKey,JSON.stringify(follow?'turn':'overview'));} catch {}
+  syncLook();
 }
-el('viewDealer').onclick=()=>selectView('dealer');
-el('viewHero').onclick=()=>selectView(0);
-el('lookPrevious').onclick=()=>lookAround(-1);
-el('lookNext').onclick=()=>lookAround(1);
-el('lookOverview').onclick=()=>selectView(null);
+el('lookOverview').onclick=()=>setLookMode(false);
+el('lookTurn').onclick=()=>setLookMode(true);
 function applyLook(x,y) {
   viewX=Math.max(-1,Math.min(1,x));
   viewY=Math.max(-1,Math.min(1,y));
@@ -632,17 +619,13 @@ look.addEventListener('pointermove',e=>{
 });
 for(const type of ['pointerup','pointercancel','lostpointercapture']) look.addEventListener(type,e=>{
   if(lookDrag?.id!==e.pointerId) return;
-  const dx=e.clientX-lookDrag.x;
-  const dy=e.clientY-lookDrag.y;
   lookDrag=null;
   look.classList.remove('looking');
-  if(type==='pointerup' && Math.abs(dx)>41 && Math.abs(dx)>Math.abs(dy)) lookAround(dx<0?1:-1);
 });
 look.addEventListener('keydown',e=>{
   if(e.target!==look) return;
-  const shifts={ArrowUp:[0,-.2],ArrowDown:[0,.2]};
-  if(e.key==='Home') {e.preventDefault();selectView(null);return;}
-  if(e.key==='ArrowLeft' || e.key==='ArrowRight') {e.preventDefault();lookAround(e.key==='ArrowLeft'?-1:1);return;}
+  const shifts={ArrowLeft:[-.2,0],ArrowRight:[.2,0],ArrowUp:[0,-.2],ArrowDown:[0,.2]};
+  if(e.key==='Home') {e.preventDefault();setLookMode(false);return;}
   const shift=shifts[e.key];
   if(!shift) return;
   e.preventDefault();

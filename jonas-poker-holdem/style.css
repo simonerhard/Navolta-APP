@@ -218,12 +218,6 @@ dd{margin:0 0 9px}
   border-radius:2px;box-shadow:0 1px 3px #1a130f8c;
 }
 .seat .card.cover::after{inset:23% 15%;background-image:url('navolta-signet.webp');background-size:80% auto}
-.smoke{position:absolute;inset:0;pointer-events:none;z-index:3}
-.smoke i{position:absolute;width:34%;height:17%;top:70%;left:65%;border-radius:50%;opacity:0;background:radial-gradient(ellipse,#eeecdd76,transparent 68%);filter:blur(2px);animation:smoke-drift 7s linear infinite}
-.smoke i:nth-child(2){animation-delay:2.25s;left:69%}
-.smoke i:nth-child(3){animation-delay:4.5s;left:62%}
-@keyframes smoke-drift{0%{opacity:0;transform:translate(0,0) scale(.45)}20%{opacity:.46}54%{opacity:.27;transform:translate(39%,-128%) scale(1.2) rotate(-22deg)}100%{opacity:0;transform:translate(89%,-320%) scale(2) rotate(22deg)}}
-@media(prefers-reduced-motion:reduce){.smoke i:first-child{opacity:.24;transform:translate(28%,-75%)}}
 .lobby-buttons{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 0}
 .intro div{min-width:0}
 #profileHeading,#profileGameName{overflow-wrap:anywhere}
@@ -253,7 +247,6 @@ dd{margin:0 0 9px}
 .seat.has-body .full-body{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 5px 5px #11120caa);transition:filter .25s}
 .seat.has-body.active .full-body{filter:drop-shadow(0 0 7px #ffda799c) drop-shadow(0 5px 5px #11120caa)}
 .seat.has-body.out .full-body{filter:saturate(.55) brightness(.7) drop-shadow(0 5px 5px #11120caa)}
-.seat.has-body .smoke{left:28%;right:25%;top:4%;bottom:42%}
 .seat.has-body .gesture{width:36%;bottom:35%;right:9%;rotate:-12deg}
 .has-characters .felt{height:45%}
 .seat.has-body[data-reaction="chips"] .portrait{animation:body-call .72s ease both}
@@ -282,7 +275,6 @@ dd{margin:0 0 9px}
 .seat.has-body:is([data-mood="smile"],[data-mood="pokerface"]) .full-body:not(.alternate-pose){display:none}
 .seat.has-body:is([data-mood="smile"],[data-mood="pokerface"]) .alternate-pose[src]{display:block}
 .seat.has-body .gesture{width:32%;right:5%;bottom:-4%}
-.seat.has-body .smoke{top:4%;bottom:11%}
 .seat.has-body[data-mood="focus"] .portrait{transform:translateY(4px) scale(1.06) rotate(-2.2deg)}
 .seat.has-body[data-mood="fold"] .portrait{transform:translateY(1px) scale(.965) rotate(2.4deg)}
 .seat.has-body[data-mood="relaxed"] .portrait{transform:translateY(-1px) scale(.98) rotate(1.5deg)}
@@ -341,7 +333,6 @@ dd{margin:0 0 9px}
 .look-controls{display:flex;align-items:center;justify-content:center;gap:7px;margin:6px 0;color:var(--light)}
 .look-controls #lookLabel{min-width:110px;text-align:center;font-weight:650;font-size:13px}
 .look-controls button{min-height:34px;min-width:36px;padding:3px 8px;font-size:13px}
-#lookPrevious,#lookNext{font-size:23px;line-height:1}
 .dealer-token,.tag .dealer-token{display:inline-grid;place-items:center;vertical-align:middle;width:17px;height:17px;margin-left:3px;border:1px solid #a99b76;border-radius:50%;background:#f5ead0;color:#282015;font-weight:900;font-size:10px;text-shadow:none}
 #scene.has-characters{height:clamp(431px,59vh,574px);isolation:isolate}
 #scene .opponents{position:absolute;display:block;inset:0;z-index:2;pointer-events:none}
@@ -351,14 +342,12 @@ dd{margin:0 0 9px}
 #scene .seat .cards{pointer-events:none;min-height:0}
 #scene .seat .card{width:16px;height:21px;font-size:12px}
 #scene .seat .full-body{mask-image:linear-gradient(#000 92%,transparent 100%)}
-.choose-seat{appearance:none;min-height:24px;max-width:100%;border:0;border-radius:3px;background:transparent;cursor:pointer;font:inherit;color:inherit;padding:0;white-space:normal;overflow-wrap:anywhere}
-.choose-seat:hover,.choose-seat:focus-visible{text-decoration:underline}
 #scene .felt{inset:34% 12% 5%;height:auto;z-index:0;display:flex;padding:min(9vh,72px) 10px 0;border-radius:47% / 37%;border:clamp(6px,.8vw,11px) solid #3f2e22;box-shadow:0 9px 0 #241a15,0 15px 25px #080707b0,inset 0 0 34px #070b087a}
 #scene .felt::before{inset:1px 6% auto;border-radius:50%}
 #scene .felt-logo{width:clamp(78px,15vw,146px)}
 #scene .felt #street{margin-bottom:3px}
 .dealer-seat{position:absolute;z-index:3;top:29%;left:50%;width:clamp(66px,10vw,108px);transform:translateX(-50%);pointer-events:none}
-.dealer-seat button{position:relative;min-height:29px;background:#19221ce8;border-radius:5px;border:1px solid #b8a77e75;color:#f1e9d1;font-size:12px;padding:4px 6px;pointer-events:auto;white-space:nowrap}
+.dealer-seat .dealer-position{display:table;margin:auto;position:relative;min-height:29px;background:#19221ce8;border-radius:5px;border:1px solid #b8a77e75;color:#f1e9d1;font-size:12px;padding:4px 6px;pointer-events:auto;white-space:nowrap}
 .dealer-seat img{position:absolute;bottom:calc(100% - 3px);left:50%;width:clamp(67px,12vw,132px);height:clamp(56px,13vh,115px);object-fit:contain;object-position:bottom;transform:translateX(-50%);filter:drop-shadow(0 3px 5px #15110ab0);animation:station-breathe 5s ease-in-out infinite;transform-origin:50% 100%;mask-image:linear-gradient(#000 90%,transparent 100%)}
 @keyframes station-breathe{50%{transform:translateX(-50%) rotate(-1.3deg) scale(1.02)}}
 #scene:is([data-view=player],[data-view=dealer]) .felt{top:50%;bottom:-8%;inset-inline:-6%;padding-top:49px}
@@ -376,7 +365,7 @@ dd{margin:0 0 9px}
   #scene .felt{inset:34% 9% 5%;padding-top:clamp(54px,8.5dvh,68px)}
   #scene .felt .card{width:clamp(29px,8.5vw,48px);height:clamp(39px,11vw,61px)}
   #scene .felt-logo{max-width:95px}
-  .dealer-seat button{font-size:10px;padding-inline:4px}
+  .dealer-seat .dealer-position{font-size:10px;padding-inline:4px}
   .dealer-seat img{width:73px;height:75px}
 }
 #giftVenue{margin:-3px 0 8px;font-weight:750;color:var(--dim)}
@@ -391,3 +380,5 @@ dd{margin:0 0 9px}
 #scene[data-view=hero] .hero-spot{top:48%;bottom:auto}
 #scene[data-view=hero] .hero-spot img{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);width:clamp(98px,24vw,164px);height:auto;aspect-ratio:1;border:2px solid #d4b77b;box-shadow:0 8px 21px #080805a6}
 #scene[data-view=hero] .felt{top:50%;bottom:-8%;inset-inline:-6%;padding-top:49px}
+
+.look-controls button[aria-pressed=true]{background:#2b3f31;border-color:var(--gold);color:#ffe1a5}

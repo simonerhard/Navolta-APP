@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101410">
 <title>Navolta Hold’em Poker</title>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=11">
 <script src="engine.js" defer></script>
-<script src="app.js?v=9" defer></script>
+<script src="app.js?v=11" defer></script>
 </head>
 <body>
 <header class="top">
@@ -48,11 +48,11 @@
       <div class="backdrop"></div>
       <div class="opponents" id="opponents"></div>
       <div class="dealer-seat" id="dealerSeat">
-        <button type="button" id="viewDealer" aria-label="Dealerin ansehen"><img src="dealer.webp" alt=""><span>Dealerin</span></button>
+        <div class="dealer-position"><img src="dealer.webp" alt=""><span>Dealerin</span></div>
       </div>
-      <button type="button" class="hero-spot" id="viewHero" aria-label="Eigenen Platz ansehen">
+      <div class="hero-spot" id="viewHero">
         <img id="heroSpotImage" src="jonas.webp" alt=""><span>Du</span><span id="heroDealer" class="dealer-token" aria-label="Dealer-Button" hidden>D</span>
-      </button>
+      </div>
       <div class="trick-view" id="trickView" hidden aria-hidden="true">
         <img src="hand.webp" alt="" class="trick-hand">
         <span class="chip trick-chip"></span><span class="chip trick-extra chip-two"></span><span class="chip trick-extra chip-three"></span>
@@ -64,11 +64,10 @@
         <img class="felt-logo" src="navolta.webp" alt="Navolta AG">
       </div>
     </div>
-    <div class="look-controls" aria-label="Blick um den Pokertisch">
-      <button type="button" id="lookPrevious" aria-label="Vorherige Person ansehen">‹</button>
+    <div class="look-controls" role="group" aria-label="Tischansicht wählen">
+      <button type="button" id="lookOverview" aria-pressed="true">Ganzer Tisch</button>
+      <button type="button" id="lookTurn" aria-pressed="false">Am Zug</button>
       <span id="lookLabel" aria-live="polite">Tischübersicht</span>
-      <button type="button" id="lookNext" aria-label="Nächste Person ansehen">›</button>
-      <button type="button" id="lookOverview">Ganzer Tisch</button>
     </div>
     <p class="table-talk" id="tableTalk"><b id="speaker"></b><span id="spoken"></span></p>
     <div class="hero">
@@ -134,7 +133,7 @@
   <p>Jede Person erhält zwei verdeckte Karten. Mit den fünf Gemeinschaftskarten bildest du die beste Hand aus fünf Karten.</p>
   <dl><dt>Check / Call</dt><dd>Schieben oder den offenen Einsatz mitgehen.</dd><dt>Bet / Raise</dt><dd>Setzen oder den bisherigen Einsatz erhöhen.</dd><dt>Fold</dt><dd>Aus der aktuellen Hand aussteigen.</dd><dt>All-in</dt><dd>Alle verbleibenden Chips setzen. Bei verschiedenen Einsätzen können Nebenpots entstehen.</dd></dl>
   <p>Halte die Karten gedrückt oder zieh sie leicht nach oben, um darunterzuschauen. Ein kurzer Tipp hebt sie an oder legt sie zurück. Wähle unter «Trick zeigen» einen Chiptrick.</p>
-  <p>Wische seitlich über den Tisch oder nutze die Pfeiltasten, um jede Person einzeln anzusehen. Tippe auf einen Namen, um direkt dorthin zu schauen. «Ganzer Tisch» zeigt wieder alle Plätze. Der D-Chip wandert mit jeder Hand zur nächsten aktiven Person. Du steigst mit gewonnenen Händen in das nächste Lokal auf.</p>
+  <p>«Ganzer Tisch» zeigt alle verbleibenden Plätze. «Am Zug» folgt dem aktuellen Spieler und zeigt beim Austeilen die Dealerin. Der D-Chip wandert mit jeder Hand weiter. Wer nach der Abrechnung keine Chips mehr hat, scheidet aus. Dein eigener Platz bleibt sichtbar.</p>
   <p>Die Chipwerte sind Spielpunkte. Jeder Tisch hat einen eigenen Spielstand, der in diesem Browser gespeichert wird.</p>
   <button id="closeRules" class="primary">Schliessen</button>
 </dialog>
