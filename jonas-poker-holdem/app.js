@@ -2,12 +2,12 @@
 
 const el=id=>document.getElementById(id);
 const venues=[
-  {id:'club',title:'Altstadt Club',sb:5,bb:10,stack:500,chip:'#a83c3d',felt:'#164334',room:'club.webp',style:-.055,names:['Jonas','Maya','Kenji','Rafael'],photos:['maya.webp','kenji.webp','rafael.webp']},
-  {id:'rhein',title:'Rheinlounge',sb:10,bb:20,stack:1000,chip:'#285c9a',felt:'#63282c',room:'rhein.webp',style:.015,names:['Jonas','Maya','Simon','Rafael'],photos:['maya.webp','gastgeber.webp','rafael.webp']},
-  {id:'deck',title:'Skydeck Basel',sb:25,bb:50,stack:2500,chip:'#69399c',felt:'#223c66',room:'skydeck.webp',style:.075,names:['Jonas','Maya','Kenji','Michelle'],photos:['maya.webp','kenji.webp','michelle.webp']},
+  {id:'club',title:'Altstadt Club',sb:5,bb:10,stack:500,chip:'#a83c3d',felt:'#164334',room:'altstadt-room.webp',style:-.055,names:['Jonas','Fitim'],photos:['fitim.webp']},
+  {id:'rhein',title:'Rheinlounge',sb:10,bb:20,stack:1000,chip:'#285c9a',felt:'#63282c',room:'rhein.webp',style:.015,names:['Jonas','Fitim','Simon'],photos:['fitim.webp','gastgeber.webp']},
+  {id:'deck',title:'Skydeck Basel',sb:25,bb:50,stack:2500,chip:'#69399c',felt:'#223c66',room:'skydeck.webp',style:.075,names:['Jonas','Simon','Fitim','Michelle'],photos:['gastgeber.webp','fitim.webp','michelle.webp']},
   {id:'terrasse',title:'Final-Lounge',sb:15,bb:30,stack:1500,chip:'#985b24',felt:'#40372b',room:'final-lounge.webp',style:.04,names:['Jonas','Simon','Fitim','Michelle'],photos:['gastgeber.webp','fitim.webp','michelle.webp']}
 ];
-const bodyPhotos={Simon:'simon-body.webp',Fitim:'fitim-body.webp',Michelle:'michelle-body.webp'};
+const bodyPhotos={Simon:'simon-seat.webp',Fitim:'fitim-seat.webp',Michelle:'michelle-seat.webp'};
 const states=new Map();
 const milestones=[2,3,4,5];
 const countedHands=new WeakMap();
@@ -195,6 +195,7 @@ function enter(venue) {
   el('scene').classList.toggle('crowded',venue.names.length>4);
   el('scene').classList.toggle('final-table',venue.id==='terrasse');
   el('scene').classList.toggle('has-characters',venue.names.slice(1).some(name=>bodyPhotos[name]));
+  el('scene').style.setProperty('--opponent-count',venue.names.length-1);
   seats=table.players.slice(1).map(p=>buildSeat(p,venue));
   el('opponents').replaceChildren(...seats.map(seat=>seat.node));
   stopTrick();
@@ -236,8 +237,15 @@ function buildSeat(p,venue) {
     body.className='full-body';
     body.src=bodySource;
     body.alt='';
-    portrait.append(body);
+    const alternate=document.createElement('img');
+    alternate.className='full-body alternate-pose';
+    alternate.alt='';
+    alternate.onload=()=>portrait.classList.add('pose-ready');
+    alternate.onerror=()=>portrait.classList.remove('pose-ready');
+    portrait.append(body,alternate);
     node.classList.add('has-body');
+    node.dataset.character=p.name.toLowerCase();
+    portrait.dataset.image=bodySource;
   }
   portrait.append(picture,blink,face);
   if(p.name==='Simon' || p.name==='Fitim') {
@@ -261,7 +269,8 @@ function buildSeat(p,venue) {
   return {node,name,stack,last,cards,cardKey:'',actionKey:''};
 }
 function updateSeat(seat,p) {
-  seat.node.classList.toggle('active',table.actor===p.i);
+  const active=table.actor===p.i;
+  seat.node.classList.toggle('active',active);
   seat.node.classList.toggle('out',p.folded);
   seat.name.textContent=(p.name==='Simon'?'Simon · Gastgeber':p.name)+(p.i===table.dealer?' · D':'');
   seat.stack.textContent=number(p.stack)+' Chips';
@@ -275,6 +284,19 @@ function updateSeat(seat,p) {
     seat.cardKey=key;
   }
   const winner=table.done && table.winners.some(w=>w.player===p);
+  const raised=/^(Bet|Raise|All-in)/.test(p.last);
+  const mood=winner?'smile':p.folded?'fold':raised?'pokerface':active?'focus':p.last==='Check'?'relaxed':'idle';
+  if(seat.node.dataset.mood!==mood) {
+    seat.node.dataset.mood=mood;
+    const portrait=seat.node.querySelector('.portrait');
+    const variant=portrait.querySelector('.alternate-pose');
+    portrait.classList.remove('pose-ready');
+    if(variant && (mood==='smile' || mood==='pokerface')) {
+      variant.src=portrait.dataset.image.replace('.webp','-'+mood+'.webp');
+    } else if(variant) {
+      variant.removeAttribute('src');
+    }
+  }
   const actionKey=[table.number,table.street,p.last,p.bet,winner].join('/');
   if(actionKey===seat.actionKey) return;
   seat.actionKey=actionKey;
@@ -667,53 +689,73 @@ function paintProfile() {
 }
 let pendingPhoto='';
 let photoRequest=0;
+let cameraRequest=0;
+let selfieStream=null;
+const selfieVideo=el('selfieVideo');
 function stagePhoto(photo) {
   pendingPhoto=photo;
   el('profilePreview').src=pendingPhoto||defaultAvatar;
 }
+function stopCamera() {
+  cameraRequest++;
+  selfieStream?.getTracks().forEach(track=>track.stop());
+  selfieStream=null;
+  selfieVideo.srcObject=null;
+  el('cameraPanel').hidden=true;
+  el('openCamera').disabled=false;
+}
 el('editProfile').onclick=()=>{
   el('profileName').value=profile.name;
   el('profilePhoto').value='';
+  el('nativeSelfie').value='';
   el('profileNotice').textContent='';
   el('saveProfile').disabled=false;
   stagePhoto(profile.photo);
   el('profileDialog').showModal();
 };
 function closeProfile() {
-  photoRequest++;
   el('profileDialog').close();
 }
 el('closeProfile').onclick=closeProfile;
-el('profileDialog').addEventListener('cancel',()=>{photoRequest++;});
+el('profileDialog').addEventListener('close',()=>{
+  photoRequest++;
+  stopCamera();
+});
+window.addEventListener('pagehide',stopCamera);
 el('removePhoto').onclick=()=>{
   photoRequest++;
+  stopCamera();
   el('profilePhoto').value='';
+  el('nativeSelfie').value='';
   el('profileNotice').textContent='';
   el('saveProfile').disabled=false;
   stagePhoto('');
 };
+function encodePhoto(source,width,height) {
+  const edge=Math.min(width,height);
+  if(!edge) throw Error('empty image');
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=256;
+  canvas.getContext('2d').drawImage(source,(width-edge)/2,(height-edge)/2,edge,edge,0,0,256,256);
+  return canvas.toDataURL('image/jpeg',.86);
+}
 function resizePhoto(file) {
   return new Promise((resolve,reject)=>{
     const url=URL.createObjectURL(file);
     const img=new Image();
     img.onload=()=>{
-      try {
-        const edge=Math.min(img.naturalWidth,img.naturalHeight);
-        if(!edge) throw Error('empty image');
-        const canvas=document.createElement('canvas');
-        canvas.width=canvas.height=256;
-        canvas.getContext('2d').drawImage(img,(img.naturalWidth-edge)/2,(img.naturalHeight-edge)/2,edge,edge,0,0,256,256);
-        resolve(canvas.toDataURL('image/jpeg',.86));
-      } catch (error) {reject(error);}
+      try {resolve(encodePhoto(img,img.naturalWidth,img.naturalHeight));}
+      catch(error) {reject(error);}
       finally {URL.revokeObjectURL(url);}
     };
     img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('unreadable image'));};
     img.src=url;
   });
 }
-el('profilePhoto').onchange=async()=>{
-  const file=el('profilePhoto').files[0];
+async function selectProfilePhoto(input) {
+  const file=input.files[0];
   if(!file) return;
+  stopCamera();
   const request=++photoRequest;
   el('profileNotice').textContent='';
   el('saveProfile').disabled=true;
@@ -725,6 +767,47 @@ el('profilePhoto').onchange=async()=>{
   } finally {
     if(request===photoRequest) el('saveProfile').disabled=false;
   }
+}
+el('choosePhoto').onclick=()=>el('profilePhoto').click();
+for(const id of ['profilePhoto','nativeSelfie']) el(id).onchange=e=>selectProfilePhoto(e.target);
+el('openCamera').onclick=async()=>{
+  if(!navigator.mediaDevices?.getUserMedia || /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+    el('nativeSelfie').value='';
+    el('nativeSelfie').click();
+    return;
+  }
+  stopCamera();
+  const request=++cameraRequest;
+  el('openCamera').disabled=true;
+  el('profileNotice').textContent='';
+  try {
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:720}},audio:false});
+    if(request!==cameraRequest || !el('profileDialog').open) {
+      stream.getTracks().forEach(track=>track.stop());
+      return;
+    }
+    selfieStream=stream;
+    selfieVideo.srcObject=stream;
+    el('cameraPanel').hidden=false;
+    await selfieVideo.play();
+  } catch {
+    if(request===cameraRequest) {
+      stopCamera();
+      el('profileNotice').textContent='Die Kamera konnte nicht geöffnet werden. Du kannst ein Foto aus deiner Mediathek wählen.';
+    }
+  }
+};
+el('closeCamera').onclick=stopCamera;
+el('takeSelfie').onclick=()=>{
+  if(!selfieVideo.videoWidth) {
+    el('profileNotice').textContent='Die Kamera startet noch.';
+    return;
+  }
+  photoRequest++;
+  el('saveProfile').disabled=false;
+  stagePhoto(encodePhoto(selfieVideo,selfieVideo.videoWidth,selfieVideo.videoHeight));
+  el('profileNotice').textContent='';
+  stopCamera();
 };
 el('profileForm').onsubmit=e=>{
   e.preventDefault();

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101410">
-<title>Jonas Poker Hold’em</title>
+<title>Navolta Hold’em Poker</title>
 <link rel="stylesheet" href="style.css">
 <script src="engine.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
 <header class="top">
-  <div class="identity"><span class="mark" aria-hidden="true">♠</span><div><b>JONAS POKER HOLD’EM</b><small>Texas Hold’em · Spielchips</small></div></div>
+  <div class="identity"><span class="mark" aria-hidden="true">♠</span><div><b>NAVOLTA HOLD’EM POKER</b><small>Texas Hold’em · Spielchips</small></div></div>
   <div class="tools"><button type="button" id="musicToggle" aria-expanded="false" aria-controls="music">Spotify</button><button type="button" id="sound" aria-pressed="false">Ton aus</button><button type="button" id="help" aria-label="Spielregeln">?</button></div>
 </header>
 <main>
@@ -84,8 +84,16 @@
     <img id="profilePreview" src="jonas.webp" alt="Vorschau des Spielerfotos">
     <label for="profileName">Name</label>
     <input id="profileName" type="text" maxlength="32" required autocomplete="off">
-    <label for="profilePhoto">Eigenes Foto</label>
-    <input id="profilePhoto" type="file" accept="image/*">
+    <div class="profile-photo-actions">
+      <button type="button" id="choosePhoto">Aus Mediathek wählen</button>
+      <button type="button" id="openCamera">Selfie aufnehmen</button>
+      <input id="profilePhoto" type="file" accept="image/*" hidden>
+      <input id="nativeSelfie" type="file" accept="image/*" capture="user" hidden>
+    </div>
+    <div id="cameraPanel" hidden>
+      <video id="selfieVideo" autoplay muted playsinline aria-label="Vorschau der Frontkamera"></video>
+      <div class="profile-actions"><button type="button" class="primary" id="takeSelfie">Foto machen</button><button type="button" id="closeCamera">Kamera schliessen</button></div>
+    </div>
     <small>Name und Foto werden in diesem Browser gespeichert.</small>
     <p id="profileNotice" role="status"></p>
     <div class="profile-actions"><button type="button" id="removePhoto">Standardbild</button><button type="button" id="closeProfile">Abbrechen</button><button type="submit" class="primary" id="saveProfile">Speichern</button></div>
