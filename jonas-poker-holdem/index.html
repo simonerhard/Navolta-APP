@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101410">
+<title>Jonas Poker Hold’em</title>
+<link rel="stylesheet" href="style.css">
+<script src="engine.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="identity"><span class="mark" aria-hidden="true">♠</span><div><b>JONAS POKER HOLD’EM</b><small>Texas Hold’em · Spielchips</small></div></div>
+  <div class="tools"><button type="button" id="musicToggle" aria-expanded="false" aria-controls="music">Spotify</button><button type="button" id="sound" aria-pressed="false">Ton aus</button><button type="button" id="help" aria-label="Spielregeln">?</button></div>
+</header>
+<main>
+  <p id="saveStateNotice" role="status" hidden></p>
+  <section id="music" class="music" hidden aria-label="Spotify">
+    <form id="musicForm">
+      <label for="musicUrl">Spotify-Link</label>
+      <input id="musicUrl" type="url" placeholder="https://open.spotify.com/playlist/…" autocomplete="off">
+      <button type="submit">Laden</button>
+    </form>
+    <p id="musicStatus" role="status"></p>
+    <div id="spotifyPlayer"></div>
+    <div class="music-links"><a id="openSpotify" target="_blank" rel="noopener noreferrer">In Spotify öffnen</a><button type="button" id="stopMusic">Player schliessen</button></div>
+  </section>
+  <section id="lobby">
+    <div class="intro"><div><p class="eyebrow">Texas Hold’em</p><h1 id="profileHeading">Jonas am Tisch.</h1><p>Gewinne Hände und spiele dich vom Altstadt Club bis in die Final-Lounge.</p><div class="lobby-buttons"><button type="button" id="continueGame" class="primary"></button><button type="button" id="editProfile">Spielerprofil</button><button type="button" id="openTransfer">Spielstand übertragen</button></div></div><img class="lobby-jonas" id="profileLobbyImage" src="jonas.webp" alt="Jonas"></div>
+    <h2>Deine Karriere</h2><p class="career-summary" id="careerSummary"></p>
+    <div class="venues" id="venues"></div>
+    <p class="sponsor-line"><img src="navolta.webp" alt="Navolta AG"> Hauptsponsor</p>
+  </section>
+  <section id="game" hidden aria-label="Pokertisch">
+    <div class="gamebar"><button type="button" id="back">Lokale</button><div><b id="venueTitle"></b><small id="blinds"></small></div><div class="game-controls"><b id="hand"></b><button type="button" id="voice" aria-pressed="false">Stimmen aus</button></div></div>
+    <div class="scene" id="scene" tabindex="0" aria-label="Blick am Tisch. Ziehen oder Pfeiltasten verwenden.">
+      <button type="button" class="look-reset" id="lookReset" aria-label="Blick zentrieren" title="Blick zentrieren">◎</button>
+      <div class="dealer" id="dealer" hidden aria-hidden="true">
+        <img src="dealer.webp" alt="" class="dealer-person">
+        <div class="dealer-mat">
+          <img src="hand.webp" alt="" class="dealer-hand hand-l"><img src="hand.webp" alt="" class="dealer-hand hand-r">
+          <div class="packet packet-l"></div><div class="packet packet-r"></div>
+          <div class="deal-flight"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <span id="dealerCaption">Dealer mischt</span>
+      </div>
+      <div class="backdrop"></div>
+      <div class="opponents" id="opponents"></div>
+      <div class="trick-view" id="trickView" hidden aria-hidden="true">
+        <img src="hand.webp" alt="" class="trick-hand">
+        <span class="chip trick-chip"></span><span class="chip trick-extra chip-two"></span><span class="chip trick-extra chip-three"></span>
+      </div>
+      <div class="felt">
+        <div class="pot"><span id="potChip" class="chip" aria-hidden="true"></span><span id="pot"></span></div>
+        <div class="cards" id="board" aria-label="Gemeinschaftskarten"></div>
+        <p id="street"></p>
+        <img class="felt-logo" src="navolta.webp" alt="Navolta AG">
+      </div>
+    </div>
+    <p class="table-talk" id="tableTalk"><b id="speaker"></b><span id="spoken"></span></p>
+    <div class="hero">
+      <img id="profileGameImage" src="jonas.webp" alt="">
+      <div><b><span id="profileGameName">Jonas</span> <span class="pro">PROFI</span></b><small id="heroStack"></small></div>
+      <div class="tricks"><label class="sr-only" for="trickChoice">Chiptrick auswählen</label>
+        <select id="trickChoice"><option value="roll">Fingerrolle</option><option value="flip">Chip-Flip</option><option value="fan">Chipfächer</option><option value="stack">Stapelwechsel</option></select>
+        <button type="button" id="trick">Trick zeigen</button></div>
+      <button type="button" id="peek" aria-pressed="false" aria-label="Karten anheben">
+        <span class="cards" id="pocket" aria-hidden="true"></span>
+        <span class="peek-label">Karten anheben</span>
+      </button>
+    </div>
+    <div class="console">
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="betLine" hidden><label for="bet">Gesamteinsatz dieser Runde</label><output id="amount" for="bet"></output><input id="bet" type="range" step="1"></div>
+      <div class="actions" id="actions" hidden><button id="fold">Fold</button><button id="call">Check</button><button id="raise">Raise</button></div>
+      <div class="round-end"><button id="next" class="primary" hidden>Nächste Hand</button><button id="promote" hidden>Zum nächsten Tisch</button></div>
+    </div>
+  </section>
+</main>
+<dialog id="profileDialog">
+  <form id="profileForm">
+    <h2>Spielerprofil</h2>
+    <img id="profilePreview" src="jonas.webp" alt="Vorschau des Spielerfotos">
+    <label for="profileName">Name</label>
+    <input id="profileName" type="text" maxlength="32" required autocomplete="off">
+    <label for="profilePhoto">Eigenes Foto</label>
+    <input id="profilePhoto" type="file" accept="image/*">
+    <small>Name und Foto werden in diesem Browser gespeichert.</small>
+    <p id="profileNotice" role="status"></p>
+    <div class="profile-actions"><button type="button" id="removePhoto">Standardbild</button><button type="button" id="closeProfile">Abbrechen</button><button type="submit" class="primary" id="saveProfile">Speichern</button></div>
+  </form>
+</dialog>
+<dialog id="transferDialog">
+  <h2>Spielstand übertragen</h2>
+  <p>Kopiere den Spielstand und füge ihn auf der anderen Spielseite über dieselbe Funktion ein. Der Code enthält deinen Fortschritt und dein Spielerprofil.</p>
+  <label for="transferText">Spielstand</label>
+  <textarea id="transferText" rows="5" spellcheck="false"></textarea>
+  <p id="transferStatus" role="status"></p>
+  <div class="profile-actions"><button type="button" id="exportTransfer">Kopieren</button><button type="button" id="importTransfer" class="primary">Übernehmen</button><button type="button" id="closeTransfer">Schliessen</button></div>
+</dialog>
+<dialog id="rules">
+  <h2>Texas Hold’em</h2>
+  <p>Jede Person erhält zwei verdeckte Karten. Mit den fünf Gemeinschaftskarten bildest du die beste Hand aus fünf Karten.</p>
+  <dl><dt>Check / Call</dt><dd>Schieben oder den offenen Einsatz mitgehen.</dd><dt>Bet / Raise</dt><dd>Setzen oder den bisherigen Einsatz erhöhen.</dd><dt>Fold</dt><dd>Aus der aktuellen Hand aussteigen.</dd><dt>All-in</dt><dd>Alle verbleibenden Chips setzen. Bei verschiedenen Einsätzen können Nebenpots entstehen.</dd></dl>
+  <p>Halte die Karten gedrückt oder zieh sie leicht nach oben, um darunterzuschauen. Ein kurzer Tipp hebt sie an oder legt sie zurück. Wähle unter «Trick zeigen» einen Chiptrick.</p>
+  <p>Ziehe auf dem Tischbild, um den Kopf zu drehen. ◎ zentriert deinen Blick. Du steigst mit gewonnenen Händen in das nächste Lokal auf.</p>
+  <p>Die Chipwerte sind Spielpunkte. Jeder Tisch hat einen eigenen Spielstand, der in diesem Browser gespeichert wird.</p>
+  <button id="closeRules" class="primary">Schliessen</button>
+</dialog>
+</body>
+</html>
