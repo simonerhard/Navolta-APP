@@ -491,7 +491,7 @@ function schedule() {
     tone(table.done && table.winners.some(w=>w.player.i===0)?'win':'chips');
     render();
     schedule();
-  },540+Math.round(Math.random()*370));
+  },3000+Math.round(Math.random()*2000));
 }
 function showPocket(open) {
   lifted=open && pocketCards.length>0;
