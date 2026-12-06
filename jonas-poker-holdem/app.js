@@ -1,15 +1,16 @@
 'use strict';
 
 const el=id=>document.getElementById(id);
+const guests=['Maya','Kenji','Rafael'];
 const venues=[
-  {id:'club',title:'Altstadt Club',sb:5,bb:10,stack:500,chip:'#a83c3d',felt:'#164334',room:'altstadt-room.webp',style:-.055,names:['Jonas','Fitim'],photos:['fitim.webp']},
-  {id:'rhein',title:'Rheinlounge',sb:10,bb:20,stack:1000,chip:'#285c9a',felt:'#63282c',room:'rhein.webp',style:.015,names:['Jonas','Fitim','Simon'],photos:['fitim.webp','gastgeber.webp']},
-  {id:'deck',title:'Skydeck Basel',sb:25,bb:50,stack:2500,chip:'#69399c',felt:'#223c66',room:'skydeck.webp',style:.075,names:['Jonas','Simon','Fitim','Michelle'],photos:['gastgeber.webp','fitim.webp','michelle.webp']},
-  {id:'terrasse',title:'Final-Lounge',sb:15,bb:30,stack:1500,chip:'#985b24',felt:'#40372b',room:'final-lounge.webp',style:.04,names:['Jonas','Simon','Fitim','Michelle'],photos:['gastgeber.webp','fitim.webp','michelle.webp']}
+  {id:'club',title:'Altstadt Club',sb:5,bb:10,stack:500,chip:'#a83c3d',felt:'#164334',room:'altstadt-room.webp',style:-.055,names:['Jonas','Maya','Fitim','Kenji','Rafael'],legacy:[['Jonas','Fitim'],['Jonas',...guests]],outfits:['#6f4743','#41627e','#5d5440','#4d526b']},
+  {id:'rhein',title:'Rheinlounge',sb:10,bb:20,stack:1000,chip:'#285c9a',felt:'#63282c',room:'rhein.webp',style:.015,names:['Jonas','Maya','Fitim','Kenji','Simon','Rafael'],legacy:[['Jonas','Fitim','Simon'],['Jonas','Maya','Simon','Rafael']],outfits:['#3c6162','#607358','#705243','#324d5d','#6e4749']},
+  {id:'deck',title:'Skydeck Basel',sb:25,bb:50,stack:2500,chip:'#69399c',felt:'#223c66',room:'skydeck.webp',style:.075,names:['Jonas','Simon','Maya','Fitim','Kenji','Michelle','Rafael'],legacy:[['Jonas','Simon','Fitim','Michelle']],outfits:['#647698','#5d477c','#575667','#51697e','#4f638b','#62537b']},
+  {id:'terrasse',title:'Final-Lounge',sb:15,bb:30,stack:1500,chip:'#985b24',felt:'#40372b',room:'final-lounge.webp',style:.04,names:['Jonas','Simon','Maya','Fitim','Kenji','Michelle','Rafael'],legacy:[['Jonas','Simon','Fitim','Michelle']],outfits:['#293754','#5e2637','#33332d','#4b443d','#694132','#1e3a46']}
 ];
-const bodyPhotos={Simon:'simon-seat.webp',Fitim:'fitim-seat.webp',Michelle:'michelle-seat.webp'};
+const bodyPhoto=name=>name.toLowerCase()+'-seat.webp';
 const states=new Map();
-const milestones=[2,3,4,5];
+const milestones=[2,3,4];
 const countedHands=new WeakMap();
 const sessionKey='jonas-poker-session-v1';
 const profileKey='jonas-poker-profile-v1';
@@ -25,14 +26,45 @@ const profile={
   name:playerName(storedProfile?.name)||'Jonas',
   photo:typeof storedProfile?.photo==='string' && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(storedProfile.photo)?storedProfile.photo:''
 };
+function wonFinal(table) {
+  return table?.venue.id==='terrasse' && table.done && table.players[0].stack>0 &&
+    table.players.slice(1).every(player=>player.stack===0);
+}
+function restoreTable(venue,saved) {
+  const current=Poker.Table.restore(venue,saved);
+  if(current) return current;
+  const names=venue.legacy.find(roster=>roster.length===saved?.players?.length);
+  const prior=names?Poker.Table.restore({...venue,names},saved):null;
+  if(!prior) return null;
+  const byName=new Map(prior.players.map(player=>[player.name,player]));
+  const indexes=names.map(name=>venue.names.indexOf(name));
+  prior.dealer=indexes[prior.dealer];
+  prior.actor=prior.actor<0?-1:indexes[prior.actor];
+  prior.pending=new Set([...prior.pending].map(index=>indexes[index]));
+  prior.players=venue.names.map((name,i)=>{
+    const existing=byName.get(name);
+    if(existing) {existing.i=i;return existing;}
+    return {name,i,stack:venue.stack,bet:0,total:0,folded:true,cards:[],last:'Ab nächster Hand',actedAt:null,rank:null};
+  });
+  prior.venue=venue;
+  return prior;
+}
 const storedSession=readStored(sessionKey);
+function hasWonFinal(session) {
+  if(session?.finalAwarded===true) return true;
+  const saved=session?.tables?.terrasse;
+  const venue=venues.at(-1);
+  const legacy=venue.legacy.find(names=>names.length===saved?.players?.length);
+  return wonFinal(Poker.Table.restore(legacy?{...venue,names:legacy}:venue,saved));
+}
+let finalAwarded=hasWonFinal(storedSession);
 let lastVenueId=storedSession?.lastVenue||'';
 const wins=Object.fromEntries(venues.map(venue=>[venue.id,0]));
 const savedWins=storedSession?.wins||readStored('jonas-poker-career-v1');
 for(const venue of venues) {
   const count=savedWins?.[venue.id];
   if(Number.isSafeInteger(count) && count>=0) wins[venue.id]=count;
-  const restored=Poker.Table.restore(venue,storedSession?.tables?.[venue.id]);
+  const restored=restoreTable(venue,storedSession?.tables?.[venue.id]);
   if(restored) {
     restored.players[0].name=profile.name;
     states.set(venue.id,restored);
@@ -41,7 +73,7 @@ for(const venue of venues) {
 }
 function sessionData() {
   const tables=Object.fromEntries([...states].map(([id,state])=>[id,state.snapshot()]));
-  return {wins,lastVenue:lastVenueId,tables};
+  return {wins,lastVenue:lastVenueId,tables,finalAwarded};
 }
 function persistSession() {
   const notice=el('saveStateNotice');
@@ -146,6 +178,7 @@ function paintLobby() {
   const resume=resumeVenue();
   el('continueGame').textContent=states.has(resume.id)?'Weiterspielen · '+resume.title:'Spielen · '+resume.title;
   el('continueGame').onclick=()=>enter(resume);
+  el('lobbyGift').hidden=!finalAwarded;
   const unlocked=venues.filter((_,index)=>isUnlocked(index)).length;
   el('careerSummary').textContent=unlocked+' von '+venues.length+' Tischen frei · '+Object.values(wins).reduce((a,b)=>a+b,0)+' gewonnene Hände';
   el('venues').replaceChildren(...venues.map((venue,index)=>{
@@ -156,6 +189,7 @@ function paintLobby() {
     const caption=make('span','','');
     caption.append(make('b','',(index+1)+'. '+venue.title),make('small','','Blinds '+venue.sb+'/'+venue.bb+' · '+number(venue.stack)+' Chips'));
     const progress=button.disabled?'Freispielen: '+milestones[index-1]+' Siege bei '+venues[index-1].title:
+      venue.id==='terrasse'?(finalAwarded?'Finaltisch gewonnen':'Ziel: Finaltisch gewinnen'):
       Math.min(wins[venue.id],milestones[index])+' / '+milestones[index]+' Siege'+(wins[venue.id]>=milestones[index]?' · Ziel erreicht':'');
     caption.append(make('small','',progress));
     const chip=make('span','chip',venue.bb);
@@ -194,7 +228,8 @@ function enter(venue) {
   el('blinds').textContent='Blinds '+venue.sb+'/'+venue.bb+' · '+venue.names.length+' Plätze';
   el('scene').classList.toggle('crowded',venue.names.length>4);
   el('scene').classList.toggle('final-table',venue.id==='terrasse');
-  el('scene').classList.toggle('has-characters',venue.names.slice(1).some(name=>bodyPhotos[name]));
+  el('scene').classList.add('has-characters');
+  el('scene').dataset.venue=venue.id;
   el('scene').style.setProperty('--opponent-count',venue.names.length-1);
   seats=table.players.slice(1).map(p=>buildSeat(p,venue));
   el('opponents').replaceChildren(...seats.map(seat=>seat.node));
@@ -223,31 +258,23 @@ el('back').onclick=()=>{
 function buildSeat(p,venue) {
   const node=make('div','seat','');
   const portrait=make('div','portrait','');
-  const picture=document.createElement('img');
-  picture.src=venue.photos[p.i-1];
-  picture.alt='';
-  portrait.style.setProperty('--mimik','url("'+picture.src.replace(/\.webp$/,'-mimik.webp')+'")');
-  portrait.style.setProperty('--blink-delay',(p.i*.79)+'s');
-  const blink=make('span','eyes','');
-  const face=make('span','expression','');
-  const bodySource=bodyPhotos[p.name];
-  picture.className='seat-head';
-  if(bodySource) {
-    const body=document.createElement('img');
-    body.className='full-body';
-    body.src=bodySource;
-    body.alt='';
-    const alternate=document.createElement('img');
-    alternate.className='full-body alternate-pose';
-    alternate.alt='';
-    alternate.onload=()=>portrait.classList.add('pose-ready');
-    alternate.onerror=()=>portrait.classList.remove('pose-ready');
-    portrait.append(body,alternate);
-    node.classList.add('has-body');
-    node.dataset.character=p.name.toLowerCase();
-    portrait.dataset.image=bodySource;
-  }
-  portrait.append(picture,blink,face);
+  const bodySource=bodyPhoto(p.name);
+  const body=document.createElement('img');
+  body.className='full-body';
+  body.src=bodySource;
+  body.alt='';
+  const alternate=document.createElement('img');
+  alternate.className='full-body alternate-pose';
+  alternate.alt='';
+  alternate.onload=()=>portrait.classList.add('pose-ready');
+  alternate.onerror=()=>portrait.classList.remove('pose-ready');
+  const outfit=make('span','outfit','');
+  outfit.style.setProperty('--fabric',venue.outfits[p.i-1]);
+  outfit.style.setProperty('--jacket','url("'+bodySource.replace('.webp','-jacket.webp')+'")');
+  portrait.append(body,alternate,outfit);
+  node.classList.add('has-body');
+  node.dataset.character=p.name.toLowerCase();
+  portrait.dataset.image=bodySource;
   if(p.name==='Simon' || p.name==='Fitim') {
     const smoke=make('span','smoke','');
     smoke.setAttribute('aria-hidden','true');
@@ -314,7 +341,11 @@ function replaceCardsIfChanged(node,cards,slots,previous) {
 function render() {
   const hero=table.players[0];
   const unlockedNow=recordWin();
+  const awardNow=!finalAwarded && wonFinal(table);
+  if(awardNow) finalAwarded=true;
   persistSession();
+  el('tableGift').hidden=!(finalAwarded && table.venue.id==='terrasse');
+  if(awardNow) queueMicrotask(openGift);
   const venueIndex=venues.indexOf(table.venue);
   const nextVenue=venues[venueIndex+1];
   el('promote').hidden=shuffling || !table.done || !nextVenue || !isUnlocked(venueIndex+1);
@@ -353,7 +384,8 @@ function render() {
     el('next').textContent=seriesDone?'Tisch neu starten':'Nächste Hand';
     const result=table.winners.map(({player,gain})=>player.name+' +'+number(gain)+(player.rank?' ('+Poker.handNames[player.rank[0]]+')':'')).join(' · ');
     el('status').textContent=(result||'Einsätze zurückgegeben')+(seriesDone?(hero.stack?' · '+hero.name+' gewinnt den Tisch.':' · '+hero.name+' hat keine Chips mehr.'):'');
-    if(unlockedNow) el('status').textContent+=nextVenue?' · '+nextVenue.title+' freigeschaltet.':' · Karriere abgeschlossen.';
+    if(unlockedNow && nextVenue) el('status').textContent+=' · '+nextVenue.title+' freigeschaltet.';
+    if(awardNow) el('status').textContent+=' · Fitim hat ein Geschenk für dich.';
   } else {
     el('status').textContent=yourTurn?hero.name+' ist am Zug.':table.players[table.actor].name+' ist am Zug …';
   }
@@ -590,6 +622,7 @@ el('stopMusic').onclick=()=>{
 };
 
 const tableLines={
+  gift:['Gratulation zum Sieg! Dieses Geschenk ist von der Navolta AG.'],
   welcome:['Die Karten sind ausgeteilt. Viel Glück euch allen.','Willkommen am Tisch. Die erste Hand läuft.','Die Runde ist eröffnet.'],
   fold:['Die Hand lasse ich euch.','Für mich ist diese Runde vorbei.','Ich warte auf die nächste Hand.','Da bin ich raus.'],
   check:['Ich schiebe.','Mal sehen, was als Nächstes kommt.','Von mir kein Einsatz.','Du bist dran.'],
@@ -862,11 +895,12 @@ el('importTransfer').onclick=()=>{
       Object.assign(profile,{name,photo});
     } catch {}
   }
+  finalAwarded ||= hasWonFinal(data.session);
   for(const venue of venues) {
     const count=data.session.wins[venue.id];
     if(Number.isSafeInteger(count) && count>=0) wins[venue.id]=Math.max(wins[venue.id],count);
     if(!states.has(venue.id)) {
-      const saved=Poker.Table.restore(venue,data.session.tables?.[venue.id]);
+      const saved=restoreTable(venue,data.session.tables?.[venue.id]);
       if(saved) {
         states.set(venue.id,saved);
         if(saved.done) countedHands.set(saved,saved.number);
@@ -883,3 +917,14 @@ el('importTransfer').onclick=()=>{
   paintProfile();
   transferStatus.textContent=el('saveStateNotice').hidden?'Spielstand übernommen.':'Der importierte Spielstand ist für diese Sitzung verfügbar.';
 };
+
+function openGift() {
+  const dialog=el('giftDialog');
+  if(!finalAwarded || dialog.open) return;
+  el('giftMessage').textContent='Gratulation, '+profile.name+'! Dieses Geschenk ist von der Navolta AG.';
+  dialog.showModal();
+  speakLine('Fitim','gift',true);
+}
+el('lobbyGift').onclick=openGift;
+el('tableGift').onclick=openGift;
+el('closeGift').onclick=()=>el('giftDialog').close();

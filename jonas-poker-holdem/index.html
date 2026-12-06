@@ -30,6 +30,7 @@
     <div class="intro"><div><p class="eyebrow">Texas Hold’em</p><h1 id="profileHeading">Jonas am Tisch.</h1><p>Gewinne Hände und spiele dich vom Altstadt Club bis in die Final-Lounge.</p><div class="lobby-buttons"><button type="button" id="continueGame" class="primary"></button><button type="button" id="editProfile">Spielerprofil</button><button type="button" id="openTransfer">Spielstand übertragen</button></div></div><img class="lobby-jonas" id="profileLobbyImage" src="jonas.webp" alt="Jonas"></div>
     <h2>Deine Karriere</h2><p class="career-summary" id="careerSummary"></p>
     <div class="venues" id="venues"></div>
+    <button type="button" id="lobbyGift" class="primary" hidden>Geschenk von Navolta AG ansehen</button>
     <p class="sponsor-line"><img src="navolta.webp" alt="Navolta AG"> Hauptsponsor</p>
   </section>
   <section id="game" hidden aria-label="Pokertisch">
@@ -74,7 +75,7 @@
       <p id="status" role="status" aria-live="polite"></p>
       <div id="betLine" hidden><label for="bet">Gesamteinsatz dieser Runde</label><output id="amount" for="bet"></output><input id="bet" type="range" step="1"></div>
       <div class="actions" id="actions" hidden><button id="fold">Fold</button><button id="call">Check</button><button id="raise">Raise</button></div>
-      <div class="round-end"><button id="next" class="primary" hidden>Nächste Hand</button><button id="promote" hidden>Zum nächsten Tisch</button></div>
+      <div class="round-end"><button id="next" class="primary" hidden>Nächste Hand</button><button id="promote" hidden>Zum nächsten Tisch</button><button id="tableGift" hidden>Geschenk ansehen</button></div>
     </div>
   </section>
 </main>
@@ -106,6 +107,14 @@
   <textarea id="transferText" rows="5" spellcheck="false"></textarea>
   <p id="transferStatus" role="status"></p>
   <div class="profile-actions"><button type="button" id="exportTransfer">Kopieren</button><button type="button" id="importTransfer" class="primary">Übernehmen</button><button type="button" id="closeTransfer">Schliessen</button></div>
+</dialog>
+<dialog id="giftDialog" aria-labelledby="giftTitle">
+  <h2 id="giftTitle">Geschenk von Navolta AG</h2>
+  <img class="gift-image" src="fitim-siegergeschenk.webp" alt="Fitim überreicht das Geschenkset am Pokertisch">
+  <blockquote id="giftMessage"></blockquote>
+  <p class="gift-items">Champagnerflasche · Kubanische Zigarre · Rolex-Uhr</p>
+  <small>Virtuelle Siegprämie im Spiel</small>
+  <button type="button" class="primary" id="closeGift">Schliessen</button>
 </dialog>
 <dialog id="rules">
   <h2>Texas Hold’em</h2>

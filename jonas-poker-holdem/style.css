@@ -95,7 +95,6 @@ dd{margin:0 0 9px}
 .seat[data-reaction="chips"] .gesture,.seat[data-reaction="check"] .gesture{animation:poker-gesture .7s ease both}
 .seat[data-reaction="check"] .gesture{rotate:-35deg}
 .crowded .opponents{inset:4% 5% auto;gap:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.crowded .seat:nth-child(n+5){transform:translateX(50%)}
 .crowded .portrait{width:clamp(38px,7vw,62px)}
 .crowded .tag{font-size:12px;padding:2px 4px}
 .crowded .tag span{font-size:11px}
@@ -309,3 +308,33 @@ dd{margin:0 0 9px}
 .seat.has-body:is([data-mood="smile"],[data-mood="pokerface"]) .portrait.pose-ready .alternate-pose[src]{display:block}
 .has-characters .felt{padding-top:clamp(81px,11vh,104px)}
 @media(max-width:650px){.has-characters .felt{padding-top:clamp(76px,10dvh,90px)}}
+.outfit{position:absolute;inset:0;pointer-events:none;background:var(--fabric);mask:var(--jacket) center top / cover no-repeat;mix-blend-mode:color;opacity:.81}
+.has-body .portrait{width:100%;max-width:198px;isolation:isolate}
+.seat.has-body .full-body{object-fit:contain;object-position:center bottom}
+.outfit{mask-size:contain;mask-position:center bottom}
+.seat.has-body[data-mood="idle"] .portrait{transform:var(--venue-pose,none)}
+.scene[data-venue="club"] .seat:nth-child(2n){--venue-pose:translate(1px,3px) rotate(2deg)}
+.scene[data-venue="rhein"] .seat:nth-child(odd){--venue-pose:translateX(2px) rotate(-3deg) scale(.98)}
+.scene[data-venue="rhein"] .seat:nth-child(even){--venue-pose:translateY(4px) rotate(1.5deg)}
+.scene[data-venue="deck"] .seat:nth-child(odd){--venue-pose:translateY(1px) skewX(-2deg) scale(1.025)}
+.scene[data-venue="deck"] .seat:nth-child(even){--venue-pose:translateY(-2px) rotate(2.5deg) scale(.99)}
+.scene[data-venue="terrasse"] .seat:nth-child(odd){--venue-pose:translateY(2px) rotate(1deg)}
+.scene[data-venue="terrasse"] .seat:nth-child(even){--venue-pose:translateY(-2px) skewX(1.5deg) scale(1.025)}
+.has-characters .opponents{gap:5px;inset-inline:3%}
+.has-characters .seat{gap:3px}
+#lobbyGift{margin-top:12px}
+#giftDialog{width:min(680px,calc(100% - 24px));padding:clamp(12px,3vw,24px)}
+#giftDialog h2{margin:0 0 8px;color:var(--gold)}
+.gift-image{display:block;width:100%;max-height:51dvh;object-fit:contain;background:#161310;border-radius:9px;animation:gift-entry .6s cubic-bezier(.2,.8,.3,1)}
+#giftMessage{margin:10px 0 5px;color:#f3dbad;font-style:italic}
+.gift-items{margin:0 0 3px;font-weight:700}
+#closeGift{margin-top:9px}
+@keyframes gift-entry{from{opacity:.35;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+@media(max-width:650px){
+  .scene.has-characters{height:clamp(340px,46dvh,415px)}
+  .has-characters .opponents{gap:3px;inset-inline:1.5%}
+  .has-body .portrait{height:clamp(91px,13dvh,112px)}
+  .has-characters .tag{padding:2px;min-height:49px;line-height:1.18;font-size:10px;max-width:100%;overflow-wrap:anywhere}
+  .has-characters .tag span{font-size:10px}
+  .has-characters .seat .card{width:12px;height:16px}
+}
