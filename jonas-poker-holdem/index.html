@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101410">
 <title>Navolta Hold’em Poker</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script src="engine.js" defer></script>
-<script src="app.js?v=8" defer></script>
+<script src="app.js?v=9" defer></script>
 </head>
 <body>
 <header class="top">
@@ -30,13 +30,12 @@
     <div class="intro"><div><p class="eyebrow">Texas Hold’em</p><h1 id="profileHeading">Jonas am Tisch.</h1><p>Gewinne Hände und spiele dich vom Altstadt Club bis in die Final-Lounge.</p><div class="lobby-buttons"><button type="button" id="continueGame" class="primary"></button><button type="button" id="editProfile">Spielerprofil</button><button type="button" id="openTransfer">Spielstand übertragen</button></div></div><img class="lobby-jonas" id="profileLobbyImage" src="jonas.webp" alt="Jonas"></div>
     <h2>Deine Karriere</h2><p class="career-summary" id="careerSummary"></p>
     <div class="venues" id="venues"></div>
-    <button type="button" id="lobbyGift" class="primary" hidden>Geschenk von Navolta AG ansehen</button>
+    <button type="button" id="lobbyGift" class="primary" hidden>Navolta-Geschenke ansehen</button>
     <p class="sponsor-line"><img src="navolta.webp" alt="Navolta AG"> Hauptsponsor</p>
   </section>
   <section id="game" hidden aria-label="Pokertisch">
     <div class="gamebar"><button type="button" id="back">Lokale</button><div><b id="venueTitle"></b><small id="blinds"></small></div><div class="game-controls"><b id="hand"></b><button type="button" id="voice" aria-pressed="false">Stimmen aus</button></div></div>
     <div class="scene" id="scene" tabindex="0" aria-label="Blick am Tisch. Ziehen oder Pfeiltasten verwenden.">
-      <button type="button" class="look-reset" id="lookReset" aria-label="Blick zentrieren" title="Blick zentrieren">◎</button>
       <div class="dealer" id="dealer" hidden aria-hidden="true">
         <img src="dealer.webp" alt="" class="dealer-person">
         <div class="dealer-mat">
@@ -48,6 +47,12 @@
       </div>
       <div class="backdrop"></div>
       <div class="opponents" id="opponents"></div>
+      <div class="dealer-seat" id="dealerSeat">
+        <button type="button" id="viewDealer" aria-label="Dealerin ansehen"><img src="dealer.webp" alt=""><span>Dealerin</span></button>
+      </div>
+      <button type="button" class="hero-spot" id="viewHero" aria-label="Eigenen Platz ansehen">
+        <img id="heroSpotImage" src="jonas.webp" alt=""><span>Du</span><span id="heroDealer" class="dealer-token" aria-label="Dealer-Button" hidden>D</span>
+      </button>
       <div class="trick-view" id="trickView" hidden aria-hidden="true">
         <img src="hand.webp" alt="" class="trick-hand">
         <span class="chip trick-chip"></span><span class="chip trick-extra chip-two"></span><span class="chip trick-extra chip-three"></span>
@@ -58,6 +63,12 @@
         <p id="street"></p>
         <img class="felt-logo" src="navolta.webp" alt="Navolta AG">
       </div>
+    </div>
+    <div class="look-controls" aria-label="Blick um den Pokertisch">
+      <button type="button" id="lookPrevious" aria-label="Vorherige Person ansehen">‹</button>
+      <span id="lookLabel" aria-live="polite">Tischübersicht</span>
+      <button type="button" id="lookNext" aria-label="Nächste Person ansehen">›</button>
+      <button type="button" id="lookOverview">Ganzer Tisch</button>
     </div>
     <p class="table-talk" id="tableTalk"><b id="speaker"></b><span id="spoken"></span></p>
     <div class="hero">
@@ -110,9 +121,11 @@
 </dialog>
 <dialog id="giftDialog" aria-labelledby="giftTitle">
   <h2 id="giftTitle">Geschenk von Navolta AG</h2>
-  <img class="gift-image" src="fitim-siegergeschenk.webp" alt="Fitim überreicht das Geschenkset am Pokertisch">
+  <p id="giftVenue"></p>
+  <label id="giftPicker" hidden>Gewonnener Tisch <select id="giftChoice"></select></label>
+  <img class="gift-image" id="giftImage" alt="">
   <blockquote id="giftMessage"></blockquote>
-  <p class="gift-items">Champagnerflasche · Kubanische Zigarre · Rolex-Uhr</p>
+  <p class="gift-items" id="giftItems"></p>
   <small>Virtuelle Siegprämie im Spiel</small>
   <button type="button" class="primary" id="closeGift">Schliessen</button>
 </dialog>
@@ -121,7 +134,7 @@
   <p>Jede Person erhält zwei verdeckte Karten. Mit den fünf Gemeinschaftskarten bildest du die beste Hand aus fünf Karten.</p>
   <dl><dt>Check / Call</dt><dd>Schieben oder den offenen Einsatz mitgehen.</dd><dt>Bet / Raise</dt><dd>Setzen oder den bisherigen Einsatz erhöhen.</dd><dt>Fold</dt><dd>Aus der aktuellen Hand aussteigen.</dd><dt>All-in</dt><dd>Alle verbleibenden Chips setzen. Bei verschiedenen Einsätzen können Nebenpots entstehen.</dd></dl>
   <p>Halte die Karten gedrückt oder zieh sie leicht nach oben, um darunterzuschauen. Ein kurzer Tipp hebt sie an oder legt sie zurück. Wähle unter «Trick zeigen» einen Chiptrick.</p>
-  <p>Ziehe auf dem Tischbild, um den Kopf zu drehen. ◎ zentriert deinen Blick. Du steigst mit gewonnenen Händen in das nächste Lokal auf.</p>
+  <p>Wische seitlich über den Tisch oder nutze die Pfeiltasten, um jede Person einzeln anzusehen. Tippe auf einen Namen, um direkt dorthin zu schauen. «Ganzer Tisch» zeigt wieder alle Plätze. Der D-Chip wandert mit jeder Hand zur nächsten aktiven Person. Du steigst mit gewonnenen Händen in das nächste Lokal auf.</p>
   <p>Die Chipwerte sind Spielpunkte. Jeder Tisch hat einen eigenen Spielstand, der in diesem Browser gespeichert wird.</p>
   <button id="closeRules" class="primary">Schliessen</button>
 </dialog>

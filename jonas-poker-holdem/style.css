@@ -338,3 +338,56 @@ dd{margin:0 0 9px}
   .has-characters .tag span{font-size:10px}
   .has-characters .seat .card{width:12px;height:16px}
 }
+.look-controls{display:flex;align-items:center;justify-content:center;gap:7px;margin:6px 0;color:var(--light)}
+.look-controls #lookLabel{min-width:110px;text-align:center;font-weight:650;font-size:13px}
+.look-controls button{min-height:34px;min-width:36px;padding:3px 8px;font-size:13px}
+#lookPrevious,#lookNext{font-size:23px;line-height:1}
+.dealer-token,.tag .dealer-token{display:inline-grid;place-items:center;vertical-align:middle;width:17px;height:17px;margin-left:3px;border:1px solid #a99b76;border-radius:50%;background:#f5ead0;color:#282015;font-weight:900;font-size:10px;text-shadow:none}
+#scene.has-characters{height:clamp(431px,59vh,574px);isolation:isolate}
+#scene .opponents{position:absolute;display:block;inset:0;z-index:2;pointer-events:none}
+#scene .opponents .seat{position:absolute;top:var(--seat-y);left:var(--seat-x);width:clamp(76px,12vw,132px);transform:translateX(-50%);display:flex;align-items:center;flex-direction:column;gap:3px;padding:0}
+#scene .seat.has-body .portrait{position:absolute;bottom:calc(100% - 5px);width:calc(100% + 28px);max-width:183px;height:clamp(88px,calc(17vh + 18px * var(--seat-depth)),172px);transform-origin:50% 100%}
+#scene .seat .tag{position:relative;min-height:0;max-width:100%;line-height:1.13;padding:3px 5px;pointer-events:auto;box-shadow:0 2px 6px #05060395;overflow-wrap:anywhere}
+#scene .seat .cards{pointer-events:none;min-height:0}
+#scene .seat .card{width:16px;height:21px;font-size:12px}
+#scene .seat .full-body{mask-image:linear-gradient(#000 92%,transparent 100%)}
+.choose-seat{appearance:none;min-height:24px;max-width:100%;border:0;border-radius:3px;background:transparent;cursor:pointer;font:inherit;color:inherit;padding:0;white-space:normal;overflow-wrap:anywhere}
+.choose-seat:hover,.choose-seat:focus-visible{text-decoration:underline}
+#scene .felt{inset:34% 12% 5%;height:auto;z-index:0;display:flex;padding:min(9vh,72px) 10px 0;border-radius:47% / 37%;border:clamp(6px,.8vw,11px) solid #3f2e22;box-shadow:0 9px 0 #241a15,0 15px 25px #080707b0,inset 0 0 34px #070b087a}
+#scene .felt::before{inset:1px 6% auto;border-radius:50%}
+#scene .felt-logo{width:clamp(78px,15vw,146px)}
+#scene .felt #street{margin-bottom:3px}
+.dealer-seat{position:absolute;z-index:3;top:29%;left:50%;width:clamp(66px,10vw,108px);transform:translateX(-50%);pointer-events:none}
+.dealer-seat button{position:relative;min-height:29px;background:#19221ce8;border-radius:5px;border:1px solid #b8a77e75;color:#f1e9d1;font-size:12px;padding:4px 6px;pointer-events:auto;white-space:nowrap}
+.dealer-seat img{position:absolute;bottom:calc(100% - 3px);left:50%;width:clamp(67px,12vw,132px);height:clamp(56px,13vh,115px);object-fit:contain;object-position:bottom;transform:translateX(-50%);filter:drop-shadow(0 3px 5px #15110ab0);animation:station-breathe 5s ease-in-out infinite;transform-origin:50% 100%;mask-image:linear-gradient(#000 90%,transparent 100%)}
+@keyframes station-breathe{50%{transform:translateX(-50%) rotate(-1.3deg) scale(1.02)}}
+#scene:is([data-view=player],[data-view=dealer]) .felt{top:50%;bottom:-8%;inset-inline:-6%;padding-top:49px}
+#scene[data-view=player] .opponents .seat{left:50%;top:51%;width:clamp(144px,28vw,270px)}
+#scene[data-view=player] .seat.has-body .portrait{width:115%;max-width:none;height:clamp(160px,25vh,255px)}
+#scene[data-view=dealer] .dealer-seat{top:51%;width:103px}
+#scene[data-view=dealer] .dealer-seat img{width:clamp(155px,27vw,290px);height:clamp(157px,25vh,247px)}
+@media(max-width:650px){
+  #scene.has-characters{height:clamp(360px,48dvh,420px)}
+  #scene .opponents .seat{width:clamp(58px,18vw,79px)}
+  #scene .seat.has-body .portrait{width:calc(100% + 6px);height:clamp(60px,10dvh,89px)}
+  #scene .seat .tag{font-size:10px;padding:2px 3px}
+  #scene .seat .tag span{font-size:9px}
+  #scene .seat .card{width:12px;height:15px;font-size:9px}
+  #scene .felt{inset:34% 9% 5%;padding-top:clamp(54px,8.5dvh,68px)}
+  #scene .felt .card{width:clamp(29px,8.5vw,48px);height:clamp(39px,11vw,61px)}
+  #scene .felt-logo{max-width:95px}
+  .dealer-seat button{font-size:10px;padding-inline:4px}
+  .dealer-seat img{width:73px;height:75px}
+}
+#giftVenue{margin:-3px 0 8px;font-weight:750;color:var(--dim)}
+#giftPicker{display:flex;align-items:center;gap:7px;margin:0 0 8px;color:var(--dim);font-size:13px}
+#giftChoice{background:#111a14;color:var(--light);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+.seat.has-body:not(.out) .full-body,.seat.has-body:not(.out) .outfit{transform-origin:50% 100%;animation:seat-breath 5.7s ease-in-out infinite;animation-delay:calc(var(--seat-depth,0) * -3s)}
+@keyframes seat-breath{50%{transform:scale(1.008,1.015)}}
+#scene[data-view=overview] .felt{inset-inline:8%}
+.hero-spot{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:4px;min-height:30px;padding:3px 6px;border-radius:20px;background:#1a261fec;border:1px solid #c8ad71a8;color:var(--light);font-size:12px}
+.hero-spot img{width:21px;height:21px;object-fit:cover;border-radius:50%}
+.hero-spot .dealer-token{margin-left:0}
+#scene[data-view=hero] .hero-spot{top:48%;bottom:auto}
+#scene[data-view=hero] .hero-spot img{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);width:clamp(98px,24vw,164px);height:auto;aspect-ratio:1;border:2px solid #d4b77b;box-shadow:0 8px 21px #080805a6}
+#scene[data-view=hero] .felt{top:50%;bottom:-8%;inset-inline:-6%;padding-top:49px}

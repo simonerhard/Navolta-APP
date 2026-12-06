@@ -26,8 +26,8 @@ const profile={
   name:playerName(storedProfile?.name)||'Jonas',
   photo:typeof storedProfile?.photo==='string' && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(storedProfile.photo)?storedProfile.photo:''
 };
-function wonFinal(table) {
-  return table?.venue.id==='terrasse' && table.done && table.players[0].stack>0 &&
+function wonTable(table) {
+  return table?.done && table.players[0].stack>0 &&
     table.players.slice(1).every(player=>player.stack===0);
 }
 function restoreTable(venue,saved) {
@@ -50,14 +50,22 @@ function restoreTable(venue,saved) {
   return prior;
 }
 const storedSession=readStored(sessionKey);
-function hasWonFinal(session) {
-  if(session?.finalAwarded===true) return true;
-  const saved=session?.tables?.terrasse;
-  const venue=venues.at(-1);
-  const legacy=venue.legacy.find(names=>names.length===saved?.players?.length);
-  return wonFinal(Poker.Table.restore(legacy?{...venue,names:legacy}:venue,saved));
+const prizeContents={
+  club:'Leder-Notizbuch und Metall-Kugelschreiber',
+  rhein:'Isolierflasche und Edelstahl-Thermobecher',
+  deck:'Leder-Reiseetui und Kartenetui',
+  terrasse:'Champagnerflasche · Kubanische Zigarre · Rolex-Uhr'
+};
+function savedPrizes(session) {
+  return venues.filter(venue=>{
+    if(venue.id==='terrasse' && session?.finalAwarded===true) return true;
+    if(Array.isArray(session?.tableAwards) && session.tableAwards.includes(venue.id)) return true;
+    const saved=session?.tables?.[venue.id];
+    const legacy=venue.legacy.find(names=>names.length===saved?.players?.length);
+    return wonTable(Poker.Table.restore(legacy?{...venue,names:legacy}:venue,saved));
+  }).map(venue=>venue.id);
 }
-let finalAwarded=hasWonFinal(storedSession);
+const trophies=new Set(savedPrizes(storedSession));
 let lastVenueId=storedSession?.lastVenue||'';
 const wins=Object.fromEntries(venues.map(venue=>[venue.id,0]));
 const savedWins=storedSession?.wins||readStored('jonas-poker-career-v1');
@@ -73,7 +81,7 @@ for(const venue of venues) {
 }
 function sessionData() {
   const tables=Object.fromEntries([...states].map(([id,state])=>[id,state.snapshot()]));
-  return {wins,lastVenue:lastVenueId,tables,finalAwarded};
+  return {wins,lastVenue:lastVenueId,tables,finalAwarded:trophies.has('terrasse'),tableAwards:[...trophies]};
 }
 function persistSession() {
   const notice=el('saveStateNotice');
@@ -178,7 +186,7 @@ function paintLobby() {
   const resume=resumeVenue();
   el('continueGame').textContent=states.has(resume.id)?'Weiterspielen · '+resume.title:'Spielen · '+resume.title;
   el('continueGame').onclick=()=>enter(resume);
-  el('lobbyGift').hidden=!finalAwarded;
+  el('lobbyGift').hidden=trophies.size===0;
   const unlocked=venues.filter((_,index)=>isUnlocked(index)).length;
   el('careerSummary').textContent=unlocked+' von '+venues.length+' Tischen frei · '+Object.values(wins).reduce((a,b)=>a+b,0)+' gewonnene Hände';
   el('venues').replaceChildren(...venues.map((venue,index)=>{
@@ -189,7 +197,7 @@ function paintLobby() {
     const caption=make('span','','');
     caption.append(make('b','',(index+1)+'. '+venue.title),make('small','','Blinds '+venue.sb+'/'+venue.bb+' · '+number(venue.stack)+' Chips'));
     const progress=button.disabled?'Freispielen: '+milestones[index-1]+' Siege bei '+venues[index-1].title:
-      venue.id==='terrasse'?(finalAwarded?'Finaltisch gewonnen':'Ziel: Finaltisch gewinnen'):
+      trophies.has(venue.id)?'Tisch gewonnen · Geschenk erhalten':venue.id==='terrasse'?'Ziel: Finaltisch gewinnen':
       Math.min(wins[venue.id],milestones[index])+' / '+milestones[index]+' Siege'+(wins[venue.id]>=milestones[index]?' · Ziel erreicht':'');
     caption.append(make('small','',progress));
     const chip=make('span','chip',venue.bb);
@@ -233,6 +241,8 @@ function enter(venue) {
   el('scene').style.setProperty('--opponent-count',venue.names.length-1);
   seats=table.players.slice(1).map(p=>buildSeat(p,venue));
   el('opponents').replaceChildren(...seats.map(seat=>seat.node));
+  layoutSeats();
+  selectView(null);
   stopTrick();
   resetPeek();
   lastBoard='';
@@ -288,18 +298,27 @@ function buildSeat(p,venue) {
   portrait.append(gesture);
   const tag=make('div','tag','');
   const name=make('b','','');
+  const choose=make('button','choose-seat','');
+  choose.type='button';
+  choose.setAttribute('aria-label',p.name+' ansehen');
+  choose.onclick=()=>selectView(p.i);
+  choose.append(name);
+  const dealer=make('span','dealer-token','D');
+  dealer.setAttribute('aria-label','Dealer-Button');
+  dealer.hidden=true;
   const stack=make('span','','');
   const last=make('span','','');
-  tag.append(name,stack,last);
+  tag.append(choose,dealer,stack,last);
   const cards=make('div','cards','');
   node.append(portrait,tag,cards);
-  return {node,name,stack,last,cards,cardKey:'',actionKey:''};
+  return {node,name,stack,last,cards,dealer,choose,cardKey:'',actionKey:''};
 }
 function updateSeat(seat,p) {
   const active=table.actor===p.i;
   seat.node.classList.toggle('active',active);
   seat.node.classList.toggle('out',p.folded);
-  seat.name.textContent=(p.name==='Simon'?'Simon · Gastgeber':p.name)+(p.i===table.dealer?' · D':'');
+  seat.name.textContent=p.name;
+  seat.dealer.hidden=p.i!==table.dealer;
   seat.stack.textContent=number(p.stack)+' Chips';
   seat.last.textContent=p.rank?Poker.handNames[p.rank[0]]:p.last;
   seat.last.hidden=!seat.last.textContent;
@@ -341,17 +360,19 @@ function replaceCardsIfChanged(node,cards,slots,previous) {
 function render() {
   const hero=table.players[0];
   const unlockedNow=recordWin();
-  const awardNow=!finalAwarded && wonFinal(table);
-  if(awardNow) finalAwarded=true;
+  const awardId=table.venue.id;
+  const awardNow=!trophies.has(awardId) && wonTable(table);
+  if(awardNow) trophies.add(awardId);
   persistSession();
-  el('tableGift').hidden=!(finalAwarded && table.venue.id==='terrasse');
-  if(awardNow) queueMicrotask(openGift);
+  el('tableGift').hidden=!trophies.has(awardId);
+  if(awardNow) queueMicrotask(()=>openGift(awardId));
   const venueIndex=venues.indexOf(table.venue);
   const nextVenue=venues[venueIndex+1];
   el('promote').hidden=shuffling || !table.done || !nextVenue || !isUnlocked(venueIndex+1);
   if(nextVenue) el('promote').textContent='Weiter: '+nextVenue.title;
   el('hand').textContent='Hand '+table.number;
-  el('heroStack').textContent=number(hero.stack)+' Chips'+(table.dealer===0?' · Dealer':'')+(hero.last?' · '+hero.last:'');
+  el('heroDealer').hidden=table.dealer!==0;
+  el('heroStack').textContent=number(hero.stack)+' Chips'+(hero.last?' · '+hero.last:'');
   const pot=table.done?table.winners.reduce((sum,w)=>sum+w.gain,0):table.pot;
   const potText=(table.done?'Ausbezahlt ':'Pot ')+number(pot);
   if(el('pot').textContent!==potText) {
@@ -385,7 +406,7 @@ function render() {
     const result=table.winners.map(({player,gain})=>player.name+' +'+number(gain)+(player.rank?' ('+Poker.handNames[player.rank[0]]+')':'')).join(' · ');
     el('status').textContent=(result||'Einsätze zurückgegeben')+(seriesDone?(hero.stack?' · '+hero.name+' gewinnt den Tisch.':' · '+hero.name+' hat keine Chips mehr.'):'');
     if(unlockedNow && nextVenue) el('status').textContent+=' · '+nextVenue.title+' freigeschaltet.';
-    if(awardNow) el('status').textContent+=' · Fitim hat ein Geschenk für dich.';
+    if(awardNow) el('status').textContent+=awardId==='terrasse'?' · Fitim hat ein Geschenk für dich.':' · Simon und Michelle haben ein Geschenk für dich.';
   } else {
     el('status').textContent=yourTurn?hero.name+' ist am Zug.':table.players[table.actor].name+' ist am Zug …';
   }
@@ -542,6 +563,52 @@ el('trick').onclick=()=>{
 let viewX=0;
 let viewY=0;
 let lookDrag=null;
+let viewedPerson=null;
+let sightOrder=[];
+const ring={
+  4:[[14,57],[29,34],[71,34],[86,57]],
+  5:[[13,59],[17,43],[30,33],[71,34],[87,59]],
+  6:[[13,61],[17,44],[29,33],[71,33],[83,44],[87,61]]
+};
+function layoutSeats() {
+  const positions=ring[seats.length];
+  const left=[];
+  const right=[];
+  seats.forEach((seat,i)=>{
+    const [x,y]=positions[i];
+    seat.node.style.setProperty('--seat-x',x+'%');
+    seat.node.style.setProperty('--seat-y',y+'%');
+    seat.node.style.setProperty('--seat-depth',((y-30)/40).toFixed(3));
+    (x<50?left:right).push(i+1);
+  });
+  sightOrder=[...left,'dealer',...right,0];
+}
+function selectView(person) {
+  viewedPerson=person;
+  const scene=el('scene');
+  scene.dataset.view=person===null?'overview':person==='dealer'?'dealer':person===0?'hero':'player';
+  for(const [i,seat] of seats.entries()) {
+    const visible=person===null || person===i+1;
+    seat.node.hidden=!visible;
+    seat.choose.setAttribute('aria-pressed',String(person===i+1));
+  }
+  el('dealerSeat').hidden=person!==null && person!=='dealer';
+  el('viewHero').hidden=person!==null && person!==0;
+  el('lookOverview').disabled=person===null;
+  el('lookLabel').textContent=person===null?'Tischübersicht':person==='dealer'?'Dealerin':table.players[person].name;
+  applyLook(0,0);
+}
+function lookAround(step) {
+  if(!sightOrder.length) return;
+  const at=sightOrder.indexOf(viewedPerson);
+  const next=at<0?(step>0?0:sightOrder.length-1):(at+step+sightOrder.length)%sightOrder.length;
+  selectView(sightOrder[next]);
+}
+el('viewDealer').onclick=()=>selectView('dealer');
+el('viewHero').onclick=()=>selectView(0);
+el('lookPrevious').onclick=()=>lookAround(-1);
+el('lookNext').onclick=()=>lookAround(1);
+el('lookOverview').onclick=()=>selectView(null);
 function applyLook(x,y) {
   viewX=Math.max(-1,Math.min(1,x));
   viewY=Math.max(-1,Math.min(1,y));
@@ -565,19 +632,23 @@ look.addEventListener('pointermove',e=>{
 });
 for(const type of ['pointerup','pointercancel','lostpointercapture']) look.addEventListener(type,e=>{
   if(lookDrag?.id!==e.pointerId) return;
+  const dx=e.clientX-lookDrag.x;
+  const dy=e.clientY-lookDrag.y;
   lookDrag=null;
   look.classList.remove('looking');
+  if(type==='pointerup' && Math.abs(dx)>41 && Math.abs(dx)>Math.abs(dy)) lookAround(dx<0?1:-1);
 });
 look.addEventListener('keydown',e=>{
   if(e.target!==look) return;
-  const shifts={ArrowLeft:[-.2,0],ArrowRight:[.2,0],ArrowUp:[0,-.2],ArrowDown:[0,.2]};
-  if(e.key==='Home') {e.preventDefault();applyLook(0,0);return;}
+  const shifts={ArrowUp:[0,-.2],ArrowDown:[0,.2]};
+  if(e.key==='Home') {e.preventDefault();selectView(null);return;}
+  if(e.key==='ArrowLeft' || e.key==='ArrowRight') {e.preventDefault();lookAround(e.key==='ArrowLeft'?-1:1);return;}
   const shift=shifts[e.key];
   if(!shift) return;
   e.preventDefault();
   applyLook(viewX+shift[0],viewY+shift[1]);
 });
-el('lookReset').onclick=()=>applyLook(0,0);
+
 
 const defaultMusic='https://open.spotify.com/playlist/37i9dQZF1DWV7EzJMK2FUI';
 let musicSelection=defaultMusic;
@@ -717,6 +788,7 @@ function paintProfile() {
   el('profileLobbyImage').src=profile.photo||defaultAvatar;
   el('profileLobbyImage').alt=profile.name;
   el('profileGameImage').src=profile.photo||defaultAvatar;
+  el('heroSpotImage').src=profile.photo||defaultAvatar;
   el('profileGameName').textContent=profile.name;
   el('pocket').setAttribute('aria-label','Karten von '+profile.name);
 }
@@ -895,7 +967,7 @@ el('importTransfer').onclick=()=>{
       Object.assign(profile,{name,photo});
     } catch {}
   }
-  finalAwarded ||= hasWonFinal(data.session);
+  for(const id of savedPrizes(data.session)) trophies.add(id);
   for(const venue of venues) {
     const count=data.session.wins[venue.id];
     if(Number.isSafeInteger(count) && count>=0) wins[venue.id]=Math.max(wins[venue.id],count);
@@ -918,13 +990,30 @@ el('importTransfer').onclick=()=>{
   transferStatus.textContent=el('saveStateNotice').hidden?'Spielstand übernommen.':'Der importierte Spielstand ist für diese Sitzung verfügbar.';
 };
 
-function openGift() {
-  const dialog=el('giftDialog');
-  if(!finalAwarded || dialog.open) return;
-  el('giftMessage').textContent='Gratulation, '+profile.name+'! Dieses Geschenk ist von der Navolta AG.';
-  dialog.showModal();
-  speakLine('Fitim','gift',true);
+function paintGift(id) {
+  const final=id==='terrasse';
+  el('giftVenue').textContent=venues.find(venue=>venue.id===id).title;
+  el('giftImage').src=final?'fitim-siegergeschenk.webp':'navolta-premien.webp';
+  el('giftImage').alt=final?'Fitim überreicht das Geschenkset am Pokertisch':'Simon und Michelle überreichen die Navolta-Geschenke am Pokertisch';
+  el('giftMessage').textContent='Gratulation, '+profile.name+'! '+(final?'Fitim überreicht dir':'Simon und Michelle überreichen dir')+' dieses Geschenk von der Navolta AG.';
+  el('giftItems').textContent=prizeContents[id];
+  el('giftChoice').value=id;
 }
-el('lobbyGift').onclick=openGift;
-el('tableGift').onclick=openGift;
+function openGift(id) {
+  const dialog=el('giftDialog');
+  if(!trophies.has(id) || dialog.open) return;
+  const choices=venues.filter(venue=>trophies.has(venue.id));
+  el('giftChoice').replaceChildren(...choices.map(venue=>{
+    const option=make('option','',venue.title);
+    option.value=venue.id;
+    return option;
+  }));
+  el('giftPicker').hidden=choices.length<2;
+  paintGift(id);
+  dialog.showModal();
+  speakLine(id==='terrasse'?'Fitim':'Michelle','gift',true);
+}
+el('giftChoice').onchange=()=>paintGift(el('giftChoice').value);
+el('lobbyGift').onclick=()=>openGift(venues.filter(venue=>trophies.has(venue.id)).at(-1)?.id);
+el('tableGift').onclick=()=>openGift(table?.venue.id);
 el('closeGift').onclick=()=>el('giftDialog').close();
