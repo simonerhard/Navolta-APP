@@ -267,3 +267,7 @@ dd{margin:0 0 9px}
 #transferDialog{width:min(480px,calc(100% - 24px))}
 #transferText{display:block;width:100%;resize:vertical;max-height:32dvh;color:var(--light);background:#131d16;border:1px solid var(--line);border-radius:7px;padding:7px}
 #transferStatus{color:#eecb8a;font-size:13px;margin:7px 0}
+.has-characters{height:clamp(460px,57vh,550px)}
+.has-body .portrait{height:clamp(145px,22vh,206px)}
+.has-characters .felt{height:50%;bottom:-7%}
+@media(max-width:650px){.has-characters{height:clamp(365px,52dvh,440px);min-height:365px}.has-body .portrait{height:clamp(115px,19dvh,145px)}.has-characters .felt{height:48%;bottom:-5%}}
