@@ -4,10 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101410">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="poker-icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="poker-icon-180.png">
 <title>Navolta Hold’em Poker</title>
 <link rel="stylesheet" href="style.css?v=11">
 <script src="engine.js" defer></script>
 <script src="app.js?v=11" defer></script>
+<script src="install.js" defer></script>
 </head>
 <body>
 <header class="top">
@@ -27,7 +31,7 @@
     <div class="music-links"><a id="openSpotify" target="_blank" rel="noopener noreferrer">In Spotify öffnen</a><button type="button" id="stopMusic">Player schliessen</button></div>
   </section>
   <section id="lobby">
-    <div class="intro"><div><p class="eyebrow">Texas Hold’em</p><h1 id="profileHeading">Jonas am Tisch.</h1><p>Gewinne Hände und spiele dich vom Altstadt Club bis in die Final-Lounge.</p><div class="lobby-buttons"><button type="button" id="continueGame" class="primary"></button><button type="button" id="editProfile">Spielerprofil</button><button type="button" id="openTransfer">Spielstand übertragen</button></div></div><img class="lobby-jonas" id="profileLobbyImage" src="jonas.webp" alt="Jonas"></div>
+    <div class="intro"><div><p class="eyebrow">Texas Hold’em</p><h1 id="profileHeading">Jonas am Tisch.</h1><p>Gewinne Hände und spiele dich vom Altstadt Club bis in die Final-Lounge.</p><div class="lobby-buttons"><button type="button" id="continueGame" class="primary"></button><button type="button" id="installApp"><span aria-hidden="true">♠</span> App installieren</button><button type="button" id="editProfile">Spielerprofil</button><button type="button" id="openTransfer">Spielstand übertragen</button></div></div><img class="lobby-jonas" id="profileLobbyImage" src="jonas.webp" alt="Jonas"></div>
     <h2>Deine Karriere</h2><p class="career-summary" id="careerSummary"></p>
     <div class="venues" id="venues"></div>
     <button type="button" id="lobbyGift" class="primary" hidden>Navolta-Geschenke ansehen</button>
@@ -89,6 +93,13 @@
     </div>
   </section>
 </main>
+<dialog id="installDialog" aria-labelledby="installTitle">
+  <img src="poker-icon-192.png" width="64" height="64" alt="" style="border-radius:14px">
+  <h2 id="installTitle">Navolta Poker installieren</h2>
+  <p id="androidInstall"><strong>Android:</strong> Öffne die Spielseite in Chrome. Tippe im Menü auf «Zum Startbildschirm hinzufügen» oder «App installieren».</p>
+  <p id="iosInstall"><strong>iPhone:</strong> Öffne die Spielseite in Safari. Tippe auf «Teilen» und «Zu Home-Bildschirm hinzufügen». Aktiviere «Als Web-App öffnen» und tippe auf «Hinzufügen».</p>
+  <button type="button" class="primary" id="closeInstall">Schliessen</button>
+</dialog>
 <dialog id="profileDialog">
   <form id="profileForm">
     <h2>Spielerprofil</h2>

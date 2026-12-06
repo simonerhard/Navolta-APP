@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Navolta Hold’em Poker",
+  "short_name": "Navolta Poker",
+  "description": "Texas Hold’em mit Spielchips im Basler Pokerclub.",
+  "lang": "de-CH",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101410",
+  "theme_color": "#101410",
+  "icons": [
+    {"src": "poker-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "poker-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
