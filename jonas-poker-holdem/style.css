@@ -382,3 +382,7 @@ dd{margin:0 0 9px}
 #scene[data-view=hero] .felt{top:50%;bottom:-8%;inset-inline:-6%;padding-top:49px}
 
 .look-controls button[aria-pressed=true]{background:#2b3f31;border-color:var(--gold);color:#ffe1a5}
+.focus-seat{position:absolute;inset:0;z-index:3;min-height:0;padding:0;background:transparent;border:0;border-radius:7px;pointer-events:auto;cursor:zoom-in}
+#opponents .focus-seat{top:calc(-1 * clamp(88px,calc(17vh + 18px * var(--seat-depth)),172px))}
+#opponents .seat:has(.focus-seat:not([hidden])) .tag{border-color:var(--gold)}
+@media(max-width:650px){#opponents .focus-seat{top:calc(-1 * clamp(60px,10dvh,89px))}}

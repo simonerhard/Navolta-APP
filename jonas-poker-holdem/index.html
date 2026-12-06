@@ -8,9 +8,9 @@
 <link rel="icon" href="poker-icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="poker-icon-180.png">
 <title>Navolta Hold’em Poker</title>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=13">
 <script src="engine.js" defer></script>
-<script src="app.js?v=12" defer></script>
+<script src="app.js?v=13" defer></script>
 <script src="install.js" defer></script>
 </head>
 <body>
@@ -55,7 +55,7 @@
         <div class="dealer-position"><img src="dealer.webp" alt=""><span>Dealerin</span></div>
       </div>
       <div class="hero-spot" id="viewHero">
-        <img id="heroSpotImage" src="jonas.webp" alt=""><span>Du</span><span id="heroDealer" class="dealer-token" aria-label="Dealer-Button" hidden>D</span>
+        <img id="heroSpotImage" src="jonas.webp" alt=""><span>Du</span><span id="heroDealer" class="dealer-token" aria-label="Dealer-Button" hidden>D</span><button type="button" id="focusHeroSeat" class="focus-seat" aria-label="Eigenen Platz einzeln ansehen" hidden></button>
       </div>
       <div class="trick-view" id="trickView" hidden aria-hidden="true">
         <img src="hand.webp" alt="" class="trick-hand">
@@ -70,7 +70,7 @@
     </div>
     <div class="look-controls" role="group" aria-label="Tischansicht wählen">
       <button type="button" id="lookOverview" aria-pressed="true">Ganzer Tisch</button>
-      <button type="button" id="lookTurn" aria-pressed="false">Am Zug</button>
+      <button type="button" id="lookTurn" aria-pressed="false">Am Zug einzeln</button>
       <span id="lookLabel" aria-live="polite">Tischübersicht</span>
     </div>
     <p class="table-talk" id="tableTalk"><b id="speaker"></b><span id="spoken"></span></p>
@@ -144,7 +144,7 @@
   <p>Jede Person erhält zwei verdeckte Karten. Mit den fünf Gemeinschaftskarten bildest du die beste Hand aus fünf Karten.</p>
   <dl><dt>Check / Call</dt><dd>Schieben oder den offenen Einsatz mitgehen.</dd><dt>Bet / Raise</dt><dd>Setzen oder den bisherigen Einsatz erhöhen.</dd><dt>Fold</dt><dd>Aus der aktuellen Hand aussteigen.</dd><dt>All-in</dt><dd>Alle verbleibenden Chips setzen. Bei verschiedenen Einsätzen können Nebenpots entstehen.</dd></dl>
   <p>Halte die Karten gedrückt oder zieh sie leicht nach oben, um darunterzuschauen. Ein kurzer Tipp hebt sie an oder legt sie zurück. Wähle unter «Trick zeigen» einen Chiptrick.</p>
-  <p>«Ganzer Tisch» zeigt alle verbleibenden Plätze. «Am Zug» folgt dem aktuellen Spieler und zeigt beim Austeilen die Dealerin. Der D-Chip wandert mit jeder Hand weiter. Wer nach der Abrechnung keine Chips mehr hat, scheidet aus. Dein eigener Platz bleibt sichtbar.</p>
+  <p>«Ganzer Tisch» zeigt alle verbleibenden Plätze. Tippe auf den aktuellen Spieler oder wähle «Am Zug einzeln». Die Ansicht folgt den Zügen und zeigt beim Austeilen die Dealerin. Der D-Chip wandert mit jeder Hand weiter. Wer nach der Abrechnung keine Chips mehr hat, scheidet aus. Dein eigener Platz bleibt sichtbar.</p>
   <p>Die Chipwerte sind Spielpunkte. Jeder Tisch hat einen eigenen Spielstand, der in diesem Browser gespeichert wird.</p>
   <button id="closeRules" class="primary">Schliessen</button>
 </dialog>

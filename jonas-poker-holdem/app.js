@@ -298,8 +298,13 @@ function buildSeat(p,venue) {
   const last=make('span','','');
   tag.append(name,dealer,stack,last);
   const cards=make('div','cards','');
-  node.append(portrait,tag,cards);
-  return {node,name,stack,last,cards,dealer,cardKey:'',actionKey:''};
+  const focus=make('button','focus-seat','');
+  focus.type='button';
+  focus.hidden=true;
+  focus.setAttribute('aria-label',p.name+' einzeln ansehen');
+  focus.addEventListener('click',focusActiveSeat);
+  node.append(portrait,tag,cards,focus);
+  return {node,name,stack,last,cards,dealer,focus,cardKey:'',actionKey:''};
 }
 function updateSeat(seat,p) {
   const active=table.actor===p.i;
@@ -581,9 +586,11 @@ function syncLook() {
   for(const [i,seat] of seats.entries()) {
     const player=table.players[i+1];
     seat.node.hidden=!(hasSeat(player) && (person===null || person===player.i));
+    seat.focus.hidden=followTurn || shuffling || table.done || table.actor!==player.i;
   }
   el('dealerSeat').hidden=person!==null && person!=='dealer';
   el('viewHero').hidden=person!==null && person!==0;
+  el('focusHeroSeat').hidden=followTurn || shuffling || table.done || table.actor!==0;
   el('lookOverview').setAttribute('aria-pressed',String(!followTurn));
   el('lookTurn').setAttribute('aria-pressed',String(followTurn));
   const label=!followTurn?'Tischübersicht':shuffling?'Dealerin teilt aus':person===null?'Hand beendet':'Am Zug: '+table.players[person].name;
@@ -594,6 +601,11 @@ function setLookMode(follow) {
   try {localStorage.setItem(lookModeKey,JSON.stringify(follow?'turn':'overview'));} catch {}
   syncLook();
 }
+function focusActiveSeat() {
+  setLookMode(true);
+  el('lookTurn').focus({preventScroll:true});
+}
+el('focusHeroSeat').onclick=focusActiveSeat;
 el('lookOverview').onclick=()=>setLookMode(false);
 el('lookTurn').onclick=()=>setLookMode(true);
 function applyLook(x,y) {
