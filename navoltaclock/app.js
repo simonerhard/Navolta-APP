@@ -15,10 +15,27 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;
 const daysIn = (y,m) => new Date(Date.UTC(y,m,0)).getUTCDate();
 const keyFor = (y,m,d) => y + "-" + pad(m) + "-" + pad(d);
 let state = {employees:[], selected:"", year:Number(now.slice(0,4)), month:Number(now.slice(5,7))};
+const STAFF_PRESETS = [
+  {id:"staff-simon-erhard",name:"Simon Erhard"},
+  {id:"staff-luca-girod",name:"Luca Girod"},
+  {id:"staff-alessandro-brogna",name:"Alessandro Brogna"},
+  {id:"staff-fitim-fejzulli",name:"Fitim Fejzulli"}
+];
+const profileNameKey = name => name.trim().replace(/\s+/g," ").toLocaleLowerCase("de-CH");
+function addStaffPresets(current) {
+  if (current.staffPresetsAdded) return current;
+  const names=new Set(current.employees.map(person=>profileNameKey(person.name)));
+  const ids=new Set(current.employees.map(person=>person.id));
+  const additions=STAFF_PRESETS
+    .filter(person=>!names.has(profileNameKey(person.name)) && !ids.has(person.id))
+    .map(person=>({...person,days:{}}));
+  return {...current,employees:[...current.employees,...additions],staffPresetsAdded:true};
+}
 let storageAvailable = true;
 try {
   const saved = localStorage.getItem(KEY);
   if (saved) state = JSON.parse(saved);
+  state = addStaffPresets(state);
   localStorage.setItem(KEY, JSON.stringify(state));
 } catch (error) {
   storageAvailable = false;
@@ -111,7 +128,7 @@ function profileEditor(existing) {
     event.preventDefault();
     const name = $("fullName").value.trim().replace(/\s+/g," ");
     if (!name) return;
-    if (state.employees.some(item => item.id !== existing?.id && item.name.toLocaleLowerCase("de-CH") === name.toLocaleLowerCase("de-CH"))) {
+    if (state.employees.some(item => item.id !== existing?.id && profileNameKey(item.name) === profileNameKey(name))) {
       $("profileError").textContent = "Dieser Name ist bereits erfasst.";
       return;
     }
@@ -563,6 +580,6 @@ installButton.onclick=async()=>{
   openDialog("App auf dem Home-Bildschirm",installationGuide+'<div class="actions">'+closeButton+'</div>');
 };
 $("help").onclick=()=>openDialog("Anleitung",
-  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Arbeitsbeginn und Arbeitsende eingeben. Für eine Pause Beginn und Ende angeben, sonst beide Pausenfelder leer lassen. Die App zieht die Pause ab und berechnet die Tagessumme. Liegt das Arbeitsende vor dem Arbeitsbeginn, endet die Schicht am Folgetag. Danach die Tätigkeiten beschreiben.</li><li>Bei Abwesenheit den Grund und «Ganzer Tag» oder «Halber Tag» wählen. Für einen halben Tag die tatsächlich geleistete Arbeitszeit wie gewohnt erfassen. Der Abwesenheitsgrund erscheint in der Tageszeile und im PDF. Bei Krankheit, Militär und vergleichbaren Gründen zählt die App standardmässig 8 Stunden für einen ganzen Tag oder 4 Stunden für einen halben Tag. Die Anrechnung lässt sich pro Eintrag anpassen. Ferien bleiben ohne Anrechnung. Arbeitsfrei, unbezahlter Urlaub und Sonstiges starten ohne Anrechnung.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li><strong>Jahresübersicht</strong> zeigt die Arbeitsstunden aller zwölf Monate und die Jahressumme für die ausgewählte Person. Im Monats-PDF stehen die Gesamtstunden unten links.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><h3>App auf dem Home-Bildschirm</h3>'+installationGuide+'<div class="actions">'+closeButton+'</div>');
+  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen. Mit «Neu» kannst du ein weiteres Mitarbeiterprofil erstellen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Arbeitsbeginn und Arbeitsende eingeben. Für eine Pause Beginn und Ende angeben, sonst beide Pausenfelder leer lassen. Die App zieht die Pause ab und berechnet die Tagessumme. Liegt das Arbeitsende vor dem Arbeitsbeginn, endet die Schicht am Folgetag. Danach die Tätigkeiten beschreiben.</li><li>Bei Abwesenheit den Grund und «Ganzer Tag» oder «Halber Tag» wählen. Für einen halben Tag die tatsächlich geleistete Arbeitszeit wie gewohnt erfassen. Der Abwesenheitsgrund erscheint in der Tageszeile und im PDF. Bei Krankheit, Militär und vergleichbaren Gründen zählt die App standardmässig 8 Stunden für einen ganzen Tag oder 4 Stunden für einen halben Tag. Die Anrechnung lässt sich pro Eintrag anpassen. Ferien bleiben ohne Anrechnung. Arbeitsfrei, unbezahlter Urlaub und Sonstiges starten ohne Anrechnung.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li><strong>Jahresübersicht</strong> zeigt die Arbeitsstunden aller zwölf Monate und die Jahressumme für die ausgewählte Person. Im Monats-PDF stehen die Gesamtstunden unten links.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><h3>App auf dem Home-Bildschirm</h3>'+installationGuide+'<div class="actions">'+closeButton+'</div>');
 render();
 if (!storageAvailable) notify("Der Browser blockiert die lokale Speicherung. Bitte den Link in einem normalen Browserfenster öffnen.",true);
