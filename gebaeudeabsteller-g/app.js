@@ -6,7 +6,8 @@ const views = {
   morgen: ['Morgenbriefing','10 Minuten vor Arbeitsbeginn'],
   abend: ['Abendbriefing','10 Minuten vor Arbeitsende'],
   massnahmen: ['Massnahmen','Offene Punkte, Zuständigkeiten und Termine'],
-  nachweise: ['Fotos & Unterschriften','Visierung und Fotodokumentation zum Tagesjournal']
+  nachweise: ['Fotos & Unterschriften','Visierung und Fotodokumentation zum Tagesjournal'],
+  zielkontrolle: ['Zielkontrolle E-Life','Tages- und Wochenziele für Unternehmer']
 };
 const emptyJournal = () => ({leader:'',recorder:'',team:'',today:'',tomorrow:'',leaderInitials:'',leadInstaller:'',morning:{},evening:{},measures:[]});
 const $ = id => document.getElementById(id);
@@ -65,6 +66,9 @@ function navigate() {
   const [title,description] = views[selected];
   $('view-title').textContent = title;
   $('view-description').textContent = description;
+  const isContractorView = selected === 'zielkontrolle';
+  document.querySelector('.date-box').hidden = isContractorView;
+  document.querySelector('.actionbar').hidden = isContractorView;
   window.scrollTo(0,0);
 }
 

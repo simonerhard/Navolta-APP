@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#132d3e">
 <title>Gebäudeabsteller G · Navolta</title>
-<link rel="stylesheet" href="styles.css?v=20261201-anleitung">
+<link rel="stylesheet" href="styles.css?v=20261207-unternehmer">
 <script defer src="template.js"></script>
 <script defer src="pdf-lib.min.js"></script>
 <script defer src="pdf.js?v=20261201-anleitung"></script>
 <script defer src="media.js?v=20261201-media"></script>
-<script defer src="app.js?v=20261201-anleitung"></script>
+<script defer src="../pdf-zielkontrolle/vendor/fontkit.umd.min.js"></script>
+<script type="module" src="../pdf-zielkontrolle/editor.mjs?v=20261207-unternehmer"></script>
+<script defer src="app.js?v=20261207-unternehmer"></script>
 </head>
 <body>
 <div class="layout">
@@ -22,6 +24,7 @@
     <a href="#morgen"><span aria-hidden="true">☼</span> Morgenbriefing</a>
     <a href="#abend"><span aria-hidden="true">◐</span> Abendbriefing</a>
     <a href="#massnahmen"><span aria-hidden="true">☑</span> Massnahmen</a>
+    <a href="#zielkontrolle"><span aria-hidden="true">☑</span> Zielkontrolle E-Life</a>
     <a href="#nachweise"><span aria-hidden="true">✎</span> Fotos &amp; Unterschriften</a>
   </nav>
   <div class="profile"><span id="creator-initials" aria-hidden="true">—</span><div><strong id="creator-name">Ersteller offen</strong><small>Ersteller des Journals</small></div></div>
@@ -97,6 +100,30 @@
       </div>
       <p id="media-status" role="status" class="inner-note"></p>
       <div id="photo-list" class="photo-list"></div>
+    </div>
+  </section>
+  <section id="zielkontrolle" class="view" hidden>
+    <div id="pdf-editor" class="card contractor-editor">
+      <div class="card-header"><div><h2>PDF-Rückmeldung des Unternehmers</h2><p>Für ElektroLife Nordwestschweiz AG und eLife Schaltanlagen AG</p></div></div>
+      <div class="contractor-body">
+        <p>Wähle das PDF deiner Firma. Trage deinen Namen und das Rückmeldedatum ein, beurteile die Ziele und speichere das ausgefüllte PDF zur Rückgabe.</p>
+        <label for="source-pdf">Tages- oder Wochen-PDF auswählen</label>
+        <input id="source-pdf" type="file" accept="application/pdf,.pdf">
+        <p id="file-status" role="status"></p>
+        <form id="checklist" hidden>
+          <p id="contractor-company"></p>
+          <div class="contractor-fields">
+            <label>Ausgefüllt durch<input id="contractor-name" name="Unternehmer_Name" autocomplete="name" maxlength="100" required></label>
+            <label>Rückmeldedatum<input id="contractor-date" name="Unternehmer_Datum" type="date" required></label>
+          </div>
+          <div id="goals"></div>
+          <div class="contractor-actions">
+            <button type="submit" class="primary">Ausgefülltes PDF erstellen</button>
+            <a class="secondary" data-pdf-download hidden>PDF herunterladen</a>
+          </div>
+          <p id="contractor-status" role="status"></p>
+        </form>
+      </div>
     </div>
   </section>
 </main>

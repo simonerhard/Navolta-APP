@@ -116,3 +116,22 @@ dialog::backdrop{background:#10263791}
 #guide-dialog ol{padding-inline-start:22px;margin-block:16px}
 #guide-dialog li{margin-block:12px;line-height:1.45}
 #guide-dialog p{color:var(--muted);font-size:.9rem;line-height:1.45;margin-bottom:0}
+
+.actionbar[hidden], .date-box[hidden], .contractor-editor [hidden]{display:none}
+.contractor-body{padding:16px 20px}
+.contractor-body>p{margin:0 0 12px;color:var(--muted)}
+.contractor-body label{display:block;font-weight:650}
+#source-pdf{display:block;width:100%;margin:6px 0 10px}
+#source-pdf::file-selector-button{min-height:44px}
+#file-status{overflow-wrap:anywhere}
+#contractor-company{font-weight:750;margin:14px 0}
+.contractor-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin-bottom:20px}
+.contractor-fields input,.goal textarea{display:block;width:100%;margin-top:5px}
+.goal{min-width:0;margin:0 0 14px;padding:0 12px 12px;border:1px solid var(--line);border-radius:9px}
+.goal legend{max-width:100%;padding:0 5px;font-weight:750;overflow-wrap:anywhere}
+.goal-options{display:flex;flex-wrap:wrap;gap:0 14px;margin:4px 0}
+.goal-options label{display:inline-flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
+.goal-options input{width:18px;height:18px;margin:0;accent-color:#087487}
+.contractor-actions{display:flex;flex-wrap:wrap;gap:8px}
+#contractor-status{margin:8px 0 0}
+@media(max-width:550px){.contractor-body{padding:13px}.contractor-fields{grid-template-columns:1fr}}

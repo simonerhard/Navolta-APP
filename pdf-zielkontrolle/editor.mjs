@@ -1,11 +1,14 @@
-import {fillReport, findGoals} from './checklist-pdf.mjs';
+import {contractorFields, fillReport, findGoals} from './checklist-pdf.mjs?v=20261207-unternehmer';
 
 const picker = document.getElementById('source-pdf');
 const form = document.getElementById('checklist');
 const goalsRegion = document.getElementById('goals');
 const fileStatus = document.getElementById('file-status');
-const saveStatus = document.getElementById('save-status');
-const download = document.getElementById('download');
+const saveStatus = document.getElementById('contractor-status');
+const download = form.querySelector('[data-pdf-download]');
+const contractorName = document.getElementById('contractor-name');
+const contractorDate = document.getElementById('contractor-date');
+const contractorCompany = document.getElementById('contractor-company');
 const submit = form.querySelector('button[type="submit"]');
 const pdfLib = window.PDFLib;
 let current;
@@ -60,13 +63,19 @@ picker.addEventListener('change', async ()=>{
   fileStatus.textContent = 'PDF wird gelesen …';
   try {
     const bytes = await file.arrayBuffer();
-    const goals = findGoals(await pdfLib.PDFDocument.load(bytes), pdfLib);
+    const documentPdf = await pdfLib.PDFDocument.load(bytes);
+    const contractor = contractorFields(documentPdf,pdfLib);
+    const goals = contractor ? findGoals(documentPdf,pdfLib) : [];
     if (!goals.length) {
-      if (version === revision) fileStatus.textContent = 'Das PDF enthält keine passende Navolta-Zielkontrolle.';
+      if (version === revision) fileStatus.textContent = 'Wähle das Unternehmer-PDF für ElektroLife Nordwestschweiz AG oder eLife Schaltanlagen AG.';
       return;
     }
     if (version !== revision) return;
-    current = {bytes, goals, filename:file.name};
+    current = {bytes,goals,filename:file.name};
+    contractorCompany.textContent = contractor.company;
+    contractorName.value = contractor.name;
+    contractorDate.value = /^\d{2}\.\d{2}\.\d{4}$/.test(contractor.date)
+      ? contractor.date.split('.').reverse().join('-') : '';
     goalsRegion.replaceChildren(...goals.map(renderGoal));
     form.hidden = false;
     fileStatus.textContent = file.name;
@@ -85,18 +94,25 @@ form.addEventListener('submit', async event=>{
   if (!current) return;
   const {bytes, goals, filename} = current;
   const version = revision;
+  const name = contractorName.value.trim();
+  if (!name) {
+    saveStatus.textContent = 'Trage deinen Vor- und Nachnamen ein.';
+    contractorName.focus();
+    return;
+  }
+  const contractor = {name,date:contractorDate.value.split('-').reverse().join('.')};
   const entries = new FormData(form);
   const updated = goals.map(goal=>({...goal, selection:entries.get(goal.name), comment:entries.get(goal.remarkName)}));
   submit.disabled = true;
   clearDownload();
   saveStatus.textContent = 'PDF wird erstellt …';
   try {
-    if (updated.some(goal=>goal.comment) && !fontBytes) {
-      const response = await fetch('vendor/DejaVuSans.ttf');
+    if (!fontBytes) {
+      const response = await fetch(new URL('vendor/DejaVuSans.ttf',import.meta.url));
       if (!response.ok) throw new Error('Schrift nicht verfügbar');
       fontBytes = await response.arrayBuffer();
     }
-    const filled = await fillReport(bytes,updated,fontBytes,pdfLib,window.fontkit);
+    const filled = await fillReport(bytes,updated,fontBytes,pdfLib,window.fontkit,contractor);
     if (version !== revision) return;
     download.href = URL.createObjectURL(new Blob([filled], {type:'application/pdf'}));
     download.download = filename.replace(/(?:_ausgefuellt)?\.pdf$/i,'')+'_ausgefuellt.pdf';

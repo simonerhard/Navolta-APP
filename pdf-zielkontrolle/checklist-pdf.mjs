@@ -22,14 +22,31 @@ export function findGoals(document, pdfLib) {
   });
 }
 
-export async function fillReport(bytes, goals, fontBytes, pdfLib, fontkit) {
+export function contractorFields(document, pdfLib) {
+  const company = document.getSubject()?.replace(/^Unternehmer: /,'');
+  const eligibleCompanies = ['ElektroLife Nordwestschweiz AG', 'eLife Schaltanlagen AG'];
+  const form = document.getForm();
+  if (!eligibleCompanies.includes(company) ||
+      document.getSubject() !== 'Unternehmer: '+company ||
+      !(form.getFieldMaybe('Unternehmer_Name') instanceof pdfLib.PDFTextField) ||
+      !(form.getFieldMaybe('Unternehmer_Datum') instanceof pdfLib.PDFTextField)) return null;
+  return {company, name:form.getTextField('Unternehmer_Name').getText() || '',
+    date:form.getTextField('Unternehmer_Datum').getText() || ''};
+}
+
+export async function fillReport(bytes, goals, fontBytes, pdfLib, fontkit, contractor) {
   const document = await pdfLib.PDFDocument.load(bytes);
   const form = document.getForm();
   let font;
-  if (goals.some(goal=>goal.comment)) {
+  if (contractor || goals.some(goal=>goal.comment)) {
     document.registerFontkit(fontkit);
     font = await document.embedFont(fontBytes, {subset:true});
     const supported = new Set(font.getCharacterSet());
+    if (contractor && [...contractor.name].some(character=>!supported.has(character.codePointAt(0)))) {
+      const error = new Error('Der Name enthält ein Zeichen, das im PDF nicht dargestellt werden kann.');
+      error.field = 'contractor-name';
+      throw error;
+    }
     const unsupported = goals.find(goal=>[...goal.comment].some(character=>character !== '\n' && !supported.has(character.codePointAt(0))));
     if (unsupported) {
       const error = new Error('Bei «'+unsupported.title+'» enthält die Bemerkung ein Zeichen, das im PDF nicht dargestellt werden kann.');
@@ -50,6 +67,13 @@ export async function fillReport(bytes, goals, fontBytes, pdfLib, fontkit) {
     } else {
       blankFont ??= await document.embedFont(pdfLib.StandardFonts.Helvetica);
       remark.updateAppearances(blankFont);
+    }
+  }
+  if (contractor) {
+    for (const [name, value] of [['Unternehmer_Name',contractor.name], ['Unternehmer_Datum',contractor.date]]) {
+      const field = form.getTextField(name);
+      field.setText(value);
+      field.updateAppearances(font);
     }
   }
   // Retain the checkmark artwork embedded in the original PDF.
