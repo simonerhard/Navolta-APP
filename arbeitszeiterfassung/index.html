@@ -6,9 +6,8 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#082944">
 <title>Arbeitszeiterfassung | Navolta AG</title>
-<link rel="stylesheet" href="style.css?v=3">
-<script src="gav.js?v=2" defer></script>
-<script src="app.js?v=7" defer></script>
+<link rel="stylesheet" href="style.css?v=8">
+<script src="app.js?v=8" defer></script>
 </head>
 <body>
 <header class="top"><div class="frame top-inner">
@@ -26,23 +25,9 @@
     <div class="field year"><label for="year">Jahr</label><select id="year"></select></div>
     <div class="toolbar"><button id="pdf" class="secondary" type="button">PDF herunterladen</button><button id="mail" class="primary" type="button">Per E-Mail</button><button id="whatsapp" class="primary" type="button">Per WhatsApp</button></div>
   </section>
-  <section class="stats" aria-label="Monatssummen">
-    <div class="stat"><span>Arbeitszeit netto</span><strong id="workTotal">0:00</strong></div>
-    <div class="stat"><span>Abwesenheit erfasst</span><strong id="absenceTotal">0:00</strong></div>
-    <div class="stat"><span>Davon angerechnet</span><strong id="creditTotal">0:00</strong></div>
-    <div class="stat emphasis"><span>Monatstotal angerechnet</span><strong id="monthTotal">0:00</strong></div>
-  </section>
-  <section id="gavPanel" class="gav-panel" aria-labelledby="gavTitle" hidden>
-    <div class="ledger-head"><div><h2 id="gavTitle">Überstunden nach GAV Elektro</h2><p id="gavStatus"></p></div><button id="gavSettings" class="secondary" type="button">GAV-Einstellungen</button></div>
-    <div id="gavContent"></div>
-  </section>
-  <section id="vacationPanel" class="gav-panel" aria-labelledby="vacationTitle" hidden>
-    <div class="ledger-head"><div><h2 id="vacationTitle">Ferienguthaben</h2><p id="vacationStatus"></p></div><button id="vacationSettings" class="secondary" type="button">Ferienkonto bearbeiten</button></div>
-    <div id="vacationContent" class="gav-grid vacation-grid"></div>
-  </section>
   <section class="ledger" aria-labelledby="period">
-    <div class="ledger-head"><div><h2 id="period"></h2><p id="coverage"></p></div><button id="today" class="secondary" type="button">Aktueller Monat</button></div>
-    <div class="table-wrap"><table><thead><tr><th scope="col">Datum</th><th scope="col">Arbeitsblöcke</th><th scope="col">Pausen</th><th scope="col">Netto</th><th scope="col">Abwesenheit / Status</th><th scope="col">Bemerkung</th><th scope="col">GAV</th><th scope="col"><span class="sr">Bearbeiten</span></th></tr></thead><tbody id="days"></tbody></table></div>
+    <div class="ledger-head"><div><h2 id="period"></h2></div><button id="today" class="secondary" type="button">Aktueller Monat</button></div>
+    <div class="table-wrap"><table><thead><tr><th scope="col">Datum</th><th scope="col">Arbeitsstunden</th><th scope="col">Ausgeführte Tätigkeiten</th><th scope="col">Abwesenheitszeiträume</th><th scope="col"><span class="sr">Bearbeiten</span></th></tr></thead><tbody id="days"></tbody></table></div>
   </section>
   <footer><span>Navolta AG · Monatsrapport</span><span>Einträge bleiben in diesem Browser.</span></footer>
 </main>
