@@ -45,9 +45,20 @@ function workMinutes(entry) {
 }
 const ABSENCE_REASONS = ["Ferien","Krankheit","Unfall","Militär","Zivildienst","Zivilschutz","Schwangerschaft","Mutterschaftsurlaub","Betreuungsurlaub","Unbezahlter Urlaub","Kompensation","Feiertag","Arbeitsfrei","Sonstiges"];
 const ABSENCE_DAYS = {full:"Ganzer Tag",half:"Halber Tag"};
+const defaultAbsenceCredit = reason => ABSENCE_REASONS.includes(reason) && !["Ferien","Arbeitsfrei","Unbezahlter Urlaub","Sonstiges"].includes(reason);
+function creditedAbsenceMinutes(absence) {
+  if (!absence || !ABSENCE_REASONS.includes(absence.reason) || absence.reason==="Ferien" ||
+      !(absence.credit ?? defaultAbsenceCredit(absence.reason))) return 0;
+  if (absence.part==="full") return 480;
+  return absence.part==="half"?240:0;
+}
+function countedMinutes(entry) {
+  return workMinutes(entry)+creditedAbsenceMinutes(entry.dayAbsence);
+}
 function absenceLabel(entry) {
   const absence=entry?.dayAbsence;
-  return absence ? [absence.reason,ABSENCE_DAYS[absence.part],absence.detail].filter(Boolean).join(" · ") : "";
+  const credited=creditedAbsenceMinutes(absence);
+  return absence ? [absence.reason,ABSENCE_DAYS[absence.part],absence.detail,credited?duration(credited)+" h angerechnet":""].filter(Boolean).join(" · ") : "";
 }
 function datesFor(person, year, month) {
   return Array.from({length:daysIn(year,month)}, (_,i) => {
@@ -56,8 +67,8 @@ function datesFor(person, year, month) {
     return {date, day, weekday:new Date(Date.UTC(year,month-1,day)).getUTCDay(), entry:person?.days[date]};
   });
 }
-function totalWorkMinutes(days) {
-  return days.reduce((sum,{entry})=>sum+(entry?workMinutes(entry):0),0);
+function totalCountedMinutes(days) {
+  return days.reduce((sum,{entry})=>sum+(entry?countedMinutes(entry):0),0);
 }
 function render() {
   const person = employee();
@@ -76,7 +87,7 @@ function render() {
     const weekend = [0,6].includes(weekday);
     const edit = person ? '<button type="button" class="secondary" data-date="'+ date +'" aria-label="'+pad(day)+'. '+MONTHS[state.month-1]+(entry?' bearbeiten':' erfassen')+'">'+(entry?'Ändern':'Erfassen')+'</button>' : "";
     return '<tr class="'+(weekend?"weekend ":"")+(date===now?"current-day":"")+'"><td><strong>'+pad(day)+'.'+pad(state.month)+'.</strong> <span class="muted">'+WEEKDAYS[weekday]+'</span></td>'+
-      '<td class="hours" data-label="Arbeitsstunden">'+(entry?duration(workMinutes(entry))+" h":"")+'</td>'+
+      '<td class="hours" data-label="Stunden total">'+(entry?duration(countedMinutes(entry))+" h":"")+'</td>'+
       '<td class="note" data-label="Tätigkeiten">'+escapeHtml(entry?.note || "")+'</td>'+
       '<td class="note" data-label="Abwesenheit">'+escapeHtml(absenceLabel(entry))+'</td><td>'+edit+'</td></tr>';
   }).join("");
@@ -171,6 +182,7 @@ function editDay(date) {
     '<div id="absencePartField" class="field" hidden><label for="absencePart">Dauer der Abwesenheit</label><select id="absencePart">'+
     Object.entries(ABSENCE_DAYS).map(([key,label])=>'<option value="'+key+'"'+(key===absence?.part?' selected':'')+'>'+label+'</option>').join("")+'</select></div></div>'+
     '<div id="absenceDetailField" class="field" hidden><label for="absenceDetail">Anderer Grund</label><input id="absenceDetail" maxlength="80" value="'+escapeHtml(absence?.detail || "")+'"></div>'+
+    '<div id="absenceCreditField" class="field" hidden><label class="check"><input id="absenceCredit" type="checkbox" '+(creditedAbsenceMinutes(absence)?'checked':'')+'> Abwesenheit anrechnen</label><small>Ganzer Tag 8 h · Halber Tag 4 h</small></div>'+
     '<p id="dayError" class="alert" role="alert"></p><div class="actions">'+
     (entry?'<button type="button" class="danger" id="removeDay">Eintrag löschen</button>':'')+
     (entry && workMinutes(entry) && date<"2099-12-31"?'<button type="button" class="secondary" id="copyDay">Auf Folgetage kopieren</button>':'')+
@@ -194,14 +206,22 @@ function editDay(date) {
     const fullDay=Boolean(reason && $("absencePart").value==="full");
     $("absencePartField").hidden=!reason;
     $("absenceDetailField").hidden=reason!=="Sonstiges";
+    $("absenceCreditField").hidden=!reason || reason==="Ferien";
+    $("absenceCredit").disabled=$("absenceCreditField").hidden;
+    if ($("absenceCredit").disabled) $("absenceCredit").checked=false;
     for (const id of clockFields) $(id).disabled=fullDay;
     const result=fullDay?{minutes:0}:calculateWork(readClock());
     $("dayError").textContent=result.error || "";
-    $("dailyHours").textContent=result.error ? "–" : duration(result.minutes ?? (keepPrevious?previousMinutes:0))+" h"+(!fullDay && result.minutes!=null && $("workTo").value<$("workFrom").value?" · Arbeitsende am Folgetag":"");
+    const credited=creditedAbsenceMinutes({reason,part:$("absencePart").value,credit:$("absenceCredit").checked});
+    $("dailyHours").textContent=result.error ? "–" : duration(result.minutes ?? (keepPrevious?previousMinutes:0))+" h"+(!fullDay && result.minutes!=null && $("workTo").value<$("workFrom").value?" · Arbeitsende am Folgetag":"")+(credited?" · "+duration(credited)+" h angerechnet":"");
     return result;
   }
   for (const id of clockFields) $(id).oninput=updateHours;
-  $("absenceReason").onchange=$("absencePart").onchange=updateHours;
+  $("absenceReason").onchange=()=>{
+    $("absenceCredit").checked=defaultAbsenceCredit($("absenceReason").value);
+    updateHours();
+  };
+  $("absencePart").onchange=$("absenceCredit").onchange=updateHours;
   updateHours();
   $("dayForm").onsubmit=event=>{
     event.preventDefault();
@@ -220,7 +240,7 @@ function editDay(date) {
       $("dayError").textContent="Bitte den anderen Grund angeben.";
       return;
     }
-    const dayAbsence=reason?{reason,part,detail}:null;
+    const dayAbsence=reason?{reason,part,detail,credit:$("absenceCredit").checked&&!$("absenceCredit").disabled}:null;
     const next={...entry,clock:result.minutes?readClock():{},workMinutes:minutes,note,dayAbsence};
     writeDay(next);
   };
@@ -274,12 +294,12 @@ function copyDay(date,person) {
 function openYearOverview() {
   const person=employee();
   if (!person) return;
-  const months=MONTHS.map((name,index)=>({name,minutes:totalWorkMinutes(datesFor(person,state.year,index+1))}));
+  const months=MONTHS.map((name,index)=>({name,minutes:totalCountedMinutes(datesFor(person,state.year,index+1))}));
   const total=months.reduce((sum,{minutes})=>sum+minutes,0);
   const rows=months.map(({name,minutes})=>'<tr><th scope="row">'+name+'</th><td>'+duration(minutes)+' h</td></tr>').join("");
   openDialog("Jahresübersicht "+state.year,
-    '<p class="intro">'+escapeHtml(person.name)+'</p>'+
-    '<table class="year-summary"><thead><tr><th scope="col">Monat</th><th scope="col">Arbeitsstunden</th></tr></thead>'+
+    '<p class="intro">'+escapeHtml(person.name)+' · Arbeitsstunden inkl. angerechneter Abwesenheiten</p>'+
+    '<table class="year-summary"><thead><tr><th scope="col">Monat</th><th scope="col">Stunden total</th></tr></thead>'+
     '<tbody>'+rows+'</tbody><tfoot><tr><th scope="row">Jahressumme</th><td>'+duration(total)+' h</td></tr></tfoot></table>'+
     '<div class="actions">'+closeButton+'</div>');
 }
@@ -339,7 +359,7 @@ async function makePdf(report) {
     y = 131;
   }
   const xs = [43,104,192,404];
-  const headings = ["Datum","Arbeitsstunden","Ausgeführte Tätigkeiten","Abwesenheit"];
+  const headings = ["Datum","Stunden total","Ausgeführte Tätigkeiten","Abwesenheit"];
   function tableHead() {
     rect(35,y,525,22,".87 .93 .97");
     headings.forEach((head,i)=>text(head,xs[i],y+14,9,true));
@@ -358,7 +378,7 @@ async function makePdf(report) {
       if ([0,6].includes(weekday)) rect(35,y,525,height,grey);
       rect(35,y+height-1,525,.5,".86 .90 .93");
       text(swissDate(date).slice(0,6),xs[0],y+13,9,true);
-      if (entry && offset===0) text(duration(workMinutes(entry))+" h",xs[1],y+13,9,true);
+      if (entry && offset===0) text(duration(countedMinutes(entry))+" h",xs[1],y+13,9,true);
       tasks.slice(offset,offset+count).forEach((line,i)=>text(line,xs[2],y+13+i*11));
       absence.slice(offset,offset+count).forEach((line,i)=>text(line,xs[3],y+13+i*11));
       y += height;
@@ -367,7 +387,7 @@ async function makePdf(report) {
   pages.forEach((content,index)=>{
     commands=content;
     if (index===pages.length-1) {
-      text("Gesamtstunden   "+duration(totalWorkMinutes(report.days))+" h",xs[0],794,9,true);
+      text("Gesamtstunden   "+duration(totalCountedMinutes(report.days))+" h",xs[0],794,9,true);
     }
     rect(35,800,525,.65,".78 .84 .89");
     text("Navolta AG · Monatsrapport",36,816,8,false,muted);
@@ -543,6 +563,6 @@ installButton.onclick=async()=>{
   openDialog("App auf dem Home-Bildschirm",installationGuide+'<div class="actions">'+closeButton+'</div>');
 };
 $("help").onclick=()=>openDialog("Anleitung",
-  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Arbeitsbeginn und Arbeitsende eingeben. Für eine Pause Beginn und Ende angeben, sonst beide Pausenfelder leer lassen. Die App zieht die Pause ab und berechnet die Tagessumme. Liegt das Arbeitsende vor dem Arbeitsbeginn, endet die Schicht am Folgetag. Danach die Tätigkeiten beschreiben.</li><li>Bei Abwesenheit den Grund und «Ganzer Tag» oder «Halber Tag» wählen. Für einen halben Tag die tatsächlich geleistete Arbeitszeit wie gewohnt erfassen. Der Abwesenheitsgrund erscheint in der Tageszeile und im PDF.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li><strong>Jahresübersicht</strong> zeigt die Arbeitsstunden aller zwölf Monate und die Jahressumme für die ausgewählte Person. Im Monats-PDF stehen die Gesamtstunden unten links.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><h3>App auf dem Home-Bildschirm</h3>'+installationGuide+'<div class="actions">'+closeButton+'</div>');
+  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Arbeitsbeginn und Arbeitsende eingeben. Für eine Pause Beginn und Ende angeben, sonst beide Pausenfelder leer lassen. Die App zieht die Pause ab und berechnet die Tagessumme. Liegt das Arbeitsende vor dem Arbeitsbeginn, endet die Schicht am Folgetag. Danach die Tätigkeiten beschreiben.</li><li>Bei Abwesenheit den Grund und «Ganzer Tag» oder «Halber Tag» wählen. Für einen halben Tag die tatsächlich geleistete Arbeitszeit wie gewohnt erfassen. Der Abwesenheitsgrund erscheint in der Tageszeile und im PDF. Bei Krankheit, Militär und vergleichbaren Gründen zählt die App standardmässig 8 Stunden für einen ganzen Tag oder 4 Stunden für einen halben Tag. Die Anrechnung lässt sich pro Eintrag anpassen. Ferien bleiben ohne Anrechnung. Arbeitsfrei, unbezahlter Urlaub und Sonstiges starten ohne Anrechnung.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li><strong>Jahresübersicht</strong> zeigt die Arbeitsstunden aller zwölf Monate und die Jahressumme für die ausgewählte Person. Im Monats-PDF stehen die Gesamtstunden unten links.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><h3>App auf dem Home-Bildschirm</h3>'+installationGuide+'<div class="actions">'+closeButton+'</div>');
 render();
 if (!storageAvailable) notify("Der Browser blockiert die lokale Speicherung. Bitte den Link in einem normalen Browserfenster öffnen.",true);
