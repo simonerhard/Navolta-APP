@@ -43,10 +43,6 @@ const employee = () => state.employees.find(person => person.id === state.select
 function workMinutes(entry) {
   return entry.workMinutes ?? Math.max(0,(entry.slots || []).reduce((sum,[from,to])=>sum+time(to)-time(from),0)-(entry.breakMinutes || 0));
 }
-function absencePeriod(entry) {
-  if (!entry) return "";
-  return entry.absencePeriod ?? (entry.absenceMinutes ? "Uhrzeiten fehlen ("+duration(entry.absenceMinutes)+" h)" : "");
-}
 function datesFor(person, year, month) {
   return Array.from({length:daysIn(year,month)}, (_,i) => {
     const day = i + 1;
@@ -76,7 +72,7 @@ function render() {
     return '<tr class="'+(weekend?"weekend ":"")+(date===now?"current-day":"")+'"><td><strong>'+pad(day)+'.'+pad(state.month)+'.</strong> <span class="muted">'+WEEKDAYS[weekday]+'</span></td>'+
       '<td class="hours" data-label="Arbeitsstunden">'+(entry?duration(workMinutes(entry))+" h":"")+'</td>'+
       '<td class="note" data-label="Tätigkeiten">'+escapeHtml(entry?.note || "")+'</td>'+
-      '<td class="note" data-label="Abwesenheit">'+escapeHtml(absencePeriod(entry))+'</td><td>'+edit+'</td></tr>';
+      '<td>'+edit+'</td></tr>';
   }).join("");
 }
 function updateSelection(changes) {
@@ -163,8 +159,6 @@ function editDay(date) {
     '<p><strong>Arbeitsstunden pro Tag</strong> <output id="dailyHours" for="'+clockFields.join(" ")+'"></output></p>'+
     (keepPrevious?'<p class="muted">Bisherige Tagessumme ohne Einzelzeiten: '+duration(previousMinutes)+' h. Neue Uhrzeiten ersetzen die bisherige Summe.</p>':'')+
     '<div class="field"><label for="activity">Ausgeführte Tätigkeiten</label><textarea id="activity" maxlength="500" rows="3">'+escapeHtml(entry?.note || "")+'</textarea></div>'+
-    '<div class="field"><label for="absencePeriod">Abwesenheitszeiträume</label><textarea id="absencePeriod" maxlength="200" rows="2" placeholder="z. B. 08:00–10:30 oder ganztägig">'+escapeHtml(entry?.absencePeriod || "")+'</textarea>'+
-    (entry?.absencePeriod==null && entry?.absenceMinutes?'<small>Bisher ist nur die Dauer erfasst. Fehlende Uhrzeiten kannst du hier ergänzen.</small>':'')+'</div>'+
     '<p id="dayError" class="alert" role="alert"></p><div class="actions">'+
     (entry?'<button type="button" class="danger" id="removeDay">Eintrag löschen</button>':'')+
     (entry && workMinutes(entry) && date<"2099-12-31"?'<button type="button" class="secondary" id="copyDay">Auf Folgetage kopieren</button>':'')+
@@ -195,14 +189,12 @@ function editDay(date) {
     event.preventDefault();
     const result=updateHours();
     if (result.error) return;
-    const period=$("absencePeriod").value.trim();
     const note=$("activity").value.trim();
-    if (result.minutes===null && !keepPrevious && !period && !note && !entry?.absenceMinutes) {
-      $("dayError").textContent="Arbeitszeit, Tätigkeit oder Abwesenheitszeitraum eintragen.";
+    if (result.minutes===null && !keepPrevious && !note) {
+      $("dayError").textContent="Arbeitszeit oder Tätigkeit eintragen.";
       return;
     }
     const next={...entry,clock:result.minutes===null?{}:readClock(),workMinutes:result.minutes ?? (keepPrevious?previousMinutes:0),note};
-    if (period || entry?.absencePeriod!=null || !entry?.absenceMinutes) next.absencePeriod=period;
     writeDay(next);
   };
 }
@@ -242,7 +234,7 @@ function copyDay(date,person) {
     const days={...latest.days};
     const targets=dates.filter(day=>!days[day]);
     if (!targets.length) return;
-    for (const target of targets) days[target]={clock:savedClock(source),workMinutes:workMinutes(source),note:source.note,absencePeriod:""};
+    for (const target of targets) days[target]={clock:savedClock(source),workMinutes:workMinutes(source),note:source.note};
     const employees=state.employees.map(item=>item.id===person.id ? {...item,days} : item);
     if (save({...state,employees})) {
       $("dialog").close();
@@ -319,8 +311,8 @@ async function makePdf(report) {
     for (const [i,line] of splitLines(report.name,64).entries()) text(line,36,103+i*14,11);
     y = 131;
   }
-  const xs = [43,104,192,404];
-  const headings = ["Datum","Arbeitsstunden","Ausgeführte Tätigkeiten","Abwesenheitszeiträume"];
+  const xs = [43,104,192];
+  const headings = ["Datum","Arbeitsstunden","Ausgeführte Tätigkeiten"];
   function tableHead() {
     rect(35,y,525,22,".87 .93 .97");
     headings.forEach((head,i)=>text(head,xs[i],y+14,9,true));
@@ -329,9 +321,8 @@ async function makePdf(report) {
   startPage();
   tableHead();
   for (const {date,weekday,entry} of report.days) {
-    const tasks = splitLines(entry?.note || "",34);
-    const absence = splitLines(absencePeriod(entry),23);
-    const lines = Math.max(tasks.length,absence.length);
+    const tasks = splitLines(entry?.note || "",40);
+    const lines = tasks.length;
     for (let offset=0;offset<lines;offset+=50) {
       const count=Math.min(50,lines-offset);
       const height=count*11+9;
@@ -341,7 +332,6 @@ async function makePdf(report) {
       text(swissDate(date).slice(0,6),xs[0],y+13,9,true);
       if (entry && offset===0) text(duration(workMinutes(entry))+" h",xs[1],y+13,9,true);
       tasks.slice(offset,offset+count).forEach((line,i)=>text(line,xs[2],y+13+i*11));
-      absence.slice(offset,offset+count).forEach((line,i)=>text(line,xs[3],y+13+i*11));
       y += height;
     }
   }
@@ -386,7 +376,7 @@ const base64 = bytes => {
   return btoa(value);
 };
 const subjectFor = report => "Arbeitszeiterfassung "+report.month+" – "+report.name;
-const bodyFor = report => "Guten Tag\n\nIm Anhang sende ich Ihnen meine Arbeitszeiterfassung für "+report.month+" mit den Arbeitsstunden, ausgeführten Tätigkeiten und Abwesenheitszeiträumen.\n\nMit freundlichen Grüssen\n"+report.name;
+const bodyFor = report => "Guten Tag\n\nIm Anhang sende ich Ihnen meine Arbeitszeiterfassung für "+report.month+" mit den Arbeitsstunden und ausgeführten Tätigkeiten.\n\nMit freundlichen Grüssen\n"+report.name;
 
 const utfBase64 = value => base64(new TextEncoder().encode(value));
 const fold = value => value.match(/.{1,76}/g)?.join("\r\n") || "";
@@ -524,6 +514,6 @@ installButton.onclick=async()=>{
   openDialog("App auf dem Home-Bildschirm",installationGuide+'<div class="actions">'+closeButton+'</div>');
 };
 $("help").onclick=()=>openDialog("Anleitung",
-  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Arbeitsbeginn und Arbeitsende eingeben. Für eine Pause Beginn und Ende angeben, sonst beide Pausenfelder leer lassen. Die App zieht die Pause ab und berechnet die Tagessumme. Liegt das Arbeitsende vor dem Arbeitsbeginn, endet die Schicht am Folgetag. Danach die Tätigkeiten beschreiben. Abwesenheiten mit Uhrzeiten oder als ganztägig eintragen.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li><strong>Jahresübersicht</strong> zeigt die Arbeitsstunden aller zwölf Monate und die Jahressumme für die ausgewählte Person. Im Monats-PDF stehen die Gesamtstunden unten links.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><h3>App auf dem Home-Bildschirm</h3>'+installationGuide+'<div class="actions">'+closeButton+'</div>');
+  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Arbeitsbeginn und Arbeitsende eingeben. Für eine Pause Beginn und Ende angeben, sonst beide Pausenfelder leer lassen. Die App zieht die Pause ab und berechnet die Tagessumme. Liegt das Arbeitsende vor dem Arbeitsbeginn, endet die Schicht am Folgetag. Danach die Tätigkeiten beschreiben.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li><strong>Jahresübersicht</strong> zeigt die Arbeitsstunden aller zwölf Monate und die Jahressumme für die ausgewählte Person. Im Monats-PDF stehen die Gesamtstunden unten links.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><h3>App auf dem Home-Bildschirm</h3>'+installationGuide+'<div class="actions">'+closeButton+'</div>');
 render();
 if (!storageAvailable) notify("Der Browser blockiert die lokale Speicherung. Bitte den Link in einem normalen Browserfenster öffnen.",true);
