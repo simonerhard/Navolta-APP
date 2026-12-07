@@ -54,6 +54,9 @@ function datesFor(person, year, month) {
     return {date, day, weekday:new Date(Date.UTC(year,month-1,day)).getUTCDay(), entry:person?.days[date]};
   });
 }
+function totalWorkMinutes(days) {
+  return days.reduce((sum,{entry})=>sum+(entry?workMinutes(entry):0),0);
+}
 function render() {
   const person = employee();
   $("employee").replaceChildren(new Option("Mitarbeiterprofil wählen", ""), ...state.employees.map(item => new Option(item.name,item.id)));
@@ -62,6 +65,7 @@ function render() {
   $("year").value = state.year;
   $("renameEmployee").disabled = !person || !storageAvailable;
   $("newEmployee").disabled = !storageAvailable;
+  $("yearOverview").disabled = !person;
   $("period").textContent = MONTHS[state.month-1] + " " + state.year;
   const days = datesFor(person,state.year,state.month);
   const recorded = days.some(day=>day.entry);
@@ -248,6 +252,18 @@ function copyDay(date,person) {
   };
 }
 
+function openYearOverview() {
+  const person=employee();
+  if (!person) return;
+  const months=MONTHS.map((name,index)=>({name,minutes:totalWorkMinutes(datesFor(person,state.year,index+1))}));
+  const total=months.reduce((sum,{minutes})=>sum+minutes,0);
+  const rows=months.map(({name,minutes})=>'<tr><th scope="row">'+name+'</th><td>'+duration(minutes)+' h</td></tr>').join("");
+  openDialog("Jahresübersicht "+state.year,
+    '<p class="intro">'+escapeHtml(person.name)+'</p>'+
+    '<table class="year-summary"><thead><tr><th scope="col">Monat</th><th scope="col">Arbeitsstunden</th></tr></thead>'+
+    '<tbody>'+rows+'</tbody><tfoot><tr><th scope="row">Jahressumme</th><td>'+duration(total)+' h</td></tr></tfoot></table>'+
+    '<div class="actions">'+closeButton+'</div>');
+}
 function reportForSelection() {
   const person = employee();
   const days = datesFor(person,state.year,state.month);
@@ -331,6 +347,9 @@ async function makePdf(report) {
   }
   pages.forEach((content,index)=>{
     commands=content;
+    if (index===pages.length-1) {
+      text("Gesamtstunden   "+duration(totalWorkMinutes(report.days))+" h",xs[0],794,9,true);
+    }
     rect(35,800,525,.65,".78 .84 .89");
     text("Navolta AG · Monatsrapport",36,816,8,false,muted);
     text("Seite "+(index+1)+" / "+pages.length,508,816,8,false,muted);
@@ -476,6 +495,7 @@ $("pdf").onclick=async event=>{
   catch { notify("Das PDF konnte nicht erstellt werden. Bitte die Seite neu laden und erneut versuchen.",true); }
   finally { render(); }
 };
+$("yearOverview").onclick=openYearOverview;
 $("mail").onclick=openMail;
 $("whatsapp").onclick=openWhatsApp;
 const installationGuide =
@@ -504,6 +524,6 @@ installButton.onclick=async()=>{
   openDialog("App auf dem Home-Bildschirm",installationGuide+'<div class="actions">'+closeButton+'</div>');
 };
 $("help").onclick=()=>openDialog("Anleitung",
-  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Arbeitsbeginn und Arbeitsende eingeben. Für eine Pause Beginn und Ende angeben, sonst beide Pausenfelder leer lassen. Die App zieht die Pause ab und berechnet die Tagessumme. Liegt das Arbeitsende vor dem Arbeitsbeginn, endet die Schicht am Folgetag. Danach die Tätigkeiten beschreiben. Abwesenheiten mit Uhrzeiten oder als ganztägig eintragen.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><h3>App auf dem Home-Bildschirm</h3>'+installationGuide+'<div class="actions">'+closeButton+'</div>');
+  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Arbeitsbeginn und Arbeitsende eingeben. Für eine Pause Beginn und Ende angeben, sonst beide Pausenfelder leer lassen. Die App zieht die Pause ab und berechnet die Tagessumme. Liegt das Arbeitsende vor dem Arbeitsbeginn, endet die Schicht am Folgetag. Danach die Tätigkeiten beschreiben. Abwesenheiten mit Uhrzeiten oder als ganztägig eintragen.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li><strong>Jahresübersicht</strong> zeigt die Arbeitsstunden aller zwölf Monate und die Jahressumme für die ausgewählte Person. Im Monats-PDF stehen die Gesamtstunden unten links.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><h3>App auf dem Home-Bildschirm</h3>'+installationGuide+'<div class="actions">'+closeButton+'</div>');
 render();
 if (!storageAvailable) notify("Der Browser blockiert die lokale Speicherung. Bitte den Link in einem normalen Browserfenster öffnen.",true);

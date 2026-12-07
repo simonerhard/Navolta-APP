@@ -9,8 +9,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="navolta-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="navolta-icon-192.png">
-<link rel="stylesheet" href="style.css?v=8">
-<script src="app.js?v=10" defer></script>
+<link rel="stylesheet" href="style.css?v=11">
+<script src="app.js?v=11" defer></script>
 </head>
 <body>
 <header class="top"><div class="frame top-inner">
@@ -29,7 +29,7 @@
     <div class="toolbar"><button id="pdf" class="secondary" type="button">PDF herunterladen</button><button id="mail" class="primary" type="button">Per E-Mail</button><button id="whatsapp" class="primary" type="button">Per WhatsApp</button></div>
   </section>
   <section class="ledger" aria-labelledby="period">
-    <div class="ledger-head"><div><h2 id="period"></h2></div><button id="today" class="secondary" type="button">Aktueller Monat</button></div>
+    <div class="ledger-head"><div><h2 id="period"></h2></div><div class="group"><button id="yearOverview" class="secondary" type="button" disabled>Jahresübersicht</button><button id="today" class="secondary" type="button">Aktueller Monat</button></div></div>
     <div class="table-wrap"><table><thead><tr><th scope="col">Datum</th><th scope="col">Arbeitsstunden</th><th scope="col">Ausgeführte Tätigkeiten</th><th scope="col">Abwesenheitszeiträume</th><th scope="col"><span class="sr">Bearbeiten</span></th></tr></thead><tbody id="days"></tbody></table></div>
   </section>
   <footer><span>Navolta AG · Monatsrapport</span><span>Einträge bleiben in diesem Browser.</span></footer>
