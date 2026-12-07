@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PDF-Zielkontrolle · Navolta</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/pdf-lib.min.js"></script>
+  <script defer src="vendor/fontkit.umd.min.js"></script>
+  <script type="module" src="editor.mjs"></script>
+</head>
+<body>
+  <header class="topbar"><div class="wrap brand">NAVOLTA <span>AG</span></div></header>
+  <main class="wrap editor">
+    <div class="intro">
+      <h1>PDF-Zielkontrolle</h1>
+      <p>Wähle ein Tages- oder Wochen-PDF mit Navolta-Zielkontrolle auf deinem Gerät. Die Datei wird im Browser bearbeitet.</p>
+    </div>
+    <div class="request">
+      <label for="source-pdf">PDF auswählen</label>
+      <input id="source-pdf" type="file" accept="application/pdf,.pdf">
+      <p id="file-status" role="status"></p>
+    </div>
+    <form id="checklist" hidden>
+      <div id="goals"></div>
+      <div class="editor-actions">
+        <button class="primary-action" type="submit">Ausgefülltes PDF erstellen</button>
+        <a id="download" class="primary-action" hidden>PDF herunterladen</a>
+        <p id="save-status" role="status"></p>
+      </div>
+    </form>
+    <noscript><p>Aktiviere JavaScript, um das PDF zu bearbeiten.</p></noscript>
+  </main>
+</body>
+</html>
