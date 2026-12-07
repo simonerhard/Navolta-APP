@@ -430,7 +430,32 @@ $("pdf").onclick=async event=>{
 };
 $("mail").onclick=openMail;
 $("whatsapp").onclick=openWhatsApp;
+const installationGuide =
+  '<p><strong>iPhone / iPad:</strong> Die Zeiterfassung in Safari öffnen. Im Teilen-Menü <strong>Zum Home-Bildschirm</strong> wählen. Falls angezeigt, <strong>Als Web-App öffnen</strong> aktivieren und <strong>Hinzufügen</strong> tippen.</p>'+
+  '<p><strong>Android:</strong> Die Zeiterfassung in Chrome öffnen. Im Menü <strong>Zum Startbildschirm hinzufügen</strong> oder <strong>App installieren</strong> wählen und bestätigen.</p>';
+const installButton=$("install");
+let installPrompt;
+installButton.hidden=matchMedia("(display-mode: standalone)").matches || navigator.standalone===true;
+window.addEventListener("beforeinstallprompt",event=>{
+  event.preventDefault();
+  installPrompt=event;
+});
+window.addEventListener("appinstalled",()=>{
+  installPrompt=undefined;
+  installButton.hidden=true;
+});
+installButton.onclick=async()=>{
+  if (installPrompt) {
+    const prompt=installPrompt;
+    installPrompt=undefined;
+    try {
+      await prompt.prompt();
+      return;
+    } catch { /* Some browsers only offer installation through their own menu. */ }
+  }
+  openDialog("App auf dem Home-Bildschirm",installationGuide+'<div class="actions">'+closeButton+'</div>');
+};
 $("help").onclick=()=>openDialog("Anleitung",
-  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Die geleisteten Arbeitsstunden als Std:Min eingeben, zum Beispiel 8:30, und die Tätigkeiten beschreiben. Abwesenheiten mit Uhrzeiten oder als ganztägig eintragen.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><div class="actions">'+closeButton+'</div>');
+  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Die geleisteten Arbeitsstunden als Std:Min eingeben, zum Beispiel 8:30, und die Tätigkeiten beschreiben. Abwesenheiten mit Uhrzeiten oder als ganztägig eintragen.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><h3>App auf dem Home-Bildschirm</h3>'+installationGuide+'<div class="actions">'+closeButton+'</div>');
 render();
 if (!storageAvailable) notify("Der Browser blockiert die lokale Speicherung. Bitte den Link in einem normalen Browserfenster öffnen.",true);
