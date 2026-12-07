@@ -118,11 +118,46 @@ function isWeekday(date) {
   const weekday=new Date(date+"T00:00:00Z").getUTCDay();
   return weekday!==0 && weekday!==6;
 }
+const clockFields = ["workFrom","workTo","pauseFrom","pauseTo"];
+function calculateWork({workFrom,workTo,pauseFrom,pauseTo}) {
+  if (!workFrom && !workTo && !pauseFrom && !pauseTo) return {minutes:null};
+  if (!workFrom || !workTo || workFrom===workTo) return {error:"Gültigen Arbeitsbeginn und gültiges Arbeitsende eingeben."};
+  const start=time(workFrom);
+  const offset=value=>(time(value)-start+1440)%1440;
+  const end=offset(workTo);
+  if (!pauseFrom && !pauseTo) return {minutes:end};
+  if (!pauseFrom || !pauseTo) return {error:"Pausenbeginn und Pausenende eingeben oder beide Felder leer lassen."};
+  const pauseStart=offset(pauseFrom);
+  const pauseEnd=offset(pauseTo);
+  if (pauseStart>=pauseEnd || pauseEnd>end || pauseEnd-pauseStart===end) {
+    return {error:"Die Pause muss innerhalb der Arbeitszeit liegen und kürzer als die Arbeitszeit sein."};
+  }
+  return {minutes:end-(pauseEnd-pauseStart)};
+}
+function savedClock(entry) {
+  if (entry?.clock) return entry.clock;
+  const slots=entry?.slots || [];
+  if (slots.length<1 || slots.length>2 || (slots.length===2 && entry.breakMinutes)) return {};
+  const [workFrom]=slots[0];
+  const [,end]=slots.at(-1);
+  const workTo=end==="24:00"?"00:00":end;
+  const pauseFrom=slots.length===2?slots[0][1]:entry.breakStart || "";
+  const pauseTo=slots.length===2?slots[1][0]:pauseFrom && duration((time(pauseFrom)+(entry.breakMinutes || 0))%1440).padStart(5,"0");
+  const clock={workFrom,workTo,pauseFrom,pauseTo};
+  return calculateWork(clock).minutes===workMinutes(entry)?clock:{};
+}
 function editDay(date) {
   const person=employee();
   const entry=person.days[date];
+  const clock=savedClock(entry);
+  const previousMinutes=entry?workMinutes(entry):0;
+  const keepPrevious=Boolean(previousMinutes && !clock.workFrom);
+  const clockInput=(id,label)=>'<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="time" value="'+escapeHtml(clock[id] || "")+'"></div>';
   openDialog(swissDate(date),
-    '<form id="dayForm"><div class="field"><label for="worked">Arbeitsstunden (Std:Min)</label><input id="worked" required maxlength="5" placeholder="8:30" value="'+(entry?duration(workMinutes(entry)):"")+'"></div>'+
+    '<form id="dayForm"><div class="grid">'+clockInput("workFrom","Arbeit von")+clockInput("workTo","Arbeit bis")+
+    clockInput("pauseFrom","Pause von")+clockInput("pauseTo","Pause bis")+'</div>'+
+    '<p><strong>Arbeitsstunden pro Tag</strong> <output id="dailyHours" for="'+clockFields.join(" ")+'"></output></p>'+
+    (keepPrevious?'<p class="muted">Bisherige Tagessumme ohne Einzelzeiten: '+duration(previousMinutes)+' h. Neue Uhrzeiten ersetzen die bisherige Summe.</p>':'')+
     '<div class="field"><label for="activity">Ausgeführte Tätigkeiten</label><textarea id="activity" maxlength="500" rows="3">'+escapeHtml(entry?.note || "")+'</textarea></div>'+
     '<div class="field"><label for="absencePeriod">Abwesenheitszeiträume</label><textarea id="absencePeriod" maxlength="200" rows="2" placeholder="z. B. 08:00–10:30 oder ganztägig">'+escapeHtml(entry?.absencePeriod || "")+'</textarea>'+
     (entry?.absencePeriod==null && entry?.absenceMinutes?'<small>Bisher ist nur die Dauer erfasst. Fehlende Uhrzeiten kannst du hier ergänzen.</small>':'')+'</div>'+
@@ -141,15 +176,28 @@ function editDay(date) {
     if (window.confirm("Diesen Tageseintrag löschen?")) writeDay(null);
   };
   if ($("copyDay")) $("copyDay").onclick=()=>copyDay(date,person);
+  function readClock() {
+    return Object.fromEntries(clockFields.map(id=>[id,$(id).value]));
+  }
+  function updateHours() {
+    const result=calculateWork(readClock());
+    $("dayError").textContent=result.error || "";
+    $("dailyHours").textContent=result.error ? "–" : duration(result.minutes ?? (keepPrevious?previousMinutes:0))+" h"+(result.minutes!=null && $("workTo").value<$("workFrom").value?" · Arbeitsende am Folgetag":"");
+    return result;
+  }
+  for (const id of clockFields) $(id).oninput=updateHours;
+  updateHours();
   $("dayForm").onsubmit=event=>{
     event.preventDefault();
-    const worked=$("worked").value.trim();
-    if (!/^\d{1,2}:[0-5]\d$/.test(worked) || time(worked)>1440) {
-      $("dayError").textContent="Arbeitsstunden als Std:Min eingeben, zum Beispiel 8:30 oder 0:00.";
+    const result=updateHours();
+    if (result.error) return;
+    const period=$("absencePeriod").value.trim();
+    const note=$("activity").value.trim();
+    if (result.minutes===null && !keepPrevious && !period && !note && !entry?.absenceMinutes) {
+      $("dayError").textContent="Arbeitszeit, Tätigkeit oder Abwesenheitszeitraum eintragen.";
       return;
     }
-    const period=$("absencePeriod").value.trim();
-    const next={...entry,workMinutes:time(worked),note:$("activity").value.trim()};
+    const next={...entry,clock:result.minutes===null?{}:readClock(),workMinutes:result.minutes ?? (keepPrevious?previousMinutes:0),note};
     if (period || entry?.absencePeriod!=null || !entry?.absenceMinutes) next.absencePeriod=period;
     writeDay(next);
   };
@@ -158,7 +206,7 @@ function copyDay(date,person) {
   const source=person.days[date];
   const first=dateShift(date,1);
   openDialog("Auf Folgetage kopieren",
-    '<p class="intro">Übernimmt die gespeicherten Arbeitsstunden und Tätigkeiten vom '+swissDate(date)+'. Einträge auf Zieltagen bleiben erhalten.</p>'+
+    '<p class="intro">Übernimmt die gespeicherten Arbeits- und Pausenzeiten sowie Tätigkeiten vom '+swissDate(date)+'. Einträge auf Zieltagen bleiben erhalten.</p>'+
     '<form id="copyForm"><div class="grid"><div class="field"><label for="copyStart">Erster Zieltag</label><input id="copyStart" type="date" required min="'+first+'" max="2099-12-31" value="'+first+'"></div>'+
     '<div class="field"><label for="copyEnd">Letzter Zieltag</label><input id="copyEnd" type="date" required min="'+first+'" max="2099-12-31" value="'+first+'"></div></div>'+
     '<p><label class="check"><input id="copyWeekend" type="checkbox"> Samstag und Sonntag einschliessen</label></p>'+
@@ -190,7 +238,7 @@ function copyDay(date,person) {
     const days={...latest.days};
     const targets=dates.filter(day=>!days[day]);
     if (!targets.length) return;
-    for (const target of targets) days[target]={workMinutes:workMinutes(source),note:source.note,absencePeriod:""};
+    for (const target of targets) days[target]={clock:savedClock(source),workMinutes:workMinutes(source),note:source.note,absencePeriod:""};
     const employees=state.employees.map(item=>item.id===person.id ? {...item,days} : item);
     if (save({...state,employees})) {
       $("dialog").close();
@@ -456,6 +504,6 @@ installButton.onclick=async()=>{
   openDialog("App auf dem Home-Bildschirm",installationGuide+'<div class="actions">'+closeButton+'</div>');
 };
 $("help").onclick=()=>openDialog("Anleitung",
-  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Die geleisteten Arbeitsstunden als Std:Min eingeben, zum Beispiel 8:30, und die Tätigkeiten beschreiben. Abwesenheiten mit Uhrzeiten oder als ganztägig eintragen.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><h3>App auf dem Home-Bildschirm</h3>'+installationGuide+'<div class="actions">'+closeButton+'</div>');
+  '<ol><li>Mitarbeiterprofil, Monat und Jahr auswählen.</li><li>Beim gewünschten Datum <strong>Erfassen</strong> wählen. Arbeitsbeginn und Arbeitsende eingeben. Für eine Pause Beginn und Ende angeben, sonst beide Pausenfelder leer lassen. Die App zieht die Pause ab und berechnet die Tagessumme. Liegt das Arbeitsende vor dem Arbeitsbeginn, endet die Schicht am Folgetag. Danach die Tätigkeiten beschreiben. Abwesenheiten mit Uhrzeiten oder als ganztägig eintragen.</li><li>Mit <strong>Auf Folgetage kopieren</strong> lassen sich Arbeitsstunden und Tätigkeiten übernehmen.</li><li>Den Monatsrapport als PDF herunterladen oder über <strong>Per E-Mail</strong> bzw. <strong>Per WhatsApp</strong> teilen. Die E-Mail-Datei enthält die Empfänger und den PDF-Anhang. Für WhatsApp im Teilen-Menü den Chat auswählen oder das heruntergeladene PDF in WhatsApp anfügen.</li></ol><h3>App auf dem Home-Bildschirm</h3>'+installationGuide+'<div class="actions">'+closeButton+'</div>');
 render();
 if (!storageAvailable) notify("Der Browser blockiert die lokale Speicherung. Bitte den Link in einem normalen Browserfenster öffnen.",true);
