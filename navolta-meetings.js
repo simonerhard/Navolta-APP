@@ -33,15 +33,25 @@ function minutesPdf(i){
  const raw=data.minutes[i];if(!raw){alert("Protokoll nicht gefunden");return}
  const m={...raw,agenda:Array.isArray(raw.agenda)?raw.agenda:[],actions:Array.isArray(raw.actions)?raw.actions:[]};
  const project=data.projects.find(x=>String(x.id)===String(m.project))?.name||m.project||"";
- const agenda=m.agenda.map((a,i)=>[String(i+1).padStart(2,"0"),a.content||"",[a.presenter,a.start,a.duration?a.duration+" Min.":null].filter(Boolean).join(" / ")]);
- const decisions=lines(m.decisions).map((x,i)=>["B"+String(i+1).padStart(2,"0"),x.replace(/^[-•*]\s*/,"")]);
- const actions=m.actions.map((a,i)=>["P"+String(i+1).padStart(2,"0"),a.title||"",a.owner||"Offen",a.due||"Offen"]);
+ const agenda=m.agenda.map((a,i)=>[String(i+1).padStart(2,"0"),a.content||"",[a.result,a.presenter?("Vortrag: "+a.presenter):"",a.start,a.duration?a.duration+" Min.":null].filter(Boolean).join(" / ")]);
+ const decisions=[...lines(m.decisions).map(x=>x.replace(/^[-•*]\s*/,"")),...(m.decisionItems||[]).map(x=>[x.title,x.text].filter(Boolean).join(": ")).filter(Boolean)].map((x,i)=>["B"+String(i+1).padStart(2,"0"),x]);
+ const actions=m.actions.map((a,i)=>["P"+String(i+1).padStart(2,"0"),(a.title||"")+(a.done?" (Erledigt)":""),a.owner||"Offen",a.due||"Offen"]);
  const n=lines(m.notes);
- const bullets=n.map(t=>'<li>'+esc(t.replace(/^[-•*]\s*/,""))+'</li>').join("");
+ const notes=[];
+ let open=false;
+ for(let i=0;i<n.length;i++){
+  const line=n[i],next=n[i+1]||"";
+  const heading=!/^[-•*]/.test(line)&&line.length<70&&(/^[-•*]/.test(next)||/:$/.test(line));
+  if(heading){if(open)notes.push("</ul>");notes.push("<h3>"+esc(line.replace(/:$/,""))+"</h3><ul>");open=true}
+  else{if(!open){notes.push("<ul>");open=true}notes.push("<li>"+esc(line.replace(/^[-•*]\\s*/,""))+"</li>")}
+ }
+ if(open)notes.push("</ul>");
+ for(const it of m.noteItems||[]){if(it.title)notes.push("<h3>"+esc(it.title)+"</h3>");if(it.text)notes.push("<p>"+esc(it.text).replace(/\\r?\\n/g,"<br>")+"</p>")}
+ const notesHtml=notes.join("");
  const info=table(["Projekt","Datum / Ort"],[[project,[fmtDate(m.date),m.location].filter(Boolean).join(" / ")]],[64,36])
   +table(["Team / Moderator","Zeit / Teilnehmende"],[[[m.team,m.moderator].filter(Boolean).join(" / "),[[m.start,m.end].filter(Boolean).join("–"),lines(m.participants).join(", ")].filter(Boolean).join(" / ")]],[64,36]);
  const body='<h1>Sitzungsprotokoll</h1><p class="nv-sub">'+esc([m.topic,m.team,fmtDate(m.date)].filter(Boolean).join(" | "))+'</p>'+info+
- '<h2>1. Besprechungsnotizen</h2>'+(bullets?'<ul>'+bullets+'</ul>':'<p>Keine Besprechungsnotizen erfasst.</p>')+
+ '<h2>1. Besprechungsnotizen</h2>'+(notesHtml||'<p>Keine Besprechungsnotizen erfasst.</p>')+
  '<section class="nv-page"><h2>2. Protokoll / Traktanden</h2>'+table(["Nr.","Traktandum","Ergebnis / Schwerpunkt"],agenda.length?agenda:[["–","Keine Traktanden erfasst",""]],[8,47,45])+
  '<h2>3. Beschlüsse</h2>'+table(["ID","Beschluss / Vereinbarung"],decisions.length?decisions:[["–","Keine Beschlüsse erfasst"]],[10,90])+'</section>'+
  '<section class="nv-page"><h2>4. Pendenzen / Massnahmen</h2>'+table(["ID","Massnahme","Verantwortlich","Fällig"],actions.length?actions:[["–","Keine Pendenzen erfasst","",""]],[8,45,30,17])+
