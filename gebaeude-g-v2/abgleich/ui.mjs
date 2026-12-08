@@ -169,7 +169,7 @@ if (runner) {
     try {
       const rows = csvRows(paste.value.trim());
       const source = topwerkRecords(rows) ?? {records:tableRecords(rows)};
-      saveSnapshot(source.records,new Date().toISOString(),reportPeriod(today(),true),source.excel1904);
+      saveSnapshot(source.records,new Date().toISOString(),reportPeriod(date.value,true),source.excel1904);
       paste.value = '';
       await showReports();
     } catch (error) {
