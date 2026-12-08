@@ -24,10 +24,10 @@ function groups(){
 function dates(){const n=scales[S.zoom],off=S.zoom==="quarter"?7:S.zoom==="month"?5:S.zoom==="week"?3:1;return Array.from({length:n},(_,i)=>plus(S.at,i-off))}
 function bar(ds,a,b,col){
  const count=ds.length,base=ds[0];let result="";
- if(a&&b&&a<=ds.at(-1)&&b>=base){const left=Math.max(0,Math.round((ts(a)-ts(base))/86400000));const end=Math.min(count-1,Math.round((ts(b)-ts(base))/86400000));result='<span class="ng-bar" style="left:calc('+left+' * 100% / '+count+' + 2px);width:calc('+(end-left+1)+' * 100% / '+count+' - 4px);background:'+col+'"></span>'}
+ if(a&&b&&a<=ds.at(-1)&&b>=base){const left=Math.max(0,Math.round((ts(a)-ts(base))/86400000));const end=Math.min(count-1,Math.round((ts(b)-ts(base))/86400000));result='<span class="ng-bar" style="left:calc('+(100*left/count).toFixed(4)+'% + 2px);width:calc('+(100*(end-left+1)/count).toFixed(4)+'% - 4px);background:'+col+'"></span>'}
  const now=Math.round((ts(today())-ts(base))/86400000);
  const grid=ds.map(d=>'<i class="'+(d===today()?"ng-cell-today":"")+([0,6].includes(new Date(ts(d)).getUTCDay())?" ng-weekend":"")+'"></i>').join("");
- return '<div class="ng-track" style="--columns:'+count+'"><div class="ng-cells">'+grid+'</div>'+result+(now>=0&&now<count?'<span class="ng-today-line" style="left:calc(('+now+' + .5) * 100% / '+count+')"></span>':"")+'</div>';
+ return '<div class="ng-track" style="--columns:'+count+'"><div class="ng-cells">'+grid+'</div>'+result+(now>=0&&now<count?'<span class="ng-today-line" style="left:'+(100*(now+.5)/count).toFixed(4)+'%"></span>':"")+'</div>';
 }
 function rowHtml(g,ds){
  let datesFrom=g.rows.map(t=>span(t).a).filter(Boolean).sort(),datesTo=g.rows.map(t=>span(t).b).filter(Boolean).sort();
