@@ -49,7 +49,7 @@ function storeSource(source, label) {
 
 function parseText(value) {
   // Kopierter Seiteninhalt kann vor der Kopfzeile Navigations- oder Titelzeilen enthalten.
-  const lines=value.trim().split(/\r?\n/);
+  const lines=value.split(/\r?\n/);
   const heading=lines.findIndex(line=>/phase\s*\/\s*task|termin\s*\(hin|\b(?:aufgabe|vorgang|task)\b/i.test(line) && /[;\t,]/.test(line));
   const rows=csvRows(lines.slice(Math.max(0,heading)).join('\n'));
   return topwerkRecords(rows) ?? {kind:'Datei',records:tableRecords(rows)};
