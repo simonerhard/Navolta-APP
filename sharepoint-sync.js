@@ -44,7 +44,7 @@ style.textContent='#navolta-sharepoint-sync{position:fixed;right:11px;bottom:11p
 document.head.appendChild(style);
 document.body.appendChild(box);
 const cover=document.createElement("div");cover.id="nvsp-cover";
-cover.innerHTML='<div class="card"><h2>Navolta Projektcontrolling</h2><p id="nvsp-cover-text">Microsoft-Anmeldung und aktueller SharePoint-Datenstand werden geladen …</p><button id="nvsp-cover-login" type="button">Mit Microsoft 365 anmelden / erneut prüfen</button><button id="nvsp-cover-backup" type="button">Lokale JSON sichern</button><button id="nvsp-cover-local" type="button">Lokale Daten anzeigen (ohne Sync)</button><button id="nvsp-cover-recover" type="button">Frühere Sicherung wiederherstellen</button><small>Die App wird erst nach dem Datenabgleich freigegeben. Bei Fehlern gehen lokale Änderungen nicht verloren.</small></div>';
+cover.innerHTML='<div class="card"><h2>Navolta Projektcontrolling</h2><p id="nvsp-cover-text">Microsoft-Anmeldung und aktueller SharePoint-Datenstand werden geladen …</p><button id="nvsp-cover-login" type="button">Mit Microsoft 365 anmelden / erneut prüfen</button><button id="nvsp-cover-backup" type="button">Lokale JSON sichern</button><button id="nvsp-cover-local" type="button">Lokale Daten anzeigen (ohne Sync)</button><button id="nvsp-cover-recover" type="button">Frühere Sicherung wiederherstellen</button><button id="nvsp-cover-import" type="button">Vorhandene JSON-Datei einlesen</button><input id="nvsp-import-file" type="file" accept=".json,application/json" hidden><small>Die App wird erst nach dem Datenabgleich freigegeben. Bei Fehlern gehen lokale Änderungen nicht verloren.</small></div>';
 document.body.appendChild(cover);
 const headerStatus=t=>{const p=$("nvsp-cover-text");if(p)p.textContent=t};
 let folded=true;box.classList.add("nv-collapsed");
@@ -56,6 +56,25 @@ async function backupLocal(){const v=values();await dbPut("backup-"+new Date().t
 function download(){const blob=new Blob([JSON.stringify(snap(),null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="navolta-sicherung-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 $("nvsp-backup").onclick=download;$("nvsp-cover-backup").onclick=download;
 $("nvsp-cover-local").onclick=()=>{sessionStorage.setItem("navolta-sp-local-only","yes");blocked=true;ready=false;const el=$("nvsp-cover");if(el)el.hidden=true;status("Lokale Ansicht – NICHT synchronisiert. Bitte Daten sichern!","err")};
+$("nvsp-cover-import").onclick=()=>$("nvsp-import-file").click();
+$("nvsp-import-file").onchange=async event=>{
+ const file=event.target.files?.[0];if(!file)return;
+ try{
+  const parsed=JSON.parse(await file.text());
+  let v=null;
+  if(valid(parsed))v=normalize(parsed);
+  else if(parsed&&typeof parsed==="object"&&Array.isArray(parsed.projects)){
+   v=values();v["navolta-v1"]=JSON.stringify(parsed);
+  }else if(parsed&&typeof parsed==="object"&&parsed["navolta-v1"]){
+   v=values();v["navolta-v1"]=typeof parsed["navolta-v1"]==="string"?parsed["navolta-v1"]:JSON.stringify(parsed["navolta-v1"]);
+  }
+  if(!v||countRecords(v)===0)throw Error("Die JSON-Datei enthält keine gültigen Projekt-, Aufgaben- oder Berichtsdaten.");
+  if(!confirm("JSON-Datei «"+file.name+"» enthält "+countRecords(v)+" Datensätze. Im aktuellen Browser wiederherstellen? Vorher wird eine lokale Sicherung gespeichert; SharePoint bleibt unverändert."))return;
+  await backupLocal();sessionStorage.setItem("navolta-sp-local-only","yes");
+  replaceValues(v);location.reload();
+ }catch(e){alert("JSON-Wiederherstellung fehlgeschlagen: "+fmtErr(e))}
+ finally{event.target.value=""}
+};
 $("nvsp-cover-recover").onclick=async()=>{
  try{
   const db=await storeDB();
