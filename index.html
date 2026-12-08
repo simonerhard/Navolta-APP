@@ -653,7 +653,7 @@ function gantt(){
    rows+=row('<span class="nv-plan-project">'+esc2(p.name)+'</span> <span class="nv-plan-badge">'+n+' Pers.</span> <button onclick="nvSetStaff(\''+esc2(p.id)+'\')">Personal planen</button> <button onclick="nvActivityEdit(null,\''+esc2(p.id)+'\')">＋ Tätigkeit</button>',x=>bar(p.start,p.deadline,x,projectColor(p)));
    for(const phase of (data.ganttPhases||[]).filter(x=>x.project===p.id))rows+=row('&nbsp;↳ '+esc2(phase.title),x=>bar(phase.start,phase.end,x,phase.color||projectColor(p)));
    for(const act of data.nvActivities.filter(x=>x.project===p.id)){rows+=row('&nbsp;↳ '+esc2(act.title)+' <small>'+esc2(act.start)+' – '+esc2(act.end)+'</small> <button onclick="nvActivityEdit(\''+act.id+'\')">✎</button> <button onclick="nvActivityDelete(\''+act.id+'\')">×</button>',x=>bar(act.start,act.end,x,act.color||'#efac72'))}
-   for(const task of data.tasks.filter(x=>x.project===p.id&&x.due))rows+=row('&nbsp;☑ '+esc2(task.title),x=>bar(task.due,task.due,x,'#a37bdf'));
+   for(const task of data.tasks.filter(x=>x.project===p.id&&x.due))rows+=row('&nbsp;☑ '+esc2(task.title)+(task.due===new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich'}).format(new Date())?' <b style="color:#c31c32">● HEUTE</b>':''),x=>bar(task.due,task.due,x,task.due===new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich'}).format(new Date())?'#cf2336':'#a37bdf'));
  }
  rows+=row('<b>Geplantes Personal</b>',x=>{let n=data.projects.filter(p=>ids.includes(p.id)&&intersects(p.start,p.deadline,x.date)).reduce((a,p)=>a+Number(data.nvProjectStaff[p.id]||0),0);return n?'<b>'+n+'</b>':''});
  rows+=row('<b>Verfügbares Personal</b>',x=>String(staffAvailable(x.date)));
@@ -1176,4 +1176,5 @@ addTools();
 <script src="navolta-print-template.js"></script>
 <script src="navolta-meetings.js"></script>
 <script src="navolta-install.js"></script>
+<script src="navolta-task-gantt.js"></script>
 </body></html>
