@@ -44,7 +44,7 @@ style.textContent='#navolta-sharepoint-sync{position:fixed;right:11px;bottom:11p
 document.head.appendChild(style);
 document.body.appendChild(box);
 const cover=document.createElement("div");cover.id="nvsp-cover";
-cover.innerHTML='<div class="card"><h2>Navolta Projektcontrolling</h2><p id="nvsp-cover-text">Microsoft-Anmeldung und aktueller SharePoint-Datenstand werden geladen …</p><button id="nvsp-cover-login" type="button">Mit Microsoft 365 anmelden / erneut prüfen</button><button id="nvsp-cover-backup" type="button">Lokale JSON sichern</button><small>Die App wird erst nach dem Datenabgleich freigegeben. Bei Fehlern gehen lokale Änderungen nicht verloren.</small></div>';
+cover.innerHTML='<div class="card"><h2>Navolta Projektcontrolling</h2><p id="nvsp-cover-text">Microsoft-Anmeldung und aktueller SharePoint-Datenstand werden geladen …</p><button id="nvsp-cover-login" type="button">Mit Microsoft 365 anmelden / erneut prüfen</button><button id="nvsp-cover-backup" type="button">Lokale JSON sichern</button><button id="nvsp-cover-local" type="button">Lokale Daten anzeigen (ohne Sync)</button><button id="nvsp-cover-recover" type="button">Frühere Sicherung wiederherstellen</button><small>Die App wird erst nach dem Datenabgleich freigegeben. Bei Fehlern gehen lokale Änderungen nicht verloren.</small></div>';
 document.body.appendChild(cover);
 const headerStatus=t=>{const p=$("nvsp-cover-text");if(p)p.textContent=t};
 let folded=true;box.classList.add("nv-collapsed");
@@ -55,6 +55,28 @@ async function dbPut(k,v){const db=await storeDB();return new Promise((res,rej)=
 async function backupLocal(){const v=values();await dbPut("backup-"+new Date().toISOString(),snap(v));return v}
 function download(){const blob=new Blob([JSON.stringify(snap(),null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="navolta-sicherung-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 $("nvsp-backup").onclick=download;$("nvsp-cover-backup").onclick=download;
+$("nvsp-cover-local").onclick=()=>{sessionStorage.setItem("navolta-sp-local-only","yes");blocked=true;ready=false;const el=$("nvsp-cover");if(el)el.hidden=true;status("Lokale Ansicht – NICHT synchronisiert. Bitte Daten sichern!","err")};
+$("nvsp-cover-recover").onclick=async()=>{
+ try{
+  const db=await storeDB();
+  const options=await new Promise((resolve,reject)=>{
+   const t=db.transaction("state","readonly"),req=t.objectStore("state").getAllKeys();
+   req.onsuccess=()=>resolve(req.result.filter(k=>String(k).startsWith("backup-")).sort().reverse());
+   req.onerror=()=>reject(req.error);
+  });
+  if(!options.length){alert("In diesem Browser sind keine automatischen Vorher-Sicherungen vorhanden. Bitte eine vorhandene JSON-Datei aus SharePoint oder vom bisherigen PC verwenden.");return}
+  const optionsWithCounts=[];
+  for(const key of options.slice(0,25)){const d=await dbGet(key);optionsWithCounts.push({key,count:countRecords(normalize(d))})}
+  const matching=optionsWithCounts.filter(x=>x.count>0);
+  if(!matching.length){alert("Die gefundenen Sicherungen enthalten keine Projektdatensätze. Keine Daten verändert.");return}
+  const message=matching.map((x,i)=>(i+1)+". "+x.key.slice(7)+" – "+x.count+" Datensätze").join("\n");
+  const answer=prompt("Welche lokale Sicherung anzeigen? Nummer eingeben:\n"+message,"1");
+  const choice=matching[Number(answer)-1];if(!choice)return;
+  if(!confirm("Lokale Wiederherstellung: "+choice.count+" Datensätze aus "+choice.key+". Aktuelle Browserdaten bleiben zuvor als Backup gespeichert. Die zentrale SharePoint-Datei wird NICHT überschrieben. Fortfahren?"))return;
+  const d=await dbGet(choice.key);const v=normalize(d);await backupLocal();
+  sessionStorage.setItem("navolta-sp-local-only","yes");replaceValues(v);location.reload();
+ }catch(e){alert("Wiederherstellung nicht möglich: "+fmtErr(e))}
+};
 function replaceValues(v){suspend=true;try{for(const k of K){if(v[k]==null)nativeRemove.call(localStorage,k);else nativeSet.call(localStorage,k,v[k])}}finally{suspend=false}}
 function markDirty(){if(suspend)return;dirty=true;if(ready&&!blocked){clearTimeout(pending);pending=setTimeout(()=>run(false),cfg.debounceMs||1800)}}
 Storage.prototype.setItem=function(k,v){const previous=this===localStorage&&tracked.has(String(k))?this.getItem(k):null;const r=nativeSet.call(this,k,v);if(this===localStorage&&tracked.has(String(k))&&previous!==String(v))markDirty();return r};
@@ -126,6 +148,7 @@ function mergeStates(base,local,remote){
 }
 function reloadForData(v){const current=values();if(same(current,v))return false;replaceValues(v);sessionStorage.setItem("navolta-sp-last-reload",new Date().toISOString());status("Aktueller SharePoint-Datenstand geladen. Anwendung wird aktualisiert …","ok");enable();location.reload();return true}
 async function sync(isStartup=false){
+ if(sessionStorage.getItem("navolta-sp-local-only")==="yes")return;
  if(busy||redirecting)return;busy=true;
  try{
   if(!await signIn())return;
@@ -200,13 +223,22 @@ $("nvsp-login").onclick=()=>run(!initialized);
 $("nvsp-switch").onclick=async()=>{try{
  await login();if(!client)throw Error("Microsoft-Anmeldung nicht bereit");
  await client.loginRedirect({scopes:SCOPE,prompt:"select_account"});
- }catch(e){status("Konto-Wechsel: "+fmtErr(e),"err")}};$("nvsp-pull").onclick=()=>run(!initialized);$("nvsp-push").onclick=()=>run(!initialized);
+ }catch(e){status("Konto-Wechsel: "+fmtErr(e),"err")}};$("nvsp-pull").onclick=()=>{sessionStorage.removeItem("navolta-sp-local-only");run(!initialized)};
+$("nvsp-push").onclick=()=>{if(sessionStorage.getItem("navolta-sp-local-only")==="yes"){alert("In der lokalen Wiederherstellungsansicht ist automatisches Hochladen gesperrt. Erst die richtige SharePoint-Datei prüfen und dann «Jetzt abgleichen» wählen.");return}run(!initialized)};
 $("nvsp-cover-login").onclick=()=>run(true);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&initialized)run(false)});
 window.addEventListener("focus",()=>{if(initialized&&!busy)run(false)});
 window.addEventListener("online",()=>run(!initialized));
 setInterval(()=>run(!initialized),cfg.intervalMs||900000);
 if(!cfg.clientId||!cfg.tenantId||!cfg.folderShareUrl){pause("Microsoft/SharePoint-Konfiguration fehlt.");return}
-if(window.NV_GATE?.isUnlocked?.())run(true);
-else window.addEventListener("navolta-app-unlocked",()=>run(true),{once:true});
+async function start(){
+ if(sessionStorage.getItem("navolta-sp-local-only")==="yes"){
+  blocked=true;ready=false;const c=$("nvsp-cover");if(c)c.hidden=true;
+  status("Lokale Wiederherstellungsansicht – Synchronisierung deaktiviert","err");
+  return;
+ }
+ await run(true);
+}
+if(window.NV_GATE?.isUnlocked?.())start();
+else window.addEventListener("navolta-app-unlocked",()=>start(),{once:true});
 })();
