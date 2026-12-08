@@ -57,6 +57,8 @@ async function login(){if(authPromise)return authPromise;authPromise=(async()=>{
  client=new msal.PublicClientApplication({auth:{clientId:cfg.clientId,authority:"https://login.microsoftonline.com/"+cfg.tenantId,redirectUri:cfg.redirectUri,navigateToLoginRequestUrl:false},cache:{cacheLocation:"localStorage"}});
  await client.initialize();const result=await client.handleRedirectPromise();
  account=result?.account||client.getActiveAccount()||client.getAllAccounts()[0]||null;
+// Both se@navolta.ch, info@navolta.ch and navolta@navolta.ch use one SharePoint folder and JSON file.
+// Each account must have Microsoft 365 access to the GL folder.
  if(account)client.setActiveAccount(account);return account;
  })().catch(e=>{authPromise=null;throw e});return authPromise}
 async function signIn(){await login();if(!account){if(redirecting)return;redirecting=true;headerStatus("Weiterleitung zu Microsoft 365 …");await client.loginRedirect({scopes:SCOPE,prompt:"select_account"});return false}return true}
@@ -162,5 +164,6 @@ window.addEventListener("focus",()=>{if(initialized&&!busy)run(false)});
 window.addEventListener("online",()=>run(!initialized));
 setInterval(()=>run(!initialized),cfg.intervalMs||900000);
 if(!cfg.clientId||!cfg.tenantId||!cfg.folderShareUrl){pause("Microsoft/SharePoint-Konfiguration fehlt.");return}
-run(true);
+if(window.NV_GATE?.isUnlocked?.())run(true);
+else window.addEventListener("navolta-app-unlocked",()=>run(true),{once:true});
 })();
