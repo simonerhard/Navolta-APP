@@ -144,7 +144,7 @@ function minutePDF(i){const m=data.minutes[i];if(!m)return;printReport('Sitzungs
 function hoursFiltered(){const project=document.getElementById('reportProject')?.value||'';const from=document.getElementById('reportFrom')?.value||'';const to=document.getElementById('reportTo')?.value||'';return data.hours.filter(x=>(!project||x.project===project)&&(!from||x.date>=from)&&(!to||x.date<=to))}
 function hoursRows(){return hoursFiltered().map(x=>[x.date,pname(x.project),x.employee,x.activity,Number(x.hours),Number(x.rate),Number(x.hours)*Number(x.rate)])}
 function hoursPDF(){const rows=hoursRows(),sum=rows.reduce((a,x)=>a+x[4],0),value=rows.reduce((a,x)=>a+x[6],0);printReport('Zeiterfassungsbericht',`<p><b>Gesamtstunden:</b> ${fmt(sum)} h &nbsp; <b>Leistungswert:</b> ${CHF(value)}</p>${reportTable(['Datum','Projekt','Mitarbeiter','Tätigkeit','Stunden','Satz CHF','Wert CHF'],rows.map(r=>r.map((v,i)=>i===5||i===6?CHF(v):v)))}`)}
-function managementPDF(){const total=data.projects.reduce((a,p)=>a+Number(p.budget),0),spent=data.projects.reduce((a,p)=>a+Number(p.spent),0);printReport('Managementbericht',`<p>Projektanzahl: ${data.projects.length} · Gesamtbudget: ${CHF(total)} · Ist-Kosten: ${CHF(spent)}</p>${reportTable(['Projekt','Budget','Ist-Kosten','Fortschritt','Prognose'],data.projects.map(p=>[p.name,CHF(p.budget),CHF(p.spent),p.progress+'%',CHF(forecast(p))]))}`)}
+function managementPDF(){if(!window.NavoltaManagementPDF){alert('Die Navolta-Druckvorlage konnte nicht geladen werden. Bitte die App aktualisieren.');return}return window.NavoltaManagementPDF.print(data.projects,p=>window.nvActualSpent?window.nvActualSpent(p.id):Number(p.spent)||0,p=>forecast(p))}
 // Eigenständiger XLSX-Writer (ZIP Store, Office Open XML) ohne Internetverbindung.
 const xmlEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 function zipArchive(entries){const encoder=new TextEncoder(),parts=[],central=[];let offset=0;const u16=n=>[n&255,(n>>>8)&255],u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];let table=[];for(let i=0;i<256;i++){let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;table[i]=c>>>0}const crc=bytes=>{let c=0xffffffff;for(const b of bytes)c=table[(c^b)&255]^(c>>>8);return(c^0xffffffff)>>>0};
@@ -1177,5 +1177,6 @@ addTools();
 <script src="navolta-print-template.js"></script>
 <script src="navolta-meetings.js"></script>
 <script src="navolta-install.js"></script>
+<script src="navolta-management-report.js?v=20261208-mgmt1"></script>
 <script src="navolta-task-gantt.js?v=20261208-gantt3"></script>
 </body></html>
