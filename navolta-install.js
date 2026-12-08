@@ -10,7 +10,7 @@ css.textContent="#nv-install-btn{position:fixed;left:10px;bottom:10px;z-index:97
 document.head.appendChild(css);
 const btn=document.createElement("button");
 btn.id="nv-install-btn";btn.type="button";
-btn.innerHTML='<img src="navolta-app-192.png" alt=""><span>Navolta-App installieren</span>';
+btn.innerHTML='<img src="navolta-app-icon.svg" alt="Navolta AG"><span>Navolta-App installieren</span>';
 document.body.appendChild(btn);
 const standalone=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 if(standalone)btn.hidden=true;
