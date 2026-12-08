@@ -43,10 +43,10 @@ function minutesPdf(i){
   const line=n[i],next=n[i+1]||"";
   const heading=!/^[-•*]/.test(line)&&line.length<70&&(/^[-•*]/.test(next)||/:$/.test(line));
   if(heading){if(open)notes.push("</ul>");notes.push("<h3>"+esc(line.replace(/:$/,""))+"</h3><ul>");open=true}
-  else{if(!open){notes.push("<ul>");open=true}notes.push("<li>"+esc(line.replace(/^[-•*]\\s*/,""))+"</li>")}
+  else{if(!open){notes.push("<ul>");open=true}notes.push("<li>"+esc(line.replace(/^[-•*]\s*/,""))+"</li>")}
  }
  if(open)notes.push("</ul>");
- for(const it of m.noteItems||[]){if(it.title)notes.push("<h3>"+esc(it.title)+"</h3>");if(it.text)notes.push("<p>"+esc(it.text).replace(/\\r?\\n/g,"<br>")+"</p>")}
+ for(const it of m.noteItems||[]){if(it.title)notes.push("<h3>"+esc(it.title)+"</h3>");if(it.text)notes.push("<p>"+esc(it.text).replace(/\r?\n/g,"<br>")+"</p>")}
  const notesHtml=notes.join("");
  const info=table(["Projekt","Datum / Ort"],[[project,[fmtDate(m.date),m.location].filter(Boolean).join(" / ")]],[64,36])
   +table(["Team / Moderator","Zeit / Teilnehmende"],[[[m.team,m.moderator].filter(Boolean).join(" / "),[[m.start,m.end].filter(Boolean).join("–"),lines(m.participants).join(", ")].filter(Boolean).join(" / ")]],[64,36]);
