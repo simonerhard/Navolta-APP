@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#132d3e">
 <title>Gebäudeabsteller G · Navolta</title>
-<link rel="stylesheet" href="styles.css?v=20261207-unternehmer">
+<link rel="stylesheet" href="styles.css?v=20261208-abgleich">
 <script defer src="template.js"></script>
 <script defer src="pdf-lib.min.js"></script>
 <script defer src="pdf.js?v=20261201-anleitung"></script>
@@ -13,6 +13,7 @@
 <script defer src="../pdf-zielkontrolle/vendor/fontkit.umd.min.js"></script>
 <script type="module" src="../pdf-zielkontrolle/editor.mjs?v=20261207-unternehmer"></script>
 <script defer src="app.js?v=20261207-unternehmer"></script>
+<script type="module" src="abgleich/ui.mjs?v=20261208"></script>
 </head>
 <body>
 <div class="layout">
@@ -103,6 +104,28 @@
     </div>
   </section>
   <section id="zielkontrolle" class="view" hidden>
+    <div class="card" id="task-sync">
+      <div class="card-header"><div><h2>Tages- und Wochenaufgaben</h2></div><button id="sync-open" class="primary" type="button" aria-controls="sync-form" aria-expanded="false">Abgleichen</button></div>
+      <form class="contractor-body" id="sync-form" hidden>
+        <div class="contractor-fields">
+          <label>Bericht<select id="sync-period"><option value="day">Tagestask</option><option value="week">Wochentask</option></select></label>
+          <label>Datum<input id="sync-date" type="date" required></label>
+        </div>
+        <p id="sync-range"></p>
+        <p>In Topwerk die Unteraufgaben aufklappen und die Tabelle mit Kopfzeile kopieren. Bei Bedarf zusätzlich die Task- und To-do-Liste übernehmen. Die PDFs basieren auf den übernommenen Daten.</p>
+        <p><a href="https://abschaltung.topwerk.ch/#/nshv" target="_blank" rel="noopener noreferrer">Topwerk-Ablauf öffnen</a></p>
+        <label>Topwerk-Tabelle einfügen<textarea id="sync-paste" rows="3" placeholder="Tabelle aus Topwerk oder Excel einfügen"></textarea></label>
+        <div class="contractor-actions">
+          <button type="button" id="sync-import" class="secondary">Tabelle übernehmen</button>
+          <label class="secondary media-picker">CSV oder Excel wählen<input id="sync-file" type="file" accept=".csv,.tsv,.xlsx"></label>
+          <button type="button" id="sync-reset" class="secondary" hidden>Daten zurücksetzen</button>
+        </div>
+        <p id="sync-status" role="status"></p>
+        <button type="submit" id="sync-create" class="primary" disabled>Unternehmer-PDFs erstellen</button>
+        <p id="sync-result" role="status"></p>
+        <ul id="sync-results" hidden></ul>
+      </form>
+    </div>
     <div id="pdf-editor" class="card contractor-editor">
       <div class="card-header"><div><h2>PDF-Rückmeldung des Unternehmers</h2><p>Für ElektroLife Nordwestschweiz AG und eLife Schaltanlagen AG</p></div></div>
       <div class="contractor-body">

@@ -135,3 +135,10 @@ dialog::backdrop{background:#10263791}
 .contractor-actions{display:flex;flex-wrap:wrap;gap:8px}
 #contractor-status{margin:8px 0 0}
 @media(max-width:550px){.contractor-body{padding:13px}.contractor-fields{grid-template-columns:1fr}}
+
+#task-sync [hidden]{display:none}
+#task-sync .contractor-body textarea{display:block;width:100%;margin:5px 0 10px}
+#sync-status,#sync-result{margin:10px 0;color:var(--muted)}
+#sync-results{padding-left:18px}
+#sync-results li{margin:10px 0}
+#sync-create:disabled{opacity:.55;cursor:default}
