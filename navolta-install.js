@@ -6,7 +6,7 @@ if("serviceWorker" in navigator){
 }
 let installPrompt=null;
 const css=document.createElement("style");
-css.textContent="#nv-install-btn{position:fixed;left:10px;bottom:10px;z-index:970000;border:1px solid #2d8ebd;background:#083e67;color:white;border-radius:10px;padding:10px 13px;display:flex;align-items:center;gap:8px;box-shadow:0 3px 14px #001b3340;font:600 12px Arial,sans-serif;cursor:pointer}#nv-install-btn img{width:26px;height:26px;border-radius:7px}@media print{#nv-install-btn{display:none!important}}";
+css.textContent="#nv-install-btn{position:fixed;left:10px;bottom:10px;z-index:970000;border:1px solid #2d8ebd;background:#083e67;color:white;border-radius:10px;padding:10px 13px;display:flex;align-items:center;gap:8px;box-shadow:0 3px 14px #001b3340;font:600 12px Arial,sans-serif;cursor:pointer}#nv-install-btn[hidden]{display:none!important}#nv-install-btn img{width:26px;height:26px;border-radius:7px}@media print{#nv-install-btn{display:none!important}}";
 document.head.appendChild(css);
 const btn=document.createElement("button");
 btn.id="nv-install-btn";btn.type="button";
