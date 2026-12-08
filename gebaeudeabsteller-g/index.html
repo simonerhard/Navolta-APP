@@ -18,7 +18,7 @@
 <script defer src="../pdf-zielkontrolle/vendor/fontkit.umd.min.js"></script>
 <script type="module" src="../pdf-zielkontrolle/editor.mjs?v=20261208-journal-teilung"></script>
 <script defer src="app.js?v=20261208-journal-teilung"></script>
-<script type="module" src="abgleich/ui.mjs?v=20261208-journal-teilung"></script>
+<script type="module" src="abgleich/ui.mjs?v=20261208-gantt"></script>
 <script type="module" src="journal-import.mjs?v=20261208"></script>
 <script defer src="install.js?v=20261208"></script>
 </head>
@@ -121,23 +121,19 @@
   </section>
   <section id="zielkontrolle" class="view" hidden>
     <div class="card" id="task-sync">
-      <div class="card-header"><div><h2>Tages- und Wochenaufgaben</h2></div><button id="sync-open" class="primary" type="button" aria-controls="sync-form" aria-expanded="false">Abgleichen</button></div>
-      <form class="contractor-body" id="sync-form" hidden>
+      <div class="card-header"><div><h2>Tages- und Wochenaufgaben</h2></div><button id="sync-open" class="primary" type="button" aria-controls="sync-results">Abgleichen</button></div>
+      <form class="contractor-body" id="sync-form">
         <div class="contractor-fields">
           <label>Bericht<select id="sync-period"><option value="day">Tagestask</option><option value="week">Wochentask</option></select></label>
           <label>Datum<input id="sync-date" type="date" required></label>
         </div>
         <p id="sync-range"></p>
-        <p>In Topwerk die Unteraufgaben aufklappen und die Tabelle mit Kopfzeile kopieren. Bei Bedarf zusätzlich die Task- und To-do-Liste übernehmen. Die PDFs basieren auf den übernommenen Daten.</p>
-        <p><a href="https://abschaltung.topwerk.ch/#/nshv" target="_blank" rel="noopener noreferrer">Topwerk-Ablauf öffnen</a></p>
-        <label>Topwerk-Tabelle einfügen<textarea id="sync-paste" rows="3" placeholder="Tabelle aus Topwerk oder Excel einfügen"></textarea></label>
-        <div class="contractor-actions">
-          <button type="button" id="sync-import" class="secondary">Tabelle übernehmen</button>
-          <label class="secondary media-picker">CSV oder Excel wählen<input id="sync-file" type="file" accept=".csv,.tsv,.xlsx"></label>
-          <button type="button" id="sync-reset" class="secondary" hidden>Daten zurücksetzen</button>
+        <p id="sync-status" role="status">Abgleichstand wird geladen …</p>
+        <p><a href="https://abschaltung.topwerk.ch/#/nshv" target="_blank" rel="noopener noreferrer">Topwerk-Gantt öffnen</a></p>
+        <div id="sync-runner" hidden>
+          <label>Gantt-Daten des automatischen Abrufs<textarea id="sync-paste" rows="4"></textarea></label>
+          <button type="button" id="sync-import" class="secondary">Abruf speichern</button>
         </div>
-        <p id="sync-status" role="status"></p>
-        <button type="submit" id="sync-create" class="primary" disabled>Unternehmer-PDFs erstellen</button>
         <p id="sync-result" role="status"></p>
         <ul id="sync-results" hidden></ul>
       </form>
@@ -145,9 +141,12 @@
     <div id="pdf-editor" class="card contractor-editor">
       <div class="card-header"><div><h2>PDF-Rückmeldung des Unternehmers</h2><p>Für ElektroLife Nordwestschweiz AG und eLife Schaltanlagen AG</p></div></div>
       <div class="contractor-body">
-        <p>Wähle das PDF deiner Firma. Trage deinen Namen und das Rückmeldedatum ein, beurteile die Ziele und speichere das ausgefüllte PDF zur Rückgabe.</p>
-        <label for="source-pdf">Tages- oder Wochen-PDF auswählen</label>
-        <input id="source-pdf" type="file" accept="application/pdf,.pdf">
+        <p>Öffne oben den Bericht deiner Firma mit «In App ausfüllen». Bereits erhaltene PDFs kannst du hier öffnen.</p>
+        <details>
+          <summary>Erhaltenes PDF öffnen</summary>
+          <label for="source-pdf">Tages- oder Wochen-PDF auswählen</label>
+          <input id="source-pdf" type="file" accept="application/pdf,.pdf">
+        </details>
         <p id="file-status" role="status"></p>
         <form id="checklist" hidden>
           <p id="contractor-company"></p>
