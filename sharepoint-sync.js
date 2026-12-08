@@ -29,7 +29,7 @@ function fmtErr(e){return String(e?.message||e).slice(0,420)}
 const h=(s)=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const box=document.createElement("div");
 box.id="navolta-sharepoint-sync";
-box.innerHTML='<div class="nvsp-row"><strong><span id="nvsp-dot">◌</span> SharePoint Sync</strong><button id="nvsp-toggle" type="button" title="Details öffnen">▾</button></div><div id="nvsp-detail"><div id="nvsp-status">Microsoft-Verbindung wird vorbereitet…</div><div class="nvsp-actions"><button id="nvsp-login" type="button">Microsoft anmelden</button><button id="nvsp-pull" type="button">Jetzt abgleichen</button><button id="nvsp-push" type="button">Jetzt sichern</button><button id="nvsp-backup" type="button">JSON-Backup</button></div><small>Automatisch nach Änderungen · alle 15 Minuten · beim Öffnen. Keine stillschweigende Überschreibung bei Konflikten.</small></div>';
+box.innerHTML='<div class="nvsp-row"><strong><span id="nvsp-dot">◌</span> SharePoint Sync</strong><button id="nvsp-toggle" type="button" title="Details öffnen">▾</button></div><div id="nvsp-detail"><div id="nvsp-status">Microsoft-Verbindung wird vorbereitet…</div><div class="nvsp-actions"><button id="nvsp-login" type="button">Microsoft anmelden</button><button id="nvsp-switch" type="button">Konto wechseln</button><button id="nvsp-pull" type="button">Jetzt abgleichen</button><button id="nvsp-push" type="button">Jetzt sichern</button><button id="nvsp-backup" type="button">JSON-Backup</button></div><small>Automatisch nach Änderungen · alle 15 Minuten · beim Öffnen. Keine stillschweigende Überschreibung bei Konflikten.</small></div>';
 const style=document.createElement("style");
 style.textContent='#navolta-sharepoint-sync{position:fixed;right:11px;bottom:11px;z-index:1000000;font:12px Arial,sans-serif;background:#fff;color:#193753;border:1px solid #c4d3e0;box-shadow:0 4px 18px #0002;border-radius:10px;width:min(345px,92vw)}#navolta-sharepoint-sync .nvsp-row{display:flex;align-items:center;justify-content:space-between;padding:8px 10px}#navolta-sharepoint-sync #nvsp-dot{color:#1f79b2}#navolta-sharepoint-sync #nvsp-status[data-kind=err]{color:#a62828}#navolta-sharepoint-sync #nvsp-status[data-kind=ok]{color:#20733e}#navolta-sharepoint-sync #nvsp-detail{padding:0 10px 10px}#navolta-sharepoint-sync #nvsp-status{margin:5px 0 9px;overflow-wrap:anywhere}#navolta-sharepoint-sync .nvsp-actions{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}#navolta-sharepoint-sync button{border:0;border-radius:5px;background:#16578b;color:#fff;padding:6px 8px;font:inherit;cursor:pointer}#navolta-sharepoint-sync #nvsp-toggle{padding:3px 8px}#navolta-sharepoint-sync small{color:#5d7285}#navolta-sharepoint-sync.nv-collapsed{width:auto}#navolta-sharepoint-sync.nv-collapsed #nvsp-detail{display:none}#nvsp-cover{position:fixed;inset:0;z-index:999998;background:#f2f7fbf5;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;color:#193753;padding:15px}#nvsp-cover[hidden]{display:none}#nvsp-cover .card{width:min(490px,96vw);background:white;padding:27px;border-radius:15px;box-shadow:0 10px 38px #0f31513b;text-align:center}#nvsp-cover button{background:#16578b;color:white;border:0;border-radius:8px;padding:11px 16px;cursor:pointer;margin:6px}#nvsp-cover small{display:block;color:#678;line-height:1.4;margin-top:10px}';
 document.head.appendChild(style);
@@ -72,8 +72,9 @@ async function resolveFolder(){
  for(const link of [raw,raw.split("?")[0]]){
  try{const r=await graph("https://graph.microsoft.com/v1.0/shares/"+shareId(link)+"/driveItem");item=await r.json();break}catch(e){firstError=e}}
  if(!item)throw Error("Freigegebener Geschäftsleitungs-Ordner konnte nicht aufgelöst werden. Zugriff auf den Ordner prüfen. "+fmtErr(firstError));
- if(!item.folder)throw Error("Der SharePoint-Link zeigt nicht auf einen Ordner.");
- drive=item.parentReference?.driveId||cfg.driveId;folder=item.id;
+ const target=item.remoteItem||item;
+ if(!target.folder&&!item.folder)throw Error("Der SharePoint-Link zeigt nicht auf einen Ordner.");
+ drive=target.parentReference?.driveId||item.parentReference?.driveId||cfg.driveId;folder=target.id||item.id;
  if(drive!==cfg.driveId)throw Error("SharePoint-Ordner liegt nicht in der erwarteten GL-Dokumentbibliothek.");
  filePath="https://graph.microsoft.com/v1.0/drives/"+encodeURIComponent(drive)+"/items/"+encodeURIComponent(folder)+":/"+encodeURIComponent(cfg.snapshotFile)+":";
  return filePath;
@@ -150,7 +151,11 @@ async function sync(isStartup=false){
  }finally{busy=false}
 }
 async function run(first=false){await sync(first)}
-$("nvsp-login").onclick=()=>run(!initialized);$("nvsp-pull").onclick=()=>run(!initialized);$("nvsp-push").onclick=()=>run(!initialized);
+$("nvsp-login").onclick=()=>run(!initialized);
+$("nvsp-switch").onclick=async()=>{try{
+ await login();if(!client)throw Error("Microsoft-Anmeldung nicht bereit");
+ await client.loginRedirect({scopes:SCOPE,prompt:"select_account"});
+ }catch(e){status("Konto-Wechsel: "+fmtErr(e),"err")}};$("nvsp-pull").onclick=()=>run(!initialized);$("nvsp-push").onclick=()=>run(!initialized);
 $("nvsp-cover-login").onclick=()=>run(true);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&initialized)run(false)});
 window.addEventListener("focus",()=>{if(initialized&&!busy)run(false)});
