@@ -4,8 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#132d3e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Navolta G">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/navolta-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/navolta-apple-touch.png">
 <title>Gebäudeabsteller G · Navolta</title>
-<link rel="stylesheet" href="styles.css?v=20261208-journal-teilung">
+<link rel="stylesheet" href="styles.css?v=20261208-install">
 <script defer src="template.js"></script>
 <script defer src="pdf-lib.min.js"></script>
 <script defer src="pdf.js?v=20261208-journal-teilung"></script>
@@ -15,6 +20,7 @@
 <script defer src="app.js?v=20261208-journal-teilung"></script>
 <script type="module" src="abgleich/ui.mjs?v=20261208-journal-teilung"></script>
 <script type="module" src="journal-import.mjs?v=20261208"></script>
+<script defer src="install.js?v=20261208"></script>
 </head>
 <body>
 <div class="layout">
@@ -32,7 +38,7 @@
   <div class="profile"><span id="creator-initials" aria-hidden="true">—</span><div><strong id="creator-name">Ersteller offen</strong><small>Ersteller des Journals</small></div></div>
 </aside>
 <div class="workspace">
-<header class="topbar"><div><strong>Baujournal</strong><span class="top-project">Gebäude G</span></div><div class="header-tools"><button type="button" id="open-guide" class="secondary">Anleitung</button><img src="navolta.png" alt="Navolta AG" width="154" height="36"></div></header>
+<header class="topbar"><div><strong>Baujournal</strong><span class="top-project">Gebäude G</span></div><div class="header-tools"><button type="button" id="install-app" class="secondary">Installieren</button><button type="button" id="open-guide" class="secondary">Anleitung</button><img src="navolta.png" alt="Navolta AG" width="154" height="36"></div></header>
 <main id="main">
   <div class="pagehead">
     <div><p class="context" id="today-label"></p><h1 id="view-title">Tagesübersicht</h1><p id="view-description">Gebäudeabsteller G · Bauleitung Elektro</p></div>
@@ -178,6 +184,19 @@
     <li><strong>Baujournal einlesen.</strong> Wähle unter «Übersicht» ein Baujournal-PDF. Die App verwendet das im PDF hinterlegte Datum oder das gewählte Journaldatum.</li>
   </ol>
   <p>Journale werden im Browser auf diesem Gerät gespeichert. Du kannst sie über das Journaldatum oder «Gespeicherte Journale» wieder öffnen.</p>
+</dialog>
+<dialog id="install-guide" aria-labelledby="install-title">
+  <form method="dialog"><button class="close" aria-label="Installation schliessen">×</button></form>
+  <h2 id="install-title">App mit Navolta-Symbol installieren</h2>
+  <p id="install-status" role="status" hidden></p>
+  <dl>
+    <dt>Windows-PC</dt>
+    <dd>In Edge <strong>… → Weitere Tools → Apps → Diese Website als App installieren</strong> wählen. Das Navolta-Symbol in der Taskleiste mit der rechten Maustaste anklicken und <strong>An Taskleiste anheften</strong> wählen.</dd>
+    <dt>Android</dt>
+    <dd>In Chrome das Menü <strong>⋮</strong> öffnen, <strong>Installieren und Verknüpfung erstellen</strong> oder <strong>Zum Startbildschirm hinzufügen</strong> wählen und die Installation bestätigen.</dd>
+    <dt>iPhone und iPad</dt>
+    <dd>In Safari <strong>Teilen → Zum Home-Bildschirm</strong> wählen. Falls verfügbar, <strong>Als Web-App öffnen</strong> einschalten und <strong>Hinzufügen</strong> tippen.</dd>
+  </dl>
 </dialog>
 <dialog id="share-dialog"><form method="dialog"><button class="close" aria-label="Schliessen">×</button></form><h2>PDF in WhatsApp senden</h2><p>Öffne den gewünschten Chat in WhatsApp und füge das heruntergeladene PDF als Dokument hinzu.</p><div class="actions"><a class="secondary" data-share-download hidden>PDF herunterladen</a><a class="primary" href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">WhatsApp Web öffnen</a></div></dialog>
 </body>

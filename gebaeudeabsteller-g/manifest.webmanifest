@@ -1,0 +1,15 @@
+{
+  "id": "/Navolta-APP/gebaeudeabsteller-g/",
+  "name": "Navolta · Gebäudeabsteller G",
+  "short_name": "Navolta G",
+  "lang": "de-CH",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f8",
+  "theme_color": "#132d3e",
+  "icons": [
+    { "src": "icons/navolta-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/navolta-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
