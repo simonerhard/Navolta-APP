@@ -1,9 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Navolta Projektcontrolling">
-<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#062443"/><stop offset="1" stop-color="#0b4f82"/></linearGradient><linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#37d9ef"/><stop offset="1" stop-color="#0d8dd3"/></linearGradient></defs>
-<rect width="512" height="512" rx="104" fill="url(#bg)"/><rect x="17" y="17" width="478" height="478" rx="90" fill="none" stroke="#5796b8" stroke-width="7" opacity=".55"/>
-<path d="M102 340V172l114 168V172" fill="none" stroke="#fff" stroke-width="39" stroke-linecap="square" stroke-linejoin="miter"/>
-<path d="M239 323l60-158" stroke="url(#c)" stroke-width="30" stroke-linecap="round"/>
-<circle cx="363" cy="278" r="104" fill="#fff" opacity=".1"/>
-<path d="M415 226c-13-24-32-36-57-35-35 1-54 19-54 43 0 61 120 20 120 83 0 32-28 54-65 54-31 0-54-12-70-39" fill="none" stroke="#43def3" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M360 166v229" stroke="#fff" stroke-width="13" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Navolta AG App-Symbol">
+<defs>
+<linearGradient id="bg" x1=".02" y1=".03" x2=".95" y2=".95"><stop offset="0" stop-color="#087fc5"/><stop offset=".32" stop-color="#053b77"/><stop offset=".62" stop-color="#031d46"/><stop offset="1" stop-color="#082a65"/></linearGradient>
+<linearGradient id="o" x1=".05" y1="0" x2="1" y2="1"><stop stop-color="#08b6f2"/><stop offset="1" stop-color="#0059c1"/></linearGradient>
+<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#16dfff"/><stop offset=".5" stop-color="#058ed6"/><stop offset="1" stop-color="#00519c"/></linearGradient>
+<linearGradient id="s" x1="0" y1="0" x2="1" y2=".7"><stop stop-color="#fff"/><stop offset=".5" stop-color="#b6bcc4"/><stop offset="1" stop-color="#6f7887"/></linearGradient>
+<clipPath id="r"><rect x="19" y="19" width="474" height="474" rx="102"/></clipPath>
+</defs>
+<rect x="18" y="18" width="476" height="476" rx="106" fill="url(#bg)"/>
+<g clip-path="url(#r)">
+<path d="M-5 218Q165 59 402-26H-5Z" fill="url(#o)" opacity=".55"/>
+<path d="M143 427Q333 370 538 163V535H143Z" fill="#074e9c" opacity=".3"/>
+<!-- The original Navolta woven blue-and-silver emblem, enlarged for mobile use. -->
+<path d="M257 135L289 91L331 217L295 230Z" fill="url(#s)"/>
+<path d="M348 124L397 83L422 205L381 187Z" fill="url(#b)"/>
+<path d="M177 232L207 193L396 204L369 247Z" fill="url(#b)"/>
+<path d="M166 240L207 193L249 371L214 414Z" fill="url(#b)"/>
+<path d="M102 302L141 262L331 285L305 328Z" fill="url(#s)"/>
+<path d="M101 302L141 262L156 381L107 424Z" fill="url(#s)"/>
+<path d="M305 328L331 285L347 270L317 316Z" fill="#8b939e"/>
+<path d="M207 193L218 210L390 220L396 204Z" fill="#2ae5fa" opacity=".4"/>
+</g>
+<rect x="18" y="18" width="476" height="476" rx="106" fill="none" stroke="#1aa3ee" stroke-width="7" opacity=".85"/>
 </svg>
