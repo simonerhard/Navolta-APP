@@ -19,6 +19,15 @@ const nativeRemove=Storage.prototype.removeItem;
 const nativeClear=Storage.prototype.clear;
 function values(){const v={};for(const k of K)v[k]=localStorage.getItem(k);return v}
 function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function countRecords(v){
+ try{
+  const main=JSON.parse(v?.["navolta-v1"]||"null");
+  if(!main||typeof main!=="object")return 0;
+  return ["projects","tasks","hours","minutes","debtors","invoices","ganttPhases"].reduce((n,k)=>n+(Array.isArray(main[k])?main[k].length:0),0);
+ }catch{return 0}
+}
+function isEmpty(v){return countRecords(v)===0}
+function warnMissing(msg){pause(msg+" Keine automatische Speicherung oder Überschreibung. Bitte die ursprünglichen Browserdaten nicht löschen.");}
 const snap=(v)=>({schema, savedAt:new Date().toISOString(),savedBy:account?.username||"",values:v||values()});
 function valid(d){return d&&["navolta-local-snapshot-v1",schema].includes(d.schema)&&d.values&&typeof d.values==="object"&&K.every(k=>d.values[k]===undefined||d.values[k]===null||typeof d.values[k]==="string")}
 function normalize(d){const v={};for(const k of K)v[k]=d?.values?.[k]??null;return v}
@@ -83,7 +92,10 @@ async function resolveFolder(){
 }
 async function metadata(){const u=await resolveFolder();try{const r=await graph(u);return await r.json()}catch(e){if(e.status===404)return null;throw e}}
 async function remoteState(){const m=await metadata();if(!m)return {meta:null,state:null};const r=await graph((await resolveFolder())+"/content");const d=await r.json();if(!valid(d))throw Error("Zentrale JSON-Datei ist nicht im erwarteten Navolta-Format. Keine Daten wurden überschrieben.");return {meta:m,state:normalize(d)}}
-async function saveRemote(v,oldMeta){const headers={"Content-Type":"application/json"};if(oldMeta)headers["If-Match"]=oldMeta.eTag;else headers["If-None-Match"]="*";const r=await graph((await resolveFolder())+"/content",{method:"PUT",headers,body:JSON.stringify(snap(v))});const m=await r.json();lastEtag=m.eTag||null;await dbPut(BASE_ID,v);lastSynced=new Date().toLocaleTimeString("de-CH");dirty=false;status("Gesichert um "+lastSynced+" · "+(account?.username||""),"ok")}
+async function saveRemote(v,oldMeta){
+ // Data loss guard: a genuinely empty snapshot can never replace shared project data.
+ if(isEmpty(v))throw Error("Sicherheitssperre: Leeren Projektbestand nicht auf SharePoint speichern.");
+ const headers={"Content-Type":"application/json"};if(oldMeta)headers["If-Match"]=oldMeta.eTag;else headers["If-None-Match"]="*";const r=await graph((await resolveFolder())+"/content",{method:"PUT",headers,body:JSON.stringify(snap(v))});const m=await r.json();lastEtag=m.eTag||null;await dbPut(BASE_ID,v);lastSynced=new Date().toLocaleTimeString("de-CH");dirty=false;status("Gesichert um "+lastSynced+" · "+(account?.username||""),"ok")}
 const isObj=v=>v&&typeof v==="object"&&!Array.isArray(v);
 function merge(base,a,b,path,errors){
  if(same(a,b))return a;
@@ -121,22 +133,53 @@ async function sync(isStartup=false){
   const {meta,state:remote}=await remoteState();const local=values();let baseline=null;
   try{baseline=await dbGet(BASE_ID)}catch(e){throw Error("Lokaler Synchronisationsspeicher nicht verfügbar: "+fmtErr(e))}
   if(!meta){
-   // First writer creates central file. Subsequent writers read the already-created file.
-   await saveRemote(local,null);initialized=true;enable();return;
+   // Never initialise a new cloud snapshot from a browser silently.
+   // A wrong folder/link must not create an apparently valid, empty central file.
+   warnMissing("Keine zentrale Projektcontrolling-JSON im gewählten Geschäftsleitungsordner gefunden.");
+   return;
   }
   lastEtag=meta.eTag;
+  if(isEmpty(remote)){
+   // Do not discard a populated browser after an empty/incorrect SharePoint snapshot.
+   warnMissing("Zentrale JSON enthält keine Projekte. Bestehende lokale Daten bleiben erhalten.");
+   return;
+  }
+  if(isEmpty(local)&&baseline&&!isEmpty(baseline)){
+   // A local browser cleared/reset since its last successful sync must pull from cloud.
+   await backupLocal();await dbPut(BASE_ID,remote);initialized=true;
+   if(reloadForData(remote))return;
+   enable();return;
+  }
   if(!baseline){
    // New browser/device: cloud is source of truth. A local recovery copy is kept.
-   if(!same(local,remote)){await backupLocal();await dbPut(BASE_ID,remote);initialized=true;if(reloadForData(remote))return}
+   if(!same(local,remote)){
+    await backupLocal();
+    // Never discard existing local project data when first connecting a device.
+    if(countRecords(local)>countRecords(remote)){
+      warnMissing("Dieser Browser enthält mehr Datensätze als die zentrale JSON. Lokale Sicherung vor dem ersten Abgleich erforderlich.");
+      return;
+    }
+    await dbPut(BASE_ID,remote);initialized=true;if(reloadForData(remote))return
+   }
    else await dbPut(BASE_ID,remote);
    initialized=true;dirty=false;status("Aktueller Datenstand geladen · "+(account?.username||""),"ok");enable();return;
   }
   const merged=mergeStates(baseline,local,remote);
+  if(isEmpty(merged.out)){
+   warnMissing("Abgleich würde alle Projektdaten entfernen; Vorgang sicherheitshalber gestoppt.");
+   return;
+  }
   if(merged.errors.length){
    const m="Konflikt mit Änderungen von anderer Person: "+merged.errors.slice(0,3).join(", ")+". Keine Daten wurden überschrieben. JSON-Backup erstellen und Konflikt klären.";
    status(m,"err");headerStatus(m);blocked=true;if(isStartup)pause(m);return;
   }
   if(!same(merged.out,remote)){
+   // More destructive cross-device changes require an explicit recovery workflow.
+   const remoteCount=countRecords(remote),mergedCount=countRecords(merged.out);
+   if(remoteCount>0&&mergedCount<Math.ceil(remoteCount*0.5)){
+    warnMissing("Abgleich würde über die Hälfte des bestehenden Datenbestands löschen.");
+    return;
+   }
    // Save only against fetched ETag. A concurrent modification yields 412, never overwriting.
    await saveRemote(merged.out,meta);
   }else{await dbPut(BASE_ID,remote);dirty=false;status("Synchron · "+(account?.username||"")+" · "+new Date().toLocaleTimeString("de-CH"),"ok")}
