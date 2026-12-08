@@ -142,3 +142,10 @@ dialog::backdrop{background:#10263791}
 #sync-results{padding-left:18px}
 #sync-results li{margin:10px 0}
 #sync-create:disabled{opacity:.55;cursor:default}
+
+[data-share-download][hidden],#journal-pdf-list[hidden]{display:none}
+#share-dialog .actions,#journal-pdf-list .contractor-actions{flex-wrap:wrap}
+#sync-results .contractor-actions,#journal-pdf-list .contractor-actions{margin:.35rem 0}
+#journal-pdf-list{padding-inline-start:22px;overflow-wrap:anywhere}
+#journal-import{display:block;width:100%;margin:.4rem 0}
+#journal-import::file-selector-button{min-height:43px}

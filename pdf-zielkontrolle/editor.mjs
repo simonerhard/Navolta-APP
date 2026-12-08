@@ -1,3 +1,4 @@
+import {pdfShareButton} from '../gebaeudeabsteller-g/share-pdf.mjs';
 import {contractorFields, fillReport, findGoals} from './checklist-pdf.mjs?v=20261207-unternehmer';
 
 const picker = document.getElementById('source-pdf');
@@ -6,6 +7,7 @@ const goalsRegion = document.getElementById('goals');
 const fileStatus = document.getElementById('file-status');
 const saveStatus = document.getElementById('contractor-status');
 const download = form.querySelector('[data-pdf-download]');
+const shareArea = form.querySelector('[data-pdf-share]');
 const contractorName = document.getElementById('contractor-name');
 const contractorDate = document.getElementById('contractor-date');
 const contractorCompany = document.getElementById('contractor-company');
@@ -48,6 +50,7 @@ function clearDownload() {
   if (!download.hidden) URL.revokeObjectURL(download.href);
   download.hidden = true;
   download.removeAttribute('href');
+  shareArea.replaceChildren();
   saveStatus.textContent = '';
 }
 
@@ -114,8 +117,10 @@ form.addEventListener('submit', async event=>{
     }
     const filled = await fillReport(bytes,updated,fontBytes,pdfLib,window.fontkit,contractor);
     if (version !== revision) return;
-    download.href = URL.createObjectURL(new Blob([filled], {type:'application/pdf'}));
-    download.download = filename.replace(/(?:_ausgefuellt)?\.pdf$/i,'')+'_ausgefuellt.pdf';
+    const file = new File([filled], filename.replace(/(?:_ausgefuellt)?\.pdf$/i,'')+'_ausgefuellt.pdf',{type:'application/pdf'});
+    download.href = URL.createObjectURL(file);
+    download.download = file.name;
+    shareArea.replaceChildren(pdfShareButton(file,message=>{saveStatus.textContent=message;}));
     download.hidden = false;
     saveStatus.textContent = 'Das ausgefüllte PDF ist zum Download bereit.';
     download.focus();

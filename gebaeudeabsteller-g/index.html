@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#132d3e">
 <title>Gebäudeabsteller G · Navolta</title>
-<link rel="stylesheet" href="styles.css?v=20261208-abgleich">
+<link rel="stylesheet" href="styles.css?v=20261208-journal-teilung">
 <script defer src="template.js"></script>
 <script defer src="pdf-lib.min.js"></script>
-<script defer src="pdf.js?v=20261201-anleitung"></script>
-<script defer src="media.js?v=20261201-media"></script>
+<script defer src="pdf.js?v=20261208-journal-teilung"></script>
+<script defer src="media.js?v=20261208-journal-teilung"></script>
 <script defer src="../pdf-zielkontrolle/vendor/fontkit.umd.min.js"></script>
-<script type="module" src="../pdf-zielkontrolle/editor.mjs?v=20261207-unternehmer"></script>
-<script defer src="app.js?v=20261207-unternehmer"></script>
-<script type="module" src="abgleich/ui.mjs?v=20261208-tabellenkopf"></script>
+<script type="module" src="../pdf-zielkontrolle/editor.mjs?v=20261208-journal-teilung"></script>
+<script defer src="app.js?v=20261208-journal-teilung"></script>
+<script type="module" src="abgleich/ui.mjs?v=20261208-journal-teilung"></script>
+<script type="module" src="journal-import.mjs?v=20261208"></script>
 </head>
 <body>
 <div class="layout">
@@ -38,6 +39,15 @@
     <div class="date-box"><label for="journal-date">Journaldatum</label><input type="date" id="journal-date" required></div>
   </div>
   <section id="uebersicht" class="view">
+    <div class="card">
+      <div class="card-header"><div><h2>Baujournal einlesen</h2><p>PDF dem Journaldatum zuordnen und lokal ablegen.</p></div></div>
+      <div class="contractor-body">
+        <label for="journal-import">Baujournal-PDF auswählen</label>
+        <input id="journal-import" type="file" accept="application/pdf,.pdf">
+        <p id="journal-import-status" role="status"></p>
+        <ul id="journal-pdf-list" hidden></ul>
+      </div>
+    </div>
     <div class="metrics">
       <a href="#morgen" class="metric"><span class="tile-icon" aria-hidden="true">☼</span><div><h2>Morgenbriefing</h2><p id="morning-progress"></p></div><progress id="morning-bar" aria-label="Fortschritt Morgenbriefing"></progress></a>
       <a href="#abend" class="metric"><span class="tile-icon teal" aria-hidden="true">◐</span><div><h2>Abendbriefing</h2><p id="evening-progress"></p></div><progress id="evening-bar" aria-label="Fortschritt Abendbriefing"></progress></a>
@@ -143,6 +153,7 @@
           <div class="contractor-actions">
             <button type="submit" class="primary">Ausgefülltes PDF erstellen</button>
             <a class="secondary" data-pdf-download hidden>PDF herunterladen</a>
+            <span data-pdf-share></span>
           </div>
           <p id="contractor-status" role="status"></p>
         </form>
@@ -164,9 +175,10 @@
     <li><strong>Briefings erfassen.</strong> Beantworte morgens und abends die Kontrollpunkte mit Ja, Nein oder N/A. Erfasse die Arbeiten für heute und morgen sowie offene Massnahmen mit Zuständigkeit und Termin.</li>
     <li><strong>Unterschreiben und Fotos ergänzen.</strong> Unter «Fotos &amp; Unterschriften» unterschreiben Bauleiter und Erfasser in ihren eigenen Feldern. Bei Bedarf kannst du ein Foto aufnehmen oder aus der Galerie auswählen.</li>
     <li><strong>PDF erstellen und teilen.</strong> «PDF generieren» lädt das Baujournal samt Unterschriften und hinzugefügten Fotos herunter. Über «Per WhatsApp teilen» kannst du WhatsApp und den gewünschten Chat auswählen. Falls dein Gerät das Teilen von Dateien nicht unterstützt, hänge das heruntergeladene PDF in WhatsApp als Dokument an.</li>
+    <li><strong>Baujournal einlesen.</strong> Wähle unter «Übersicht» ein Baujournal-PDF. Die App verwendet das im PDF hinterlegte Datum oder das gewählte Journaldatum.</li>
   </ol>
   <p>Journale werden im Browser auf diesem Gerät gespeichert. Du kannst sie über das Journaldatum oder «Gespeicherte Journale» wieder öffnen.</p>
 </dialog>
-<dialog id="share-dialog"><form method="dialog"><button class="close" aria-label="Schliessen">×</button></form><h2>PDF in WhatsApp senden</h2><p>Öffne den gewünschten Chat in WhatsApp und füge das heruntergeladene PDF als Dokument hinzu.</p><div class="actions"><a class="primary" href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">WhatsApp Web öffnen</a></div></dialog>
+<dialog id="share-dialog"><form method="dialog"><button class="close" aria-label="Schliessen">×</button></form><h2>PDF in WhatsApp senden</h2><p>Öffne den gewünschten Chat in WhatsApp und füge das heruntergeladene PDF als Dokument hinzu.</p><div class="actions"><a class="secondary" data-share-download hidden>PDF herunterladen</a><a class="primary" href="https://web.whatsapp.com/" target="_blank" rel="noopener noreferrer">WhatsApp Web öffnen</a></div></dialog>
 </body>
 </html>

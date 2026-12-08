@@ -22,6 +22,7 @@ try {
 } catch {
   storageAvailable = false;
 }
+const importedJournalDates = new Set();
 let activeDate = localDay;
 let journal;
 let pdfVersion = 0;
@@ -103,7 +104,7 @@ function refreshSummary() {
   const count = journal.measures.filter(measure=>measure.status !== 'Erledigt').length;
   $('measures-progress').textContent = count === 1 ? '1 Massnahme offen' : count+' Massnahmen offen';
   const list = $('history-list');
-  const dates = Object.keys(journals).sort().reverse();
+  const dates = [...new Set([...Object.keys(journals), ...importedJournalDates])].sort().reverse();
   if (!dates.length) {
     list.replaceChildren(element('p',{class:'empty'},'Hier erscheint jeder Tag, für den du einen Eintrag erfasst hast.'));
     return;
@@ -171,6 +172,7 @@ function loadJournal(date) {
   showCreator();
   loadJournalMedia(date);
   invalidatePdf();
+  document.dispatchEvent(new CustomEvent('navolta-journal-opened',{detail:date}));
 }
 
 function invalidatePdf() {

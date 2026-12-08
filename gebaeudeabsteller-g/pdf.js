@@ -223,6 +223,10 @@ async function createJournalPdf(journal, date, media = {signatures:{},photos:[]}
     creatorLines.forEach((line,lineIndex)=>write(line,margin,807+10*lineIndex,9,regular,navy));
     write(numbering,width-margin-numberWidth,807,9,regular,navy);
   });
+  const snapshot = {format:'navolta-baujournal',version:1,project:journalProject,date,journal,media};
+  await document.attach(new TextEncoder().encode(JSON.stringify(snapshot)), 'navolta-baujournal.json', {
+    mimeType:'application/json', description:'Baujournal-Daten zum Wiedereinlesen'
+  });
   const bytes = await document.save();
   return new File([bytes], 'Baujournal_Gebaeude_G_'+date+'.pdf', {type:'application/pdf'});
 }

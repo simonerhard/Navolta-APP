@@ -9,8 +9,12 @@ let mediaStorageError = false;
 function openMediaDb() {
   if (!mediaDb) {
     mediaDb = new Promise((resolve,reject)=>{
-      const request = indexedDB.open(mediaDbName,1);
-      request.onupgradeneeded = ()=>request.result.createObjectStore('journals');
+      const request = indexedDB.open(mediaDbName,2);
+      request.onupgradeneeded = ()=>{
+        const db=request.result;
+        if (!db.objectStoreNames.contains('journals')) db.createObjectStore('journals');
+        if (!db.objectStoreNames.contains('journal-pdfs')) db.createObjectStore('journal-pdfs');
+      };
       request.onsuccess = ()=>resolve(request.result);
       request.onerror = ()=>reject(request.error);
       request.onblocked = ()=>reject(new Error('Medienspeicher blockiert'));

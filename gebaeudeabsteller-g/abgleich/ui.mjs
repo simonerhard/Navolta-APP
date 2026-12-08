@@ -1,3 +1,4 @@
+import {pdfShareButton} from '../share-pdf.mjs';
 import {csvRows,makePlan,tableRecords} from './plan.mjs';
 import {clipboardTopwerk,topwerkRecords} from './topwerk.mjs';
 import {xlsxRecords} from './xlsx.mjs';
@@ -135,10 +136,15 @@ form.addEventListener('submit',async event=>{
     for (const {company,tasks,bytes} of exports) {
       const item=document.createElement('li');
       const link=document.createElement('a');
-      link.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-      link.download='GebaeudeG_'+company.slug+'_'+period.title+'_'+period.suffix+'.pdf';
+      const file=new File([bytes],'GebaeudeG_'+company.slug+'_'+period.title+'_'+period.suffix+'.pdf',{type:'application/pdf'});
+      link.href=URL.createObjectURL(file);
+      link.download=file.name;
       link.textContent=company.name+' · PDF herunterladen';
       item.append(link,' ('+tasks.length+' '+(tasks.length===1?'Aufgabe':'Aufgaben')+')');
+      const actions=document.createElement('div');
+      actions.className='contractor-actions';
+      actions.append(pdfShareButton(file,message=>{result.textContent=message;}));
+      item.append(actions);
       list.append(item);
     }
     const missing=matches.filter(({tasks})=>!tasks.length).map(({company})=>company.name);
