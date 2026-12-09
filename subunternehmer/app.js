@@ -1,45 +1,20 @@
 const projects = [
-  {id:'schafisheim', name:'Neubau Schafisheim', place:'Seetalstrasse 122 & 124, 5503 Schafisheim', work:'Elektroinstallationen für den Neubau eines Mehrfamilienhauses und von Reiheneinfamilienhäusern. Die Unterlagen zeigen den Potenzialausgleich, die Installationen im Unter- und Erdgeschoss sowie die Fassaden- und Treppenhausbeleuchtung.'},
-  {id:'aarau', name:'Laurenzenvorstadt · AME-Mieterausbau', place:'Laurenzenvorstadt 9, 5000 Aarau', work:'Elektroarbeiten für den AME-Mieterausbau an der Laurenzenvorstadt. Für die Offerte stehen das Elektro-Leistungsverzeichnis, die Gebäudepläne und die objektspezifischen Bedingungen zur Verfügung.'},
-  {id:'tegerfelden', name:'Schulhauserweiterung Tegerfelden', place:'Schulhausweg 5, 5306 Tegerfelden', work:'Elektroinstallationen für den Schulhausneubau und die Sanierung des Bestands. Die Unterlagen umfassen Geschosspläne, Einlagen im Überbeton und den Terminplan.'},
-  {id:'cleverfit', name:'Clever Fit Basel', place:'Viaduktstrasse 42, 4051 Basel', work:'Elektroinstallationen für den Ausbau des Clever Fit in Basel. Die Bodeneinlagen sind bereits ausgeführt. Installationsplan und Leistungsverzeichnis bilden die Grundlage für die Offerte über die verbleibenden Arbeiten.'}
+  {id:'cleverfit', name:'Clever Fit Basel', place:'Viaduktstrasse 42, 4051 Basel', work:'Elektroinstallationen für den Ausbau des Clever Fit in Basel. Die Bodeneinlagen sind bereits ausgeführt. Installationsplan und Leistungsverzeichnis bilden die Grundlage für die Offerte über die verbleibenden Arbeiten.'},
+  {id:'erschwil', name:'Neubau Erschwil', place:'Kirchgasse, 4228 Erschwil', work:'Elektroinstallationen für den Neubau von zwei Einfamilienhäusern.'}
 ];
 const recipients = 'info@navolta.ch,se@navolta.ch';
 const projectDetails = {
-  "schafisheim": {
-    "contact": "Bekim Kabashi · Bauleiter · Konstantin Architektur AG",
-    "email": "b.kabashi@konstantin-architektur.com",
-    "phones": ["+41 43 421 52 35", "+41 78 934 50 40", "+41 43 545 22 11"],
-    "phoneLabels": ["Direkt", "Mobil", "Zentrale"],
-    "address": "Limmattalstrasse 124, CH-8049 Zürich",
-    "website": "http://www.konstantin-architektur.com/",
-    "start": "24.08.2026",
-    "end": "22.06.2027",
-    "basis": "Elektro (BKP 230), Bauterminplan vom 04.08.2026"
-  },
-  "aarau": {
-    "contact": "Jonas Stadelmann · Bauleitung · Eloise C. Baumann",
-    "email": "stadelmann@eloisecbaumann.ch",
-    "phones": ["+41 44 223 25 93", "+41 78 450 25 65"],
-    "address": "Badenerstrasse 658, 8048 Zürich",
-    "availability": "Freitags abwesend.",
-    "start": "14.09.2026",
-    "end": "11.06.2027",
-    "basis": "Elektroanlagen (BKP 23), Terminplan als Vorabzug"
-  },
-  "tegerfelden": {
-    "contact": "Henner Mohr · Wölfli Bauplanung GmbH",
-    "email": "hm@woelfli-bauplanung.ch",
-    "phones": ["+41 44 535 22 22"],
-    "website": "http://www.woelfli-bauplanung.ch/",
-    "start": "August 2026 · Einlagen im Rohbau",
-    "end": "Juni 2027 · Ende des allgemeinen Ausbaus",
-    "basis": "Grobtermine gemäss Elektroausschreibung. Elektro-Endtermin separat zu bestätigen."
-  },
+  erschwil: {contact: 'Navolta AG', email: 'info@navolta.ch'},
   "cleverfit": {
     "contact": "Tanja Ammann · Bauleitung · METHABAU",
-    "phones": ["+41 71 414 16 38", "+41 71 414 00 14"],
-    "phoneLabels": ["Direkt", "Zentrale"],
+    "phones": [
+      "+41 71 414 16 38",
+      "+41 71 414 00 14"
+    ],
+    "phoneLabels": [
+      "Direkt",
+      "Zentrale"
+    ],
     "address": "Fehlwiesstrasse 28, CH-8580 Amriswil",
     "website": "https://methabau.ch/",
     "start": "Ca. Ende August / September 2026",
@@ -48,33 +23,13 @@ const projectDetails = {
   }
 };
 const services = {
-  "schafisheim": {
-    "231": "Starkstromanlagen und PV",
-    "232": "Starkstrominstallationen",
-    "233": "Leuchtenlieferung und Montage",
-    "236": "Schwachstrominstallationen",
-    "238": "Provisorische Installationen",
-    "239.3": "Planerische Leistungen"
-  },
-  "aarau": {
-    "231": "Starkstromapparate",
-    "232": "Starkstrominstallationen",
-    "233": "Leuchten- und Lampenlieferung",
-    "235": "Schwachstromapparate",
-    "236": "Schwachstrominstallationen",
-    "238": "Provisorien",
-    "239": "Übrige Leistungen"
-  },
-  "tegerfelden": {
-    "230": "Übergangspositionen",
-    "231": "Starkstromapparate",
-    "232": "Starkstrominstallationen und Einlagen",
-    "233": "Leuchten- und Lampenlieferung",
-    "235": "Schwachstromapparate",
-    "236": "Schwachstrominstallationen",
-    "237": "Gebäudeleitsystem",
-    "238": "Bauprovisorium",
-    "239": "Übrige Leistungen"
+  erschwil: {
+    '231': 'Starkstromanlagen',
+    '232': 'Starkstrominstallationen',
+    '233': 'Leuchten und Lampen',
+    '236': 'Schwachstrominstallationen',
+    '238': 'Provisorische Installationen',
+    '239': 'Übriges'
   },
   "cleverfit": {
     "231": "Starkstromapparate",
@@ -87,9 +42,6 @@ const services = {
 };
 const projectList = document.querySelector('#projects');
 const projectImages = {
-  schafisheim: {plan: 'schafisheim-09.pdf', caption: 'Ostfassade des Mehrfamilienhauses'},
-  aarau: {plan: 'aarau-04.pdf', caption: 'Fassadenansicht des AME-Gebäudes'},
-  tegerfelden: {plan: 'tegerfelden-eg.pdf', caption: 'Elektroplan Erdgeschoss der Schulhauserweiterung'},
   cleverfit: {plan: 'cleverfit-01.pdf', caption: 'Elektro-Apparateplan des Fitnessstudios'}
 };
 const form = document.querySelector('#antwort form');
@@ -107,22 +59,25 @@ function element(name, value, className) {
 
 for (const project of projects) {
   const card = element('article', '', 'card');
-  const projectImage = projectImages[project.id];
-  const preview = element('figure', '', 'project-preview');
-  const plan = element('a');
-  plan.href = documents[project.id].find(file => file.url.endsWith('/' + projectImage.plan)).url;
-  plan.target = '_blank';
-  plan.rel = 'noopener';
-  const image = element('img');
-  image.src = 'https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/project-images/' + project.id + '.webp';
-  image.alt = projectImage.caption + ' · ' + project.name + ' (PDF öffnen)';
-  image.width = 1200;
-  image.height = 720;
-  image.loading = 'lazy';
-  image.decoding = 'async';
-  plan.append(image);
-  preview.append(plan, element('figcaption', projectImage.caption));
   const details = projectDetails[project.id];
+  const projectImage = projectImages[project.id];
+  let preview;
+  if (projectImage) {
+    preview = element('figure', '', 'project-preview');
+    const plan = element('a');
+    plan.href = documents[project.id].find(file => file.url.endsWith('/' + projectImage.plan)).url;
+    plan.target = '_blank';
+    plan.rel = 'noopener';
+    const image = element('img');
+    image.src = 'https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/project-images/' + project.id + '.webp';
+    image.alt = projectImage.caption + ' · ' + project.name + ' (PDF öffnen)';
+    image.width = 1200;
+    image.height = 720;
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    plan.append(image);
+    preview.append(plan, element('figcaption', projectImage.caption));
+  }
   const contact = element(details.email ? 'a' : 'span', details.contact);
   if (details.email) contact.href = 'mailto:' + details.email;
   const contactLine = element('p', 'Ansprechperson: ', 'place');
@@ -161,21 +116,26 @@ for (const project of projects) {
   all.className = 'all-services';
   const allLabel = element('label', '', 'pick');
   allLabel.append(all, 'Alles auswählen');
-  choices.append(allLabel);
+  if (Object.keys(services[project.id]).length > 1) choices.append(allLabel);
   for (const [code, description] of Object.entries(services[project.id])) {
     const check = element('input');
     check.type = 'checkbox';
     check.value = code;
     check.className = 'service';
     const label = element('label', '', 'pick');
-    label.append(check, `BKP ${code} · ${description}`);
+    label.append(check, /^\d/.test(code) ? `BKP ${code} · ${description}` : description);
     choices.append(label);
   }
-  card.append(element('h3', project.name), element('p', project.place, 'place'),
-    preview, element('p', project.work), contactLine, timing, element('p', details.basis, 'schedule'), choices);
+  card.append(element('h3', project.name), element('p', project.place, 'place'));
+  if (preview) card.append(preview);
+  card.append(element('p', project.work), contactLine);
+  if (details.start && details.end) card.append(timing);
+  if (details.basis) card.append(element('p', details.basis, 'schedule'));
+  card.append(choices);
   const files = element('details');
-  files.append(element('summary', `Unterlagen ansehen · ${documents[project.id].length} PDFs`));
-  for (const category of ['Terminplan','Pläne','Weitere Unterlagen']) {
+  files.append(element('summary', `Unterlagen ansehen · ${documents[project.id].length} Dateien`));
+  files.append(element('p', 'Für SharePoint-Dateien benötigen Sie die Freigabe für das Projekt.', 'help'));
+  for (const category of ['Ausschreibung', 'Elektropläne', 'Brandmeldeanlage', 'Brandschutzpläne', 'Elektro', 'Layout und Leitungen', 'HLKS', 'Terminpläne', 'Pläne', 'Weitere Unterlagen']) {
     const entries = documents[project.id].filter(file => file.category === category);
     if (!entries.length) continue;
     const list = element('ul');
@@ -186,6 +146,12 @@ for (const project of projects) {
       link.href = file.url;
       link.target = '_blank';
       link.rel = 'noopener';
+      if (file.restricted) {
+        link.textContent = `${file.label} · ${file.format}`;
+        item.append(link);
+        list.append(item);
+        continue;
+      }
       const download = element('a', 'PDF laden', 'download');
       download.href = file.url;
       download.download = file.label + '.pdf';
@@ -201,7 +167,7 @@ for (const project of projects) {
 function chosen() {
   return projects.map(project => {
     const group = projectList.querySelector(`[data-project="${project.id}"]`);
-    const codes = Array.from(group.querySelectorAll('.service:checked'), input => input.value);
+    const codes = Array.from(group?.querySelectorAll('.service:checked') ?? [], input => input.value);
     return { ...project, codes };
   }).filter(project => project.codes.length);
 }
@@ -213,19 +179,21 @@ projectList.addEventListener('change', event => {
   const boxes = Array.from(group.querySelectorAll('.service'));
   if (event.target === all) boxes.forEach(check => { check.checked = all.checked; });
   const count = boxes.filter(check => check.checked).length;
-  all.checked = count === boxes.length;
-  all.indeterminate = count > 0 && count < boxes.length;
+  if (all) {
+    all.checked = count === boxes.length;
+    all.indeterminate = count > 0 && count < boxes.length;
+  }
   const selected = chosen();
   selection.textContent = selected.length
-    ? selected.map(project => `${project.name}: ${project.codes.length} BKP`).join(' · ')
-    : 'Wählen Sie mindestens eine BKP-Leistung aus.';
+    ? selected.map(project => `${project.name}: ${project.codes.length} ausgewählt`).join(' · ')
+    : 'Wählen Sie mindestens eine Leistung aus.';
   status.textContent = '';
 });
 
 function response() {
   const selected = chosen();
   if (!selected.length) {
-    status.textContent = 'Bitte wählen Sie zuerst mindestens eine BKP-Leistung aus.';
+    status.textContent = 'Bitte wählen Sie zuerst mindestens eine Leistung aus.';
     projectList.querySelector('input').focus();
     return null;
   }
@@ -236,7 +204,7 @@ function response() {
     contact: [data.get('person'), data.get('email'), data.get('phone')].filter(Boolean).join(' · '),
     projects: selected.map(project => [
       `• ${project.name} – ${project.place}`,
-      ...project.codes.map(code => `  BKP ${code} – ${services[project.id][code]}`)
+      ...project.codes.map(code => `  ${/^\d/.test(code) ? 'BKP ' + code + ' – ' : ''}${services[project.id][code]}`)
     ].join('\n')).join('\n\n'),
     capacity: data.get('capacity').trim(),
     scope: data.get('scope').trim(),

@@ -1,314 +1,4 @@
 const documents = {
-  "schafisheim": [
-    {
-      "label": "2026-08-17 22036 AF POT-Elektro EG",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-01.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "2026-08-17 22036 AF POT-Elektro UG",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-02.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "2026-10-07 22036 AF INST-Elektro UG Gesamt",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-03.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "2026-10-07 22036 MFH AF INST-Elektro EG",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-04.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "2026-10-07 22036 RFH AF INST-Elektro EG",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-05.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "208 Bauterminplan VORABZUG 260120 sne",
-      "category": "Terminplan",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-06.pdf",
-      "preliminary": true
-    },
-    {
-      "label": "208 Bauterminplan 260804 bka",
-      "category": "Terminplan",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-07.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "41.21.2 Situationsplan",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-08.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "51.5.1 MFH Fassade Ost - Beleuchtung",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-09.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "51.5.2 RFH Fassade Ost - Beleuchtung",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-10.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "51.5.3 REFH Fassade West - Beleuchtung",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-11.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "51.5.4 MFH Treppenhaus Beleuchtung",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-12.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "51.5.5 Haus D Treppenhaus Beleuchtung",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-13.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "51.5.6 Haus A und C Treppenhaus Beleuchtung",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-14.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "51.5.6 Haus C Treppenhaus Beleuchtung",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-15.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "51.5.7 Haus A und B Treppenhaus Beleuchtung",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-16.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "51.5.7 Haus B Treppenhaus Beleuchtung",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-17.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "MFH 1.OG",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-18.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "REFH 1.OG",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-19.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "Gesamt UG (identischer Planstand)",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-03.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "MFH EG (identischer Planstand)",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-04.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "REFH EG (identischer Planstand)",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-05.pdf",
-      "preliminary": false
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/schafisheim-werkvertrag-auszug.pdf",
-      "label": "Werkvertrag Elektro – inklusive Leistungspositionen ohne Preise",
-      "category": "Weitere Unterlagen",
-      "preliminary": false
-    }
-  ],
-  "aarau": [
-    {
-      "label": "00 Submissionsunterlagen Inhaltsverzeichnis",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-01.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "07b NBB Bedingungen Werkleistungen",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-02.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "11 Amtlicher Katasterplan",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-03.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "11 Ansichten",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-04.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "11 Brandschutzpläne",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-05.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "11 Grundrisse",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-06.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "11 Objektspezifische Bedingungen",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-07.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "11 Schadstoffgutachten",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-08.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "11 Schnitte",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-09.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "11 Vorabzug Baustelleninstallationsplan",
-      "category": "Pläne",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-10.pdf",
-      "preliminary": true
-    },
-    {
-      "label": "11 Vorabzug Terminplan",
-      "category": "Terminplan",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-11.pdf",
-      "preliminary": true
-    },
-    {
-      "label": "Link zum öffentlichen Beschaffungsrecht (DöB / IVöB)",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-12.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "Offertdeckblatt Bauobjekt ohne Preisangaben",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-13.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "Angaben Unternehmer",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-14.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "Selbstdeklaration Unternehmer",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-15.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "Allgemeine Bedingungen für Bauarbeiten und Ergänzungen zur SIA 118",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-16.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "Richtlinien und Standards IMAG",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-17.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "Allgemeine Bedingungen Elektro · AME-Mieterausbau",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-18.pdf",
-      "preliminary": false
-    },
-    {
-      "label": "Elektro-Leistungsverzeichnis ohne Preisangaben · AME-Mieterausbau",
-      "category": "Weitere Unterlagen",
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-19.pdf",
-      "preliminary": false
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-werkvertrag-auszug.pdf",
-      "label": "Werkvertrag Elektro – inklusive Leistungspositionen ohne Preise",
-      "category": "Weitere Unterlagen",
-      "preliminary": false
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-angebot-auszug.pdf",
-      "label": "Navolta-Offerte BKP 23 – Leistungsübersicht ohne Preise",
-      "category": "Weitere Unterlagen",
-      "preliminary": false
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-beilage-03-auszug.pdf",
-      "label": "Beilage 3 – Übersicht ohne Beträge",
-      "category": "Weitere Unterlagen",
-      "preliminary": false
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-baustelleneinrichtung.pdf",
-      "label": "Baustelleninstallationsplan",
-      "category": "Pläne",
-      "preliminary": false
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-bedingungen.pdf",
-      "label": "Allgemeine Bedingungen",
-      "category": "Weitere Unterlagen",
-      "preliminary": false
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-beilage-02.pdf",
-      "label": "Beilage 2 · Ökologische Bedingungen",
-      "category": "Weitere Unterlagen",
-      "preliminary": false
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-beilage-04.pdf",
-      "label": "Beilage 4 · Objektspezifische Bedingungen",
-      "category": "Weitere Unterlagen",
-      "preliminary": false
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-terminprogramm-1.pdf",
-      "label": "Terminprogramm 1 · Ausführung (Vorabzug)",
-      "category": "Terminplan",
-      "preliminary": true
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/aarau-terminprogramm-2.pdf",
-      "label": "Terminprogramm 2",
-      "category": "Terminplan",
-      "preliminary": false
-    }
-  ],
   "cleverfit": [
     {
       "label": "2102-Elektro-Apparateplan",
@@ -327,62 +17,242 @@ const documents = {
       "label": "Werkvertrag Elektro – inklusive Leistungspositionen ohne Preise",
       "category": "Weitere Unterlagen",
       "preliminary": false
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/FIRE_Anmeldung_BMA_D.pdf",
+      "label": "BMA-Anmeldung",
+      "category": "Brandmeldeanlage",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/70118668-FWLP_Projektplan_DEMONTAGE.pdf",
+      "label": "BMA-Projektplan Demontage",
+      "category": "Brandmeldeanlage",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/70118668-FWLP_Projektplan_NEU.pdf",
+      "label": "BMA-Projektplan Neuinstallation",
+      "category": "Brandmeldeanlage",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/02_Brandschutzplan_Mieterausbau_UG4_Index_A.pdf",
+      "label": "UG4 · Index A",
+      "category": "Brandschutzpläne",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/03_Brandschutzplan_Mieterausbau_UG3_Index_A.pdf",
+      "label": "UG3 · Index A",
+      "category": "Brandschutzpläne",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/04_Brandschutzplan_Mieterausbau_UG2_Index_A.pdf",
+      "label": "UG2 · Index A",
+      "category": "Brandschutzpläne",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/05_Brandschutzplan_Mieterausbau_UG1_Index_A.pdf",
+      "label": "UG1 · Index A",
+      "category": "Brandschutzpläne",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/07_Brandschutzplan_Mieterausbau_EG_Index_C.pdf",
+      "label": "EG · Index C",
+      "category": "Brandschutzpläne",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/08_Brandschutzplan_Mieterausbau_OG1_Index_C.pdf",
+      "label": "OG1 · Index C",
+      "category": "Brandschutzpläne",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/09_Brandschutzplan_Mieterausbau_OG2_Index_A.pdf",
+      "label": "OG2 · Index A",
+      "category": "Brandschutzpläne",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/10_Brandschutzplan_Mieterausbau_OG3_Index_A.pdf",
+      "label": "OG3 · Index A",
+      "category": "Brandschutzpläne",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/01_BMA/11_Brandschutzplan_Mieterausbau_OG4_Index_A.pdf",
+      "label": "OG4 · Index A",
+      "category": "Brandschutzpläne",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/02_Apparatenplan/2102-Elektro-Apparateplan.pdf",
+      "label": "Elektro-Apparateplan",
+      "category": "Elektro",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/03_Elektrohandbuch/Handbuch%20Elektro%20Cleverfit%202026.pdf",
+      "label": "Elektrohandbuch Clever Fit 2026",
+      "category": "Elektro",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/08_St%C3%BCckliste_Beleuchtung/13_St%C3%BCckliste%20Beleuchtung%20CF%20Basel-Grundlage_260430.pdf",
+      "label": "Stückliste Beleuchtung",
+      "category": "Elektro",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/04_Terminprogramm_CF_Basel/20260921_Terminprogramm%20CF%20Basel_tam.pdf",
+      "label": "Terminprogramm vom 21.09.2026",
+      "category": "Terminpläne",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/_layouts/15/Doc.aspx?sourcedoc=%7BA526A30D-8FB1-4D93-8F44-2DCEC554DFB2%7D&file=Gantt_Terminplan_Elektro_Clever_Fit_Basel.xlsx&action=default&mobileredirect=true",
+      "label": "Gantt-Terminplan Elektro",
+      "category": "Terminpläne",
+      "format": "XLSX",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/09_Layoutplan/G-001%20Layoutplan%20Clever%20Fit%20Basel.dwg",
+      "label": "G-001 Layoutplan Clever Fit Basel",
+      "category": "Layout und Leitungen",
+      "format": "DWG",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/09_Layoutplan/G-001%20Layoutplan%20Clever%20Fit%20Basel.pdf",
+      "label": "G-001 Layoutplan Clever Fit Basel",
+      "category": "Layout und Leitungen",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/09_Layoutplan/G-002%20Layoutplan%20Clever%20Fit%20Basel%20mit%20Fitnessger%C3%A4te.dwg",
+      "label": "G-002 Layoutplan Clever Fit Basel mit Fitnessgeräte",
+      "category": "Layout und Leitungen",
+      "format": "DWG",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/09_Layoutplan/G-002%20Layoutplan%20Clever%20Fit%20Basel%20mit%20Fitnessger%C3%A4te.pdf",
+      "label": "G-002 Layoutplan Clever Fit Basel mit Fitnessgeräte",
+      "category": "Layout und Leitungen",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/09_Layoutplan/Grundriss%20mit%20allen%20Leitungen.DWG",
+      "label": "Grundriss mit allen Leitungen",
+      "category": "Layout und Leitungen",
+      "format": "DWG",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/09_Layoutplan/Grundriss%20mit%20allen%20Leitungen.pdf",
+      "label": "Grundriss mit allen Leitungen",
+      "category": "Layout und Leitungen",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/11_Elektroangaben_HLKS/CF_Basel_Koordinationsmappe_L%C3%BCftung_260622.pdf",
+      "label": "Koordinationsmappe Lüftung",
+      "category": "HLKS",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/11_Elektroangaben_HLKS/Cleverfit_Basel_Elektroangaben_HLKS_260826.pdf",
+      "label": "Elektroangaben HLKS",
+      "category": "HLKS",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/12_Antrieb_BSK_VAV/Antrieb_BSK.pdf",
+      "label": "Antrieb Brandschutzklappen",
+      "category": "HLKS",
+      "format": "PDF",
+      "restricted": true
+    },
+    {
+      "url": "https://navolta.sharepoint.com/sites/Cleverfit/Shared%20Documents/01_Projektunterlagen_Cleverfit/12_Antrieb_BSK_VAV/Antrieb_VAV.pdf",
+      "label": "Antrieb VAV",
+      "category": "HLKS",
+      "format": "PDF",
+      "restricted": true
     }
   ],
-  "tegerfelden": [
+  "erschwil": [
     {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/tegerfelden-werkvertrag-auszug.pdf",
-      "label": "Werkvertrag Elektro – inklusive Leistungspositionen ohne Preise",
-      "category": "Weitere Unterlagen",
-      "preliminary": false
+      "label": "Ausschreibung und Leistungsbeschreibung Elektro",
+      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/erschwil-ausschreibung-elektro.pdf",
+      "category": "Ausschreibung"
     },
     {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/tegerfelden-ug.pdf",
-      "label": "Elektroplan Untergeschoss",
-      "category": "Pläne",
-      "preliminary": false
+      "label": "Leistungsverzeichnis Elektro · BKP 23",
+      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/erschwil-leistungsverzeichnis-elektro.pdf",
+      "category": "Ausschreibung"
     },
     {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/tegerfelden-eg.pdf",
-      "label": "Elektroplan Erdgeschoss",
-      "category": "Pläne",
-      "preliminary": false
+      "label": "Grundriss UG - Elektro",
+      "url": "https://navolta.sharepoint.com/sites/Projektstatusbericht/Freigegebene%20Dokumente/03_Projekte/2026/10_Neubau_2_EFH/1260003/10_Submissionsunterlagen/Subunternehmerportal/Grundriss%20UG%20-%20Elektro.pdf",
+      "category": "Elektropläne",
+      "format": "PDF",
+      "restricted": true
     },
     {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/tegerfelden-og1.pdf",
-      "label": "Elektroplan 1. Obergeschoss",
-      "category": "Pläne",
-      "preliminary": false
+      "label": "Grundriss EG - Elektro",
+      "url": "https://navolta.sharepoint.com/sites/Projektstatusbericht/Freigegebene%20Dokumente/03_Projekte/2026/10_Neubau_2_EFH/1260003/10_Submissionsunterlagen/Subunternehmerportal/Grundriss%20EG%20-%20Elektro.pdf",
+      "category": "Elektropläne",
+      "format": "PDF",
+      "restricted": true
     },
     {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/tegerfelden-og2.pdf",
-      "label": "Elektroplan 2. Obergeschoss",
-      "category": "Pläne",
-      "preliminary": false
+      "label": "Grundriss OG - Elektro",
+      "url": "https://navolta.sharepoint.com/sites/Projektstatusbericht/Freigegebene%20Dokumente/03_Projekte/2026/10_Neubau_2_EFH/1260003/10_Submissionsunterlagen/Subunternehmerportal/Grundriss%20OG%20-%20Elektro.pdf",
+      "category": "Elektropläne",
+      "format": "PDF",
+      "restricted": true
     },
     {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/tegerfelden-dg.pdf",
-      "label": "Elektroplan Dachgeschoss",
-      "category": "Pläne",
-      "preliminary": false
+      "label": "Grundriss Attika - Elektro",
+      "url": "https://navolta.sharepoint.com/sites/Projektstatusbericht/Freigegebene%20Dokumente/03_Projekte/2026/10_Neubau_2_EFH/1260003/10_Submissionsunterlagen/Subunternehmerportal/Grundriss%20Attika%20-%20Elektro.pdf",
+      "category": "Elektropläne",
+      "format": "PDF",
+      "restricted": true
     },
     {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/tegerfelden-ueberbeton.pdf",
-      "label": "Elektroinstallationen im Überbeton",
-      "category": "Pläne",
-      "preliminary": false
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/tegerfelden-grobtermine.pdf",
-      "label": "Grobterminplan Schulraumerweiterung",
-      "category": "Terminplan",
-      "preliminary": true
-    },
-    {
-      "url": "https://navolta-subunternehmer.fizzysiren1027.chatgpt.site/pdf/tegerfelden-jourfix.pdf",
-      "label": "Jour fixe und Terminplan",
-      "category": "Terminplan",
-      "preliminary": false
+      "label": "Carport - Elektro",
+      "url": "https://navolta.sharepoint.com/sites/Projektstatusbericht/Freigegebene%20Dokumente/03_Projekte/2026/10_Neubau_2_EFH/1260003/10_Submissionsunterlagen/Subunternehmerportal/Carport%20-%20Elektro.pdf",
+      "category": "Elektropläne",
+      "format": "PDF",
+      "restricted": true
     }
   ]
 };

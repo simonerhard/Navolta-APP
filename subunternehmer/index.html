@@ -6,24 +6,29 @@
 <title>Subunternehmerportal | Navolta AG</title>
 <meta name="description" content="Projektunterlagen prüfen, verfügbare Kapazität melden und Offerte an Navolta AG einreichen.">
 <link rel="stylesheet" href="style.css">
-<script src="documents.js" defer></script>
+<script src="documents.js?v=20261209-cleverfit" defer></script>
 <script src="scan.js" defer></script>
-<script src="app.js" defer></script>
+<script src="app.js?v=20261209-cleverfit" defer></script>
+<meta name="theme-color" content="#0c2942">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="navolta-icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="navolta-icon-180.png">
+<script src="install.js" defer></script>
 </head>
 <body>
 <header class="mast"><div class="wrap top"><img src="../navolta-logo.png" alt="Navolta AG" width="194"><a href="#antwort">Zur Rückmeldung ↓</a></div></header>
 <main>
 <section class="hero"><div class="wrap intro">
-<div><p class="eyebrow">NAVOLTA AG / VERGABE</p><h1>Subunternehmerportal</h1><p>Prüfen Sie die Projektunterlagen und wählen Sie die BKP-Leistungen, die Sie mit Ihrem Team übernehmen können.</p></div>
+<div><p class="eyebrow">NAVOLTA AG / VERGABE</p><h1>Subunternehmerportal</h1><p>Prüfen Sie die Projektunterlagen und wählen Sie die Leistungen, die Sie mit Ihrem Team übernehmen können.</p></div>
 </div></section>
 <div class="wrap layout">
 <section aria-labelledby="project-title">
-<div class="section-head"><h2 id="project-title">Projekte und Unterlagen</h2><span id="count">4 Projekte</span></div>
+<div class="section-head"><h2 id="project-title">Projekte und Unterlagen</h2><span id="count">2 Projekte</span></div>
 <div id="projects"></div>
 </section>
 <section id="antwort" class="panel" aria-labelledby="answer-title">
 <h2 id="answer-title">Ihre Rückmeldung</h2>
-<p id="selection" aria-live="polite">Wählen Sie mindestens eine BKP-Leistung aus.</p>
+<p id="selection" aria-live="polite">Wählen Sie mindestens eine Leistung aus.</p>
 <form>
 <label>Firma <input name="company" autocomplete="organization" required maxlength="100"></label>
 <label>Kontaktperson <input name="person" autocomplete="name" required maxlength="100"></label>
@@ -52,6 +57,13 @@
 <output id="status" role="status"></output>
 </form>
 </section>
+</div>
+<div class="wrap">
+<details id="install-help">
+<summary>Portal als App installieren</summary>
+<p>Auf dem iPhone in Safari über «Teilen» zum Home-Bildschirm hinzufügen. Auf Android im Browsermenü «App installieren» oder «Zum Startbildschirm hinzufügen» wählen. Am PC das Portal über das Browsermenü installieren und anschliessend an die Taskleiste anheften.</p>
+<button type="button" id="install-app" hidden>Navolta-App installieren</button>
+</details>
 </div>
 </main>
 <footer class="wrap">Navolta AG · Subunternehmerportal</footer>
