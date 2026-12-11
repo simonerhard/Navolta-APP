@@ -484,7 +484,7 @@ function wire() {
   $('quickSignIn').onclick=()=>runBusy($('quickSignIn'),signIn);
   $('signout').onclick=()=>runBusy($('signout'),()=>msal.logoutRedirect({account,postLogoutRedirectUri:new URL('./',location.href).href}));
   $('push').disabled=true;
-  $('pushNote').textContent=demo?'Push steht im verbundenen Betrieb zur Verfügung.':'Für Push braucht es einen aktiven Server und eine Browserfreigabe.';
+  $('pushNote').textContent=demo?'Push steht im verbundenen Betrieb zur Verfügung.':config.pushEnabled?'Benachrichtigungen für dieses Gerät verwalten.':'Der automatische Web-Push-Versand ist noch nicht freigeschaltet.';
   $('push').onchange=async()=> {
     const desired=$('push').checked;
     $('push').disabled=true;
