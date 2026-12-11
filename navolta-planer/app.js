@@ -235,10 +235,10 @@ async function graph(path, options={}, scopes=['Tasks.ReadWrite']) {
   }
   return response.status===204 ? null : response.json();
 }
-async function allGraph(path) {
+async function allGraph(path, scopes) {
   const list=[];
   while(path) {
-    const page=await graph(path);
+    const page=await graph(path,{},scopes);
     list.push(...page.value);
     path=page['@odata.nextLink'];
   }
@@ -342,9 +342,16 @@ function signIn() {
   return msal.loginRedirect({scopes:['User.Read','Tasks.ReadWrite'],prompt:'select_account'});
 }
 async function connectPlan() {
-  const plans=await allGraph('/me/planner/plans');
   const sha=async value => new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
   const hex=bytes=>Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
+  const memberships=await allGraph('/me/memberOf?$select=id',['User.Read']);
+  let plans=[];
+  for(const item of memberships) {
+    if(hex(await sha(item.id))!==config.groupFingerprint) continue;
+    plans=await allGraph('/groups/'+encodeURIComponent(item.id)+'/planner/plans');
+    break;
+  }
+
   for(const plan of plans) {
     if(hex(await sha(plan.id))!==config.planFingerprint) continue;
     const decode=value=>Uint8Array.from(atob(value),char=>char.charCodeAt(0));

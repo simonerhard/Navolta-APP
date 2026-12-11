@@ -1,4 +1,4 @@
-const CACHE = 'navolta-shell-v1';
+const CACHE = 'navolta-shell-v2';
 const SHELL = ['./', './style.css', './app.js', './report.js', './logo.png', './report-logo.jpg', './icon-192.png', './icon-512.png', './manifest.webmanifest'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
