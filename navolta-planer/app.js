@@ -40,6 +40,10 @@ let editTask;
 let installPrompt;
 let loading = false;
 let saving = false;
+let pushContext;
+let pushKeyRequest;
+let copyPushSetup;
+const notificationDate = new Intl.DateTimeFormat('de-CH',{dateStyle:'short',timeStyle:'short',timeZone:tz});
 
 function el(tag, value, className) {
   const node = document.createElement(tag);
@@ -282,6 +286,7 @@ async function persist(task, previous) {
   }
   if(!account||(!previous&&!defaultBucket)) throw new Error('Bitte zuerst Microsoft Planner verbinden.');
   let created=false;
+  let completionId;
   saving=true;
   try {
     const base=previous?.raw;
@@ -305,6 +310,7 @@ async function persist(task, previous) {
     if(previous) {
       if(previous.status!==task.status) changes.percentComplete=task.status;
       if(Object.keys(changes).length) await writeTask(taskPath(task.id),'PATCH',changes,base['@odata.etag']);
+      if(changes.percentComplete===100) completionId=task.id;
     } else {
       const result=await writeTask('/planner/tasks','POST',{planId:config.planId,bucketId:defaultBucket,...changes});
       created=true;
@@ -312,6 +318,7 @@ async function persist(task, previous) {
         try {
           const fresh=result['@odata.etag']?result:await graph(taskPath(result.id));
           await writeTask(taskPath(result.id),'PATCH',{percentComplete:task.status},fresh['@odata.etag']);
+          if(task.status===100) completionId=result.id;
         } catch {
           msg('Die Aufgabe wurde erstellt. Den Status anschliessend in der vorhandenen Aufgabe setzen.');
         }
@@ -324,6 +331,9 @@ async function persist(task, previous) {
     }
     throw error;
   } finally { saving=false; }
+  if(completionId && config.pushEnabled && config.pushFromApp) {
+    notifyCompletion(completionId).catch(()=>msg('Aufgabe gespeichert. Die Push-Meldung konnte gerade nicht ausgelöst werden.'));
+  }
   await sync().catch(()=>msg((created?'Erstellt':'Gespeichert')+' in Planner. Die Liste konnte noch nicht neu geladen werden.'));
 }
 function writeTask(path,method,body,tag) {
@@ -415,47 +425,168 @@ async function setupMicrosoft() {
   setInterval(()=>{ if(!document.hidden) sync().catch(error=>msg(error.message)); },30000);
   window.addEventListener('focus',()=>sync().catch(error=>msg(error.message)));
 }
+function pushEndpoint(path) {
+  return new URL(path,config.pushOrigin||location.origin);
+}
+async function pushRequest(path, method, payload) {
+  const token=await msal.acquireTokenSilent({account,scopes:['User.Read']});
+  const headers={'Content-Type':'application/json',Authorization:'Bearer '+token.accessToken};
+  const response=await fetch(pushEndpoint(path),{method,headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
+  if(response.status===409) throw new Error('Dieses Gerät ist bereits für das andere Konto angemeldet.');
+  if(!response.ok) throw new Error('Der Push-Dienst konnte den Vorgang nicht abschliessen. Bitte nochmals versuchen.');
+  return response.json();
+}
+async function notifyCompletion(id) {
+  const token=await msal.acquireTokenSilent({account,scopes:['User.Read','Tasks.ReadWrite']});
+  const headers={'Content-Type':'application/json',Authorization:'Bearer '+token.accessToken};
+  for(let attempt=0;attempt<3;attempt++) {
+    const response=await fetch(pushEndpoint('/api/complete-app'),{
+      method:'POST',headers,body:JSON.stringify({id}),signal:AbortSignal.timeout(20000)
+    }).catch(()=>null);
+    if(response?.ok) return;
+    if(response && ![409,429,502,503,504].includes(response.status)) break;
+    await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));
+  }
+  throw new Error('Push konnte nicht ausgelöst werden.');
+}
+async function preparePushSetup() {
+  if(!config.pushSetup || !new URLSearchParams(location.search).has('pushSetup') ||
+    !account || account.localAccountId!==config.users?.simon || copyPushSetup) return;
+  copyPushSetup=JSON.stringify(await pushRequest('/api/owner/setup','POST',{}));
+  $('pushSetup').hidden=false;
+}
+function browserSupportsPush() {
+  return !demo && config.pushEnabled && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+}
+function getPushKey() {
+  pushKeyRequest ||= fetch(pushEndpoint('/api/key'),{signal:AbortSignal.timeout(9000)}).then(async response=>{
+    if(!response.ok) throw new Error('Der Push-Dienst ist derzeit nicht erreichbar.');
+    const {key}=await response.json();
+    return Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),character=>character.charCodeAt(0));
+  }).catch(error=>{pushKeyRequest=null;throw error;});
+  return pushKeyRequest;
+}
+function pushPreferenceKey() {
+  return 'navolta-push-'+account.localAccountId;
+}
+function showPushState(active) {
+  $('push').checked=active;
+  $('pushTest').hidden=!active;
+  $('pushNote').textContent=active
+    ? 'Push ist auf diesem Gerät eingeschaltet. Neue Meldungen erscheinen auch bei geschlossener App.'
+    : 'Push ist auf diesem Gerät ausgeschaltet. Hier kannst du ihn einschalten.';
+}
 async function currentPush() {
+  const button=$('push');
+  button.disabled=true;
   if(!account || !config.pushEnabled) return;
-  if(!('PushManager' in window) || !('serviceWorker' in navigator)) {
+  if(!browserSupportsPush()) {
     $('pushNote').textContent='Auf iPhone und iPad die App zuerst zum Home-Bildschirm hinzufügen und dort öffnen.';
     return;
   }
-  const reg=await navigator.serviceWorker.getRegistration();
-  if(!reg?.active) {
-    $('pushNote').textContent='Die App wird vorbereitet. Öffne diese Einstellungen gleich erneut.';
+  const registration=await navigator.serviceWorker.getRegistration();
+  if(!registration?.active) {
+    $('pushNote').textContent='Die App bereitet Push vor. Bitte öffne die Einstellungen erneut.';
     return;
   }
-  const subscription=await reg.pushManager.getSubscription();
-  $('push').checked=Boolean(subscription)&&localStorage.getItem('navolta-push-'+account.localAccountId)==='on';
-  $('push').disabled=false;
-  $('pushNote').textContent='Push gilt für dieses Gerät. Abschluss-E-Mails laufen separat weiter.';
+  let subscription=await registration.pushManager.getSubscription();
+  const previouslyEnabled=localStorage.getItem(pushPreferenceKey())==='on';
+  let active=Notification.permission==='granted' && Boolean(subscription) && previouslyEnabled;
+  if(active) {
+    try {
+      const state=await pushRequest('/api/subscription/status','POST',subscription);
+      if(!state.enabled) await pushRequest('/api/subscription','PUT',subscription);
+    } catch(error) {
+      // The previous consent remains recorded so a temporary outage can be retried.
+      $('push').checked=true;
+      $('pushNote').textContent=error.message;
+      $('pushTest').hidden=true;
+      pushContext={registration,subscription,applicationServerKey:null};
+      button.disabled=false;
+      return;
+    }
+  }
+  let applicationServerKey;
+  try {applicationServerKey=await getPushKey();}
+  catch(error) {
+    if(!active) throw error;
+  }
+  if(!active && !subscription) localStorage.removeItem(pushPreferenceKey());
+  pushContext={registration,subscription,applicationServerKey};
+  showPushState(active);
+  button.disabled=false;
+}
+async function clearLocalNotices() {
+  const state=await serviceMessage('notifications:clear');
+  showNotifications(state);
 }
 async function setPush(enabled) {
-  const permission=enabled?await Notification.requestPermission():null;
-  if(enabled&&permission!=='granted') throw new Error('Benachrichtigungen sind blockiert. Erlaube sie in den Browser-Einstellungen.');
-  const reg=await navigator.serviceWorker.getRegistration();
-  if(!reg?.active) throw new Error('Bitte die App neu laden, sobald sie bereit ist.');
-  const endpoint=path=>new URL(path,config.pushOrigin||location.origin);
-  let subscription=await reg.pushManager.getSubscription();
-  const token=await msal.acquireTokenSilent({account,scopes:['User.Read']});
-  const headers={'Content-Type':'application/json',Authorization:'Bearer '+token.accessToken};
+  const {registration,applicationServerKey}=pushContext;
+  let {subscription}=pushContext;
   if(enabled) {
-    const keyResponse=await fetch(endpoint('/api/key'));
-    if(!keyResponse.ok) throw new Error('Der Push-Dienst ist derzeit nicht erreichbar.');
-    const {key}=await keyResponse.json();
-    const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-    subscription ||= await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
-  }
-  if(subscription) {
-    const response=await fetch(endpoint('/api/subscription'),{method:enabled?'PUT':'DELETE',headers,body:JSON.stringify(subscription)});
-    if(!response.ok) {
-      if(response.status===409) throw new Error('Dieses Gerät ist bereits für das andere Konto angemeldet.');
-      throw new Error('Die Push-Einstellung konnte nicht gespeichert werden.');
+    if(Notification.permission==='denied') {
+      throw new Error('Benachrichtigungen sind blockiert. Erlaube sie in den Geräte- oder Browser-Einstellungen.');
     }
-    if(!enabled) await subscription.unsubscribe();
+    if(!applicationServerKey && !subscription) throw new Error('Der Push-Dienst ist momentan nicht erreichbar.');
+    const existing=subscription;
+    // Subscribe directly from the switch gesture. iOS can show its permission prompt here.
+    subscription ||= await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey});
+    try {await pushRequest('/api/subscription','PUT',subscription);}
+    catch(error) {
+      if(!existing) await subscription.unsubscribe().catch(()=>{});
+      throw error;
+    }
+    localStorage.setItem(pushPreferenceKey(),'on');
+  } else {
+    if(subscription) {
+      const deleted=await pushRequest('/api/subscription','DELETE',subscription).then(()=>true,()=>false);
+      const unsubscribed=await subscription.unsubscribe().then(()=>true,()=>false);
+      if(!deleted && !unsubscribed) throw new Error('Push konnte nicht ausgeschaltet werden. Bitte versuche es erneut.');
+    }
+    localStorage.removeItem(pushPreferenceKey());
+    subscription=null;
+    await clearLocalNotices().catch(()=>{});
   }
-  localStorage.setItem('navolta-push-'+account.localAccountId,enabled?'on':'off');
+  pushContext.subscription=subscription;
+  showPushState(enabled);
+}
+async function serviceMessage(type) {
+  if(!('serviceWorker' in navigator)) return {items:[],count:0};
+  const registration=await navigator.serviceWorker.getRegistration();
+  if(!registration?.active) return {items:[],count:0};
+  return new Promise((resolve,reject)=>{
+    const channel=new MessageChannel();
+    const timeout=setTimeout(()=>{channel.port1.close();reject(new Error('Meldungen konnten nicht geladen werden.'));},5000);
+    channel.port1.onmessage=event=>{
+      clearTimeout(timeout);
+      channel.port1.close();
+      resolve(event.data);
+    };
+    registration.active.postMessage({type},[channel.port2]);
+  });
+}
+function showNotifications(state={items:[],count:0}) {
+  const notificationItems=Array.isArray(state.items)?state.items:[];
+  const count=Number.isSafeInteger(state.count)&&state.count>0?state.count:0;
+  $('noticeBadge').textContent=count>99?'99+':String(count);
+  $('noticeBadge').hidden=count===0;
+  $('noticeButton').setAttribute('aria-label',count?'Meldungen öffnen, '+count+' ungelesen':'Meldungen öffnen');
+  $('notificationRead').hidden=count===0;
+  $('notificationEmpty').hidden=notificationItems.length!==0;
+  $('notificationList').hidden=notificationItems.length===0;
+  $('notificationList').replaceChildren(...notificationItems.map(item=>{
+    const row=el('li');
+    const time=el('time',notificationDate.format(new Date(item.at)));
+    time.dateTime=new Date(item.at).toISOString();
+    row.append(el('strong',item.test?'Testmeldung':'Aufgabe abgeschlossen'),time);
+    return row;
+  }));
+  const apply=count?navigator.setAppBadge?.(count):navigator.clearAppBadge?.();
+  apply?.catch(()=>{});
+}
+async function refreshNotices() {
+  const state=await serviceMessage('notifications:read');
+  showNotifications(state);
 }
 async function pdf() {
   const list=shown();
@@ -479,19 +610,55 @@ function wire() {
   $('today').onclick=()=>{focusDay=today();render();};
   $('new').onclick=()=>openEditor();
   $('refresh').onclick=()=>runBusy($('refresh'),async()=>{msg('');await sync();});
-  $('settings').onclick=()=>{$('preferences').showModal();currentPush().catch(error=>{$('pushNote').textContent=error.message;});};
+  $('settings').onclick=()=>{
+    $('preferences').showModal();
+    currentPush().catch(error=>{$('pushNote').textContent=error.message;});
+    preparePushSetup().catch(()=>{});
+  };
+  $('pushSetup').onclick=()=>navigator.clipboard.writeText(copyPushSetup).then(()=>$('pushSetup').textContent='Push-Verbindung kopiert');
   $('signin').onclick=()=>runBusy($('signin'),signIn);
   $('quickSignIn').onclick=()=>runBusy($('quickSignIn'),signIn);
   $('signout').onclick=()=>runBusy($('signout'),()=>msal.logoutRedirect({account,postLogoutRedirectUri:new URL('./',location.href).href}));
   $('push').disabled=true;
-  $('pushNote').textContent=demo?'Push steht im verbundenen Betrieb zur Verfügung.':config.pushEnabled?'Benachrichtigungen für dieses Gerät verwalten.':'Der automatische Web-Push-Versand ist noch nicht freigeschaltet.';
+  $('pushNote').textContent=demo?'Melde dich im gemeinsamen Plan an, um Push einzuschalten.':'Melde dich mit Microsoft an, um Push für dieses Gerät zu verwalten.';
   $('push').onchange=async()=> {
     const desired=$('push').checked;
     $('push').disabled=true;
-    try { await setPush(desired); $('pushNote').textContent='Push auf diesem Gerät '+(desired?'eingeschaltet.':'ausgeschaltet.'); }
-    catch(error) { $('push').checked=!desired; $('pushNote').textContent=error.message; }
-    finally { $('push').disabled=false; }
+    try {await setPush(desired);}
+    catch(error) {
+      $('push').checked=!desired;
+      $('pushNote').textContent=Notification.permission==='denied'
+        ?'Benachrichtigungen sind blockiert. Erlaube sie in den Geräte- oder Browser-Einstellungen.'
+        :error.message;
+    } finally {$('push').disabled=false;}
   };
+  $('pushTest').onclick=async()=>{
+    const button=$('pushTest');
+    button.disabled=true;
+    try {
+      await pushRequest('/api/test','POST',pushContext.subscription);
+      $('pushNote').textContent='Testmeldung an dieses Gerät gesendet.';
+    } catch(error) {$('pushNote').textContent=error.message;}
+    finally {button.disabled=false;}
+  };
+  $('noticeButton').onclick=()=>{
+    if(!$('notificationCenter').open) $('notificationCenter').showModal();
+    refreshNotices().catch(()=>{});
+  };
+  $('notificationRead').onclick=()=>runBusy($('notificationRead'),clearLocalNotices);
+  if('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message',event=>{
+      if(event.data?.type==='notifications:update') showNotifications(event.data.state);
+      if(event.data?.type==='notifications:open') $('noticeButton').click();
+    });
+    navigator.serviceWorker.addEventListener('controllerchange',()=>refreshNotices().catch(()=>{}));
+  }
+  window.addEventListener('pageshow',()=>{
+    refreshNotices().catch(()=>{});
+    if(new URLSearchParams(location.search).has('meldungen') && !$('notificationCenter').open) {
+      $('notificationCenter').showModal();
+    }
+  });
   $('install').onclick=async()=> {
     if(installPrompt) { await installPrompt.prompt(); installPrompt=null; }
     else $('install').textContent='Installation über das Browsermenü';
@@ -524,7 +691,7 @@ function wire() {
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
 }
 wire();
-if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>refreshNotices()).catch(()=>{});
 if(demo) {
   tasks=readDemo();
   $('account').textContent='Private Vorschau mit Beispieldaten.';

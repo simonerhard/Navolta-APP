@@ -3,11 +3,16 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#173f35"><meta name="description" content="Gemeinsamer Aufgabenplan der Navolta Geschäftsleitung">
-<title>Navolta Planer</title><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="icon" href="./icon-192.png"><link rel="stylesheet" href="./style.css">
-<script src="./config.js?v=5" defer></script><script type="module" src="./app.js?v=5"></script>
+<title>Navolta Planer</title><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="icon" href="./icon-192.png"><link rel="stylesheet" href="./style.css?v=6">
+<script src="./config.js?v=6" defer></script><script type="module" src="./app.js?v=6"></script>
 </head>
 <body>
-<header class="top"><div class="brand"><img src="./icon-192.png" alt=""><strong>Navolta Planer</strong></div><nav aria-label="Ansichten"><button data-tab="board" aria-current="page">Aufgaben</button><button data-tab="gantt">Gantt</button><button data-tab="report">Bericht</button></nav><div class="top-actions"><button id="quickSignIn" hidden>Microsoft-Anmeldung</button><button id="settings" class="quiet" aria-label="Einstellungen">Einstellungen</button></div></header>
+<header class="top"><div class="brand">
+  <button id="noticeButton" class="brand-notices" type="button" aria-label="Meldungen öffnen" title="Meldungen öffnen" aria-haspopup="dialog">
+    <img src="./icon-192.png" alt=""><span id="noticeBadge" class="app-count" aria-hidden="true" hidden></span>
+  </button>
+  <strong>Navolta Planer</strong>
+</div><nav aria-label="Ansichten"><button data-tab="board" aria-current="page">Aufgaben</button><button data-tab="gantt">Gantt</button><button data-tab="report">Bericht</button></nav><div class="top-actions"><button id="quickSignIn" hidden>Microsoft-Anmeldung</button><button id="settings" class="quiet" aria-label="Einstellungen">Einstellungen</button></div></header>
 <main>
 <section class="hero"><div><p class="eyebrow">Geschäftsleitung</p><h1 id="heading">Aufgabenübersicht</h1><p id="mode" class="mode">Microsoft Planner · Anmeldung erforderlich</p></div><div class="hero-end"><img src="./logo.png" alt="Navolta AG"><button id="new" class="primary">＋ Aufgabe</button></div></section>
 <p id="notice" role="status" hidden></p>
@@ -30,6 +35,14 @@
 <p id="formError" role="alert" hidden></p><div class="actions form-actions"><button class="cancel" type="button">Abbrechen</button><button class="primary" type="submit">Speichern</button></div>
 </form></dialog>
 <dialog id="preferences"><div class="section-head"><h2>Einstellungen</h2><button class="quiet cancel" aria-label="Schliessen">✕</button></div>
-<div class="settings-stack"><p id="account"></p><button id="signin" class="primary" hidden>Mit Microsoft anmelden</button><button id="signout" hidden>Abmelden</button><label class="check"><input type="checkbox" role="switch" id="push"> Abschluss-Push auf diesem Gerät</label><p id="pushNote"></p><button id="install">App installieren</button><p class="muted">iPhone/iPad in Safari über «Teilen → Zum Home-Bildschirm». In Windows über «App installieren» in Edge und anschliessend «An Taskleiste anheften».</p><a id="plannerLink" hidden target="_blank" rel="noopener">Microsoft Planner öffnen</a><a id="folderLink" hidden target="_blank" rel="noopener">SharePoint-Ordner öffnen</a></div>
+<div class="settings-stack"><p id="account"></p><button id="signin" class="primary" hidden>Mit Microsoft anmelden</button><button id="signout" hidden>Abmelden</button><label class="check"><input type="checkbox" role="switch" id="push" disabled> Abschluss-Push auf diesem Gerät</label><p id="pushNote" role="status"></p><button id="pushTest" type="button" hidden>Testmeldung senden</button><button id="pushSetup" type="button" hidden>Push-Verbindung kopieren</button><button id="install">App installieren</button><p class="muted">iPhone/iPad in Safari über «Teilen → Zum Home-Bildschirm». In Windows über «App installieren» in Edge und anschliessend «An Taskleiste anheften».</p><a id="plannerLink" hidden target="_blank" rel="noopener">Microsoft Planner öffnen</a><a id="folderLink" hidden target="_blank" rel="noopener">SharePoint-Ordner öffnen</a></div>
+</dialog>
+<dialog id="notificationCenter" aria-labelledby="notificationHeading">
+<div class="section-head"><h2 id="notificationHeading">Meldungen</h2><button class="quiet cancel" type="button" aria-label="Schliessen">✕</button></div>
+<div class="settings-stack">
+  <p id="notificationEmpty" class="muted">Keine ungelesenen Meldungen.</p>
+  <ul id="notificationList" class="notification-list" hidden></ul>
+  <button id="notificationRead" type="button" hidden>Als gelesen markieren</button>
+</div>
 </dialog>
 </body></html>
