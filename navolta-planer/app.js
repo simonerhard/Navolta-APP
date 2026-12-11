@@ -3,6 +3,8 @@ import { makeReport } from './report.js';
 const $ = id => document.getElementById(id);
 const config = window.NAVOLTA_CONFIG;
 const demo = config.mode === 'demo';
+const launchPlan = new URLSearchParams(location.hash.slice(1)).get('plan');
+if(launchPlan) sessionStorage.setItem('navolta-launch-plan',launchPlan);
 const labels = {0:'Offen',50:'In Arbeit',100:'Erledigt'};
 const palette = [
   ['', 'Ohne Farbe', '#536d62'], ['category1', 'Rosa', '#a63876'],
@@ -344,12 +346,17 @@ function signIn() {
 async function connectPlan() {
   const sha=async value => new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
   const hex=bytes=>Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
-  const memberships=await allGraph('/me/memberOf?$select=id',['User.Read']);
+  const requested=launchPlan||sessionStorage.getItem('navolta-launch-plan')||localStorage.getItem('navolta-connected-plan');
   let plans=[];
-  for(const item of memberships) {
-    if(hex(await sha(item.id))!==config.groupFingerprint) continue;
-    plans=await allGraph('/groups/'+encodeURIComponent(item.id)+'/planner/plans');
-    break;
+  if(requested && hex(await sha(requested))===config.planFingerprint) {
+    plans=[await graph('/planner/plans/'+encodeURIComponent(requested))];
+  } else {
+    const memberships=await allGraph('/me/memberOf?$select=id',['User.Read']);
+    for(const item of memberships) {
+      if(hex(await sha(item.id))!==config.groupFingerprint) continue;
+      plans=await allGraph('/groups/'+encodeURIComponent(item.id)+'/planner/plans');
+      break;
+    }
   }
 
   for(const plan of plans) {
@@ -358,9 +365,10 @@ async function connectPlan() {
     const key=await crypto.subtle.importKey('raw',await sha('Navolta Planer Konfiguration v1:'+plan.id),'AES-GCM',false,['decrypt']);
     const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(config.iv)},key,decode(config.protectedConfig));
     Object.assign(config,JSON.parse(new TextDecoder().decode(clear)),{planId:plan.id});
+    localStorage.setItem('navolta-connected-plan',plan.id);
     return;
   }
-  throw new Error('Dieses Konto hat keinen Zugriff auf «Navolta GL – Aufgaben». Bitte das freigegebene Microsoft-Konto auswählen.');
+  throw new Error('Dieses Konto hat keinen Zugriff auf «Navolta GL – Aufgaben». Bitte den Einladungslink für den gemeinsamen Plan verwenden und das freigegebene Microsoft-Konto auswählen.');
 }
 async function setupMicrosoft() {
   if (!config.clientId || (!config.planId && !config.planFingerprint)) throw new Error('Die Microsoft-Konfiguration fehlt in der Bereitstellung.');
