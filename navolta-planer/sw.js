@@ -1,4 +1,4 @@
-const CACHE = 'navolta-shell-v2';
+const CACHE = 'navolta-shell-v4';
 const SHELL = ['./', './style.css', './app.js', './report.js', './logo.png', './report-logo.jpg', './icon-192.png', './icon-512.png', './manifest.webmanifest'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -14,7 +14,8 @@ self.addEventListener('fetch', event => {
   event.respondWith(fetch(event.request).then(response => response.ok ? response : caches.match(event.request).then(cached => cached || response)).catch(async () => await caches.match(event.request) || Response.error()));
 });
 self.addEventListener('push', event => {
-  const data = event.data?.json() || {};
+  let data = {};
+  try { data=event.data?.json()||{}; } catch { /* The generic completion notice still works. */ }
   event.waitUntil(self.registration.showNotification('Navolta Planer', {
     body: data.body || 'Eine Aufgabe wurde abgeschlossen.',
     icon: './icon-192.png',

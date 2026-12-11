@@ -416,33 +416,44 @@ async function setupMicrosoft() {
   window.addEventListener('focus',()=>sync().catch(error=>msg(error.message)));
 }
 async function currentPush() {
-  if(!account || !config.pushEnabled || !('PushManager' in window) || !('serviceWorker' in navigator)) return;
+  if(!account || !config.pushEnabled) return;
+  if(!('PushManager' in window) || !('serviceWorker' in navigator)) {
+    $('pushNote').textContent='Auf iPhone und iPad die App zuerst zum Home-Bildschirm hinzufügen und dort öffnen.';
+    return;
+  }
   const reg=await navigator.serviceWorker.getRegistration();
-  if(!reg?.active) return;
-  const sub=await reg.pushManager.getSubscription();
-  $('push').checked=Boolean(sub)&&localStorage.getItem('navolta-push-'+account.localAccountId)==='on';
+  if(!reg?.active) {
+    $('pushNote').textContent='Die App wird vorbereitet. Öffne diese Einstellungen gleich erneut.';
+    return;
+  }
+  const subscription=await reg.pushManager.getSubscription();
+  $('push').checked=Boolean(subscription)&&localStorage.getItem('navolta-push-'+account.localAccountId)==='on';
   $('push').disabled=false;
-  $('pushNote').textContent='Die Einstellung gilt pro Gerät. E-Mails bleiben aktiv.';
+  $('pushNote').textContent='Push gilt für dieses Gerät. Abschluss-E-Mails laufen separat weiter.';
 }
 async function setPush(enabled) {
+  const permission=enabled?await Notification.requestPermission():null;
+  if(enabled&&permission!=='granted') throw new Error('Benachrichtigungen sind blockiert. Erlaube sie in den Browser-Einstellungen.');
   const reg=await navigator.serviceWorker.getRegistration();
-  if(!reg?.active) throw new Error('Bitte die App neu laden, sobald der Dienst installiert ist.');
-  let sub=await reg.pushManager.getSubscription();
+  if(!reg?.active) throw new Error('Bitte die App neu laden, sobald sie bereit ist.');
+  const endpoint=path=>new URL(path,config.pushOrigin||location.origin);
+  let subscription=await reg.pushManager.getSubscription();
   const token=await msal.acquireTokenSilent({account,scopes:['User.Read']});
   const headers={'Content-Type':'application/json',Authorization:'Bearer '+token.accessToken};
   if(enabled) {
-    const keyResponse=await fetch('./api/push/key');
-    if(!keyResponse.ok) throw new Error('Push-Dienst ist nicht erreichbar.');
+    const keyResponse=await fetch(endpoint('/api/key'));
+    if(!keyResponse.ok) throw new Error('Der Push-Dienst ist derzeit nicht erreichbar.');
     const {key}=await keyResponse.json();
-    const perm=await Notification.requestPermission();
-    if(perm!=='granted') throw new Error('Benachrichtigungen sind im Browser blockiert.');
     const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-    sub ||= await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+    subscription ||= await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
   }
-  if(sub) {
-    const response=await fetch('./api/push/subscription',{method:enabled?'PUT':'DELETE',headers,body:JSON.stringify(sub)});
-    if(!response.ok) throw new Error('Die Push-Einstellung konnte nicht gespeichert werden.');
-    if(!enabled) await sub.unsubscribe();
+  if(subscription) {
+    const response=await fetch(endpoint('/api/subscription'),{method:enabled?'PUT':'DELETE',headers,body:JSON.stringify(subscription)});
+    if(!response.ok) {
+      if(response.status===409) throw new Error('Dieses Gerät ist bereits für das andere Konto angemeldet.');
+      throw new Error('Die Push-Einstellung konnte nicht gespeichert werden.');
+    }
+    if(!enabled) await subscription.unsubscribe();
   }
   localStorage.setItem('navolta-push-'+account.localAccountId,enabled?'on':'off');
 }
