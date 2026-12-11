@@ -433,7 +433,11 @@ async function pushRequest(path, method, payload) {
   const headers={'Content-Type':'application/json',Authorization:'Bearer '+token.accessToken};
   const response=await fetch(pushEndpoint(path),{method,headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
   if(response.status===409) throw new Error('Dieses Gerät ist bereits für das andere Konto angemeldet.');
-  if(!response.ok) throw new Error('Der Push-Dienst konnte den Vorgang nicht abschliessen. Bitte nochmals versuchen.');
+  if(!response.ok) {
+    const error=new Error(response.status===410?'Diese Geräteanmeldung ist abgelaufen. Schalte Push aus und wieder ein.':'Der Push-Dienst konnte den Vorgang nicht abschliessen. Bitte nochmals versuchen.');
+    error.status=response.status;
+    throw error;
+  }
   return response.json();
 }
 async function notifyCompletion(id) {
@@ -450,8 +454,8 @@ async function notifyCompletion(id) {
   throw new Error('Push konnte nicht ausgelöst werden.');
 }
 async function preparePushSetup() {
-  if(!config.pushSetup || !new URLSearchParams(location.search).has('pushSetup') ||
-    !account || account.localAccountId!==config.users?.simon || copyPushSetup) return;
+  if(!config.pushSetup||!new URLSearchParams(location.search).has('pushSetup')||copyPushSetup) return;
+  if(!account || account.localAccountId!==config.users?.simon) throw new Error('Einrichtung erfordert das Microsoft-Konto des Planinhabers.');
   copyPushSetup=JSON.stringify(await pushRequest('/api/owner/setup','POST',{}));
   $('pushSetup').hidden=false;
 }
@@ -491,7 +495,7 @@ async function currentPush() {
   }
   let subscription=await registration.pushManager.getSubscription();
   const previouslyEnabled=localStorage.getItem(pushPreferenceKey())==='on';
-  let active=Notification.permission==='granted' && Boolean(subscription) && previouslyEnabled;
+  const active=Notification.permission==='granted' && Boolean(subscription) && previouslyEnabled;
   if(active) {
     try {
       const state=await pushRequest('/api/subscription/status','POST',subscription);
@@ -613,7 +617,10 @@ function wire() {
   $('settings').onclick=()=>{
     $('preferences').showModal();
     currentPush().catch(error=>{$('pushNote').textContent=error.message;});
-    preparePushSetup().catch(()=>{});
+    preparePushSetup().catch(error=>{
+      $('pushSetupStatus').hidden=false;
+      $('pushSetupStatus').textContent=error.message+(error.status?' (HTTP '+error.status+')':'');
+    });
   };
   $('pushSetup').onclick=()=>navigator.clipboard.writeText(copyPushSetup).then(()=>$('pushSetup').textContent='Push-Verbindung kopiert');
   $('signin').onclick=()=>runBusy($('signin'),signIn);
@@ -627,7 +634,7 @@ function wire() {
     try {await setPush(desired);}
     catch(error) {
       $('push').checked=!desired;
-      $('pushNote').textContent=Notification.permission==='denied'
+      $('pushNote').textContent=Notification.permission==='denied'||error.name==='NotAllowedError'||/permission denied/i.test(error.message)
         ?'Benachrichtigungen sind blockiert. Erlaube sie in den Geräte- oder Browser-Einstellungen.'
         :error.message;
     } finally {$('push').disabled=false;}
