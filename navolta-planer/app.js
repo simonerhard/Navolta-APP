@@ -1,0 +1,477 @@
+import { makeReport } from './report.js';
+
+const $ = id => document.getElementById(id);
+const config = window.NAVOLTA_CONFIG;
+const demo = config.mode === 'demo';
+const labels = {0:'Offen',50:'In Arbeit',100:'Erledigt'};
+const palette = [
+  ['', 'Ohne Farbe', '#536d62'], ['category1', 'Rosa', '#a63876'],
+  ['category2', 'Rot', '#ac3a34'], ['category3', 'Gelb', '#806203'],
+  ['category4', 'Grün', '#267047'], ['category5', 'Blau', '#225ca6'],
+  ['category6', 'Violett', '#744aa5']
+];
+const people = {simon:'Person A',fitim:'Person B'};
+const tz = 'Europe/Zurich';
+const dayMS = 86400000;
+const calendar = new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'});
+const iso = value => {
+  const parts=Object.fromEntries(calendar.formatToParts(new Date(value)).map(({type,value})=>[type,value]));
+  return parts.year+'-'+parts.month+'-'+parts.day;
+};
+const today = () => iso(Date.now());
+const dayNumber = value => Date.parse(value + 'T00:00:00Z') / dayMS;
+const dayISO = value => new Date(value * dayMS).toISOString().slice(0,10);
+const short = value => value ? new Intl.DateTimeFormat('de-CH',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'}).format(dayNumber(value)*dayMS) : '–';
+const statusOf = value => value === 100 ? 100 : value > 0 ? 50 : 0;
+const color = task => palette.find(entry => entry[0] === task.colour)?.[2] || palette[0][2];
+const isLate = task => task.status < 100 && task.due && task.due < today();
+const ownerLabel = task => task.owners.map(key => people[key] || 'Weitere Person').join(', ') || 'Nicht zugeteilt';
+const graphBase = 'https://graph.microsoft.com/v1.0';
+let tasks = [];
+let synced = null;
+let tab = 'board';
+let focusDay = today();
+let account;
+let msal;
+let defaultBucket;
+let editTask;
+let installPrompt;
+let loading = false;
+let saving = false;
+
+function el(tag, value, className) {
+  const node = document.createElement(tag);
+  if (value != null) node.textContent = value;
+  if (className) node.className = className;
+  return node;
+}
+function msg(text, ok = false) {
+  $('notice').hidden = !text;
+  $('notice').textContent = text;
+  $('notice').toggleAttribute('data-ok', ok);
+}
+function action(text, click, className) {
+  const btn = el('button',text,className);
+  btn.type = 'button';
+  btn.addEventListener('click',click);
+  return btn;
+}
+function sample() {
+  const d = offset => dayISO(dayNumber(today()) + offset);
+  return [
+    ['Pendenzen für den GL-Termin vorbereiten',0,'simon',-2,3,'category5'],
+    ['Liefertermine mit Projektleitung abgleichen',50,'fitim',-2,8,'category6'],
+    ['Rapporte zur Freigabe prüfen',0,'fitim',0,5,'category3'],
+    ['Wochenplanung Elektro aktualisieren',50,'simon',-6,-1,'category2'],
+    ['Unterlagen im Projektordner ablegen',100,'simon',-5,-1,'category4'],
+    ['Nächsten Koordinationstermin festlegen',0,'',null,null,'category1']
+  ].map(([title,status,owner,start,due,colour],i)=>({id:'example-'+i,title,status,owners:owner?[owner]:[],start:start==null?'':d(start),due:due==null?'':d(due),colour,completed:status===100?d(-1):''}));
+}
+function readDemo() {
+  try { return JSON.parse(localStorage.getItem('navolta-public-demo-v1')) || sample(); }
+  catch { return sample(); }
+}
+function shown() {
+  const query = $('search').value.trim().toLocaleLowerCase('de-CH');
+  const owner = $('owner').value;
+  const label = $('colour').value;
+  return tasks.filter(task => task.title.toLocaleLowerCase('de-CH').includes(query) &&
+    (!owner || (owner === 'none' ? !task.owners.length : task.owners.includes(owner))) &&
+    (!label || task.colour === label));
+}
+function allCounts(list) {
+  return [list.filter(t=>t.status===0).length,list.filter(t=>t.status===50).length,list.filter(t=>t.status===100).length,list.filter(isLate).length];
+}
+function render() {
+  const list = shown();
+  const counts = allCounts(list);
+  $('metrics').replaceChildren(...['Offen','In Arbeit','Erledigt','Überfällig'].map((label,i)=>{
+    const card=el('div',null,'metric');
+    card.append(el('b',counts[i]),el('span',label));
+    return card;
+  }));
+  $('heading').textContent = {board:'Aufgabenübersicht',gantt:'Gantt-Zeitplan',report:'GL-Bericht'}[tab];
+  $('mode').textContent = demo ? 'Vorschau · Beispieldaten auf diesem Gerät' : synced ?
+    'Microsoft Planner · Datenstand '+synced.toLocaleTimeString('de-CH',{timeZone:tz,hour:'2-digit',minute:'2-digit'}) :
+    'Microsoft Planner · '+(account?'Verbindung wird geprüft':'Bitte anmelden');
+  $('new').disabled = !demo && !defaultBucket;
+  $('refresh').hidden = demo || !account;
+  $('archive').hidden = demo || !synced;
+  $('download').disabled = !demo && !synced;
+  for (const name of ['board','gantt','report']) $(name).hidden = name!==tab;
+  for (const button of document.querySelectorAll('[data-tab]')) button.dataset.tab===tab ? button.setAttribute('aria-current','page') : button.removeAttribute('aria-current');
+  if (tab === 'board') renderBoard(list);
+  if (tab === 'gantt') renderGantt(list);
+  if (tab === 'report') renderReport(list);
+}
+function renderBoard(list) {
+  $('board').replaceChildren(...Object.keys(labels).map(key=>{
+    const items=list.filter(t=>t.status===Number(key));
+    const column=el('section',null,'column');
+    const heading=el('h2',labels[key]);
+    heading.append(el('span',items.length,'count'));
+    column.append(heading);
+    if (!items.length) column.append(el('p','Keine Aufgaben','empty'));
+    for (const task of items) {
+      const card=el('article',null,'task');
+      card.style.setProperty('--task-colour',color(task));
+      const open=action(task.title,()=>openEditor(task),'open');
+      const meta=el('span',null,'meta');
+      meta.append(el('span',ownerLabel(task)),el('span',short(task.due),isLate(task)?'late':''));
+      open.append(meta);
+      card.append(open);
+      if (task.status<100) {
+        const complete=action('✓',()=>runBusy(complete,()=>persist({...task,status:100},task)),'done');
+        complete.setAttribute('aria-label', task.title+' abschliessen');
+        card.append(complete);
+      }
+      column.append(card);
+    }
+    return column;
+  }));
+}
+function period() {
+  const anchor=new Date(dayNumber(focusDay)*dayMS);
+  const y=anchor.getUTCFullYear(), m=anchor.getUTCMonth(), d=anchor.getUTCDate();
+  const scale=$('scale').value;
+  if (scale==='week') {
+    const start=dayNumber(focusDay)-(anchor.getUTCDay()+6)%7;
+    return {start,end:start+6,shift:n=>dayISO(start+n*7),width:54};
+  }
+  const length=scale==='quarter'?3:1;
+  const base=length===3?m-m%3:m;
+  return {start:Date.UTC(y,base,1)/dayMS,end:Date.UTC(y,base+length,1)/dayMS-1,
+    shift:n=>dayISO(Date.UTC(y,base+n*length,1)/dayMS),width:length===3?21:32};
+}
+function renderGantt(list) {
+  const {start,end,width}=period();
+  const current=dayNumber(today());
+  const dateFmt=new Intl.DateTimeFormat('de-CH',{timeZone:'UTC',day:'numeric',month:'numeric'});
+  const dated=list.filter(t=>t.start||t.due);
+  const rows=dated.map(t=>({task:t,from:dayNumber(t.start||t.due),to:dayNumber(t.due||t.start)}))
+    .filter(t=>t.to>=start&&t.from<=end).sort((a,b)=>a.from-b.from || a.to-b.to);
+  $('range').textContent=short(dayISO(start))+' – '+short(dayISO(end));
+  $('undated').textContent=list.length-dated.length+' Aufgaben ohne Termin · '+(dated.length-rows.length)+' ausserhalb des Zeitraums';
+  const grid=el('div',null,'g-grid');
+  grid.style.setProperty('--days',end-start+1);
+  grid.style.setProperty('--cell',width+'px');
+  function place(node,row,col,until) {
+    node.style.gridRow=row;
+    node.style.gridColumn=until ? col+' / '+until : col;
+    grid.append(node);
+  }
+  place(el('strong','Aufgabe','g-name g-head'),1,1);
+  for(let i=start;i<=end;i++) {
+    const label=el('div',i===current?'Heute':dateFmt.format(i*dayMS),'g-date g-head'+(i===current?' now':''));
+    if (i===current) label.title=short(today());
+    place(label,1,i-start+2);
+  }
+  if (!rows.length) place(el('p','Keine Aufgaben im Zeitraum','g-name'),2,1);
+  rows.forEach(({task,from,to},i)=>{
+    const row=i+2;
+    const name=el('div',null,'g-name');
+    name.append(action(task.title,()=>openEditor(task)));
+    place(name,row,1);
+    for(let it=start;it<=end;it++) {
+      const wd=new Date(it*dayMS).getUTCDay();
+      place(el('div',null,'g-cell'+(task.status===100?' complete':wd===0||wd===6?' weekend':'')),row,it-start+2);
+    }
+    const bar=action(ownerLabel(task),()=>openEditor(task),'bar');
+    bar.style.setProperty('--task-colour',color(task));
+    bar.title=task.title+' · '+short(dayISO(from))+' – '+short(dayISO(to));
+    bar.setAttribute('aria-label',bar.title);
+    place(bar,row,Math.max(from,start)-start+2,Math.min(to,end)-start+3);
+  });
+  if(current>=start&&current<=end) {
+    const line=el('div',null,'g-current');
+    line.style.gridRow='2 / '+(Math.max(rows.length,1)+2);
+    line.style.gridColumn=current-start+2;
+    grid.append(line);
+  }
+  $('timeline').replaceChildren(grid);
+}
+function reportRows(list) {
+  return [...list].sort((a,b)=>Number(Boolean(isLate(b)))-Number(Boolean(isLate(a))) ||
+    a.status-b.status || (a.due||'9999').localeCompare(b.due||'9999') || a.title.localeCompare(b.title,'de-CH'))
+    .map(t=>[t.title,ownerLabel(t),labels[t.status]+(isLate(t)?' · überfällig':''),short(t.due),short(t.completed)]);
+}
+function renderReport(list) {
+  const table=el('table');
+  const head=table.createTHead().insertRow();
+  for (const label of ['Aufgabe','Zuständig','Status','Fällig','Abschluss']) head.append(el('th',label));
+  const body=table.createTBody();
+  for (const row of reportRows(list)) {
+    const tr=body.insertRow();
+    for (const val of row) tr.append(el('td',val));
+  }
+  $('reportBody').replaceChildren(list.length ? table : el('p','Keine Aufgaben für den gewählten Filter','empty'));
+}
+function openEditor(task) {
+  editTask=task;
+  const f=$('taskForm').elements;
+  $('editTitle').textContent=task?'Aufgabe bearbeiten':'Neue Aufgabe';
+  for(const key of ['title','start','due','status','colour']) f[key].value=task?.[key]??(key==='status'?0:'');
+  for(const key of Object.keys(people)) f[key].checked=task?.owners.includes(key)??false;
+  $('formError').hidden=true;
+  $('editor').showModal();
+}
+async function graph(path, options={}, scopes=['Tasks.ReadWrite']) {
+  const token=await msal.acquireTokenSilent({account,scopes}).catch(error=>{
+    if(scopes.includes('Files.ReadWrite.All')&&error instanceof window.msal.InteractionRequiredAuthError) {
+      return msal.acquireTokenPopup({account,scopes});
+    }
+    throw error;
+  });
+  const url=new URL(path.startsWith('https://')?path:graphBase+path);
+  if(url.origin!=='https://graph.microsoft.com') throw new Error('Ungültiger Microsoft-Link.');
+  const response=await fetch(url,{...options,headers:{Authorization:'Bearer '+token.accessToken,...options.headers}});
+  if(!response.ok) {
+    const error=new Error(response.status===412?'Die Aufgabe wurde gleichzeitig geändert. Bitte neu öffnen.':
+      response.status===403?'Microsoft verweigert den Zugriff. Gruppenmitgliedschaft und App-Freigabe prüfen.':
+      'Microsoft Graph meldet HTTP '+response.status+'.');
+    error.status=response.status;
+    throw error;
+  }
+  return response.status===204 ? null : response.json();
+}
+async function allGraph(path) {
+  const list=[];
+  while(path) {
+    const page=await graph(path);
+    list.push(...page.value);
+    path=page['@odata.nextLink'];
+  }
+  return list;
+}
+const graphPath = () => '/planner/plans/'+encodeURIComponent(config.planId);
+const taskPath = id => '/planner/tasks/'+encodeURIComponent(id);
+const asDateTime = date => date ? date+'T12:00:00.000Z' : null;
+function fromGraph(t) {
+  return {id:t.id,title:t.title,status:statusOf(t.percentComplete),start:t.startDateTime?iso(t.startDateTime):'',
+    due:t.dueDateTime?iso(t.dueDateTime):'',completed:t.completedDateTime?iso(t.completedDateTime):'',
+    colour:palette.find(([key])=>t.appliedCategories?.[key])?.[0]||'',
+    owners:Object.keys(t.assignments||{}).map(id=>Object.keys(people).find(key=>config.users[key]===id)||id), raw:t};
+}
+async function sync() {
+  if(!account||loading||saving) return;
+  loading=true;
+  try {
+    const buckets=await allGraph(graphPath()+'/buckets');
+    const selected=buckets.find(bucket=>bucket.id===config.bucketId)||(!config.bucketId?buckets[0]:null);
+    const list=await allGraph(graphPath()+'/tasks');
+    defaultBucket=selected?.id;
+    tasks=list.map(fromGraph);
+    synced=new Date();
+    if(!selected) msg('Für neue Aufgaben braucht der Plan mindestens einen gültigen Bucket.');
+    render();
+  } finally { loading=false; }
+}
+async function persist(task, previous) {
+  if(saving) throw new Error('Eine Änderung wird bereits gespeichert.');
+  if(task.start&&task.due&&task.start>task.due) throw new Error('Der Start liegt nach der Fälligkeit.');
+  if(demo) {
+    const updated={...task,id:task.id||crypto.randomUUID(),completed:task.status===100?(previous?.completed||today()):''};
+    const next=previous?tasks.map(t=>t.id===previous.id?updated:t):[...tasks,updated];
+    localStorage.setItem('navolta-public-demo-v1',JSON.stringify(next));
+    tasks=next;
+    render();
+    return;
+  }
+  if(!account||(!previous&&!defaultBucket)) throw new Error('Bitte zuerst Microsoft Planner verbinden.');
+  let created=false;
+  saving=true;
+  try {
+    const base=previous?.raw;
+    const changes={};
+    if(!base || previous.title!==task.title) changes.title=task.title;
+    if(!base || previous.start!==task.start) changes.startDateTime=asDateTime(task.start);
+    if(!base || previous.due!==task.due) changes.dueDateTime=asDateTime(task.due);
+    const assignments={};
+    for(const key of Object.keys(people)) {
+      const id=config.users[key];
+      if(task.owners.includes(key) && !base?.assignments?.[id]) assignments[id]={'@odata.type':'#microsoft.graph.plannerAssignment',orderHint:' !'};
+      if(!task.owners.includes(key) && base?.assignments?.[id]) assignments[id]=null;
+    }
+    if(Object.keys(assignments).length) changes.assignments=assignments;
+    if((previous?.colour||'')!==task.colour) {
+      const categories={...(base?.appliedCategories||{})};
+      for(const [key] of palette) if(key&&categories[key]) categories[key]=false;
+      if(task.colour) categories[task.colour]=true;
+      changes.appliedCategories=categories;
+    }
+    if(previous) {
+      if(previous.status!==task.status) changes.percentComplete=task.status;
+      if(Object.keys(changes).length) await writeTask(taskPath(task.id),'PATCH',changes,base['@odata.etag']);
+    } else {
+      const result=await writeTask('/planner/tasks','POST',{planId:config.planId,bucketId:defaultBucket,...changes});
+      created=true;
+      if(task.status) {
+        try {
+          const fresh=result['@odata.etag']?result:await graph(taskPath(result.id));
+          await writeTask(taskPath(result.id),'PATCH',{percentComplete:task.status},fresh['@odata.etag']);
+        } catch {
+          msg('Die Aufgabe wurde erstellt. Den Status anschliessend in der vorhandenen Aufgabe setzen.');
+        }
+      }
+    }
+  } catch(error) {
+    if(error.status===412) {
+      saving=false;
+      await sync().catch(()=>{});
+    }
+    throw error;
+  } finally { saving=false; }
+  await sync().catch(()=>msg((created?'Erstellt':'Gespeichert')+' in Planner. Die Liste konnte noch nicht neu geladen werden.'));
+}
+function writeTask(path,method,body,tag) {
+  const headers={'Content-Type':'application/json'};
+  if(method==='PATCH') {
+    if(!tag) throw new Error('Versionsstand fehlt. Bitte die Ansicht neu laden.');
+    headers['If-Match']=tag;
+  }
+  return graph(path,{method,headers,body:JSON.stringify(body)});
+}
+async function runBusy(button, operation) {
+  button.disabled=true;
+  try { await operation(); }
+  catch(error) { msg(error.message); }
+  finally { button.disabled=false; }
+}
+function signIn() {
+  return msal.loginRedirect({scopes:['User.Read','Tasks.ReadWrite']});
+}
+async function setupMicrosoft() {
+  if (!config.clientId || !config.planId) throw new Error('Die Entra-App-ID und die Planner-ID fehlen in der Bereitstellung.');
+  if(!window.msal) {
+    await new Promise((resolve,reject)=>{
+      const s=el('script');s.src='./vendor/msal-browser.min.js';s.onload=resolve;
+      s.onerror=()=>reject(new Error('Die Microsoft-Anmeldebibliothek konnte nicht geladen werden.'));
+      document.head.append(s);
+    });
+  }
+  msal=new window.msal.PublicClientApplication({
+    auth:{clientId:config.clientId,authority:'https://login.microsoftonline.com/'+config.tenantId,redirectUri:new URL('./',location.href).href},
+    cache:{cacheLocation:'sessionStorage'}
+  });
+  await msal.initialize();
+  const result=await msal.handleRedirectPromise();
+  const candidate=result?.account||msal.getAllAccounts()[0];
+  if(candidate&&!Object.values(config.users).includes(candidate.localAccountId)) {
+    await msal.clearCache({account:candidate});
+    msg('Bitte eines der beiden berechtigten Microsoft-Konten verwenden.');
+  } else account=candidate;
+  $('signin').hidden=Boolean(account);
+  $('signout').hidden=!account;
+  $('account').textContent=account?.username||'Kein Microsoft-Konto angemeldet.';
+  $('plannerLink').href='https://planner.cloud.microsoft/webui/plan/'+encodeURIComponent(config.planId);
+  $('plannerLink').hidden=false;
+  $('folderLink').href=config.folderUrl;
+  $('folderLink').hidden=false;
+  if(account) await sync();
+  setInterval(()=>{ if(!document.hidden) sync().catch(error=>msg(error.message)); },30000);
+  window.addEventListener('focus',()=>sync().catch(error=>msg(error.message)));
+}
+async function currentPush() {
+  if(!account || !config.pushEnabled || !('PushManager' in window) || !('serviceWorker' in navigator)) return;
+  const reg=await navigator.serviceWorker.getRegistration();
+  if(!reg?.active) return;
+  const sub=await reg.pushManager.getSubscription();
+  $('push').checked=Boolean(sub)&&localStorage.getItem('navolta-push-'+account.localAccountId)==='on';
+  $('push').disabled=false;
+  $('pushNote').textContent='Die Einstellung gilt pro Gerät. E-Mails bleiben aktiv.';
+}
+async function setPush(enabled) {
+  const reg=await navigator.serviceWorker.getRegistration();
+  if(!reg?.active) throw new Error('Bitte die App neu laden, sobald der Dienst installiert ist.');
+  let sub=await reg.pushManager.getSubscription();
+  const token=await msal.acquireTokenSilent({account,scopes:['User.Read']});
+  const headers={'Content-Type':'application/json',Authorization:'Bearer '+token.accessToken};
+  if(enabled) {
+    const keyResponse=await fetch('./api/push/key');
+    if(!keyResponse.ok) throw new Error('Push-Dienst ist nicht erreichbar.');
+    const {key}=await keyResponse.json();
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted') throw new Error('Benachrichtigungen sind im Browser blockiert.');
+    const bytes=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+    sub ||= await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+  }
+  if(sub) {
+    const response=await fetch('./api/push/subscription',{method:enabled?'PUT':'DELETE',headers,body:JSON.stringify(sub)});
+    if(!response.ok) throw new Error('Die Push-Einstellung konnte nicht gespeichert werden.');
+    if(!enabled) await sub.unsubscribe();
+  }
+  localStorage.setItem('navolta-push-'+account.localAccountId,enabled?'on':'off');
+}
+async function pdf() {
+  const list=shown();
+  return makeReport({
+    demo, date:short(today()), counts:allCounts(list), rows:reportRows(list),
+    filter:[$('search').value.trim(),$('owner').selectedOptions[0].text,$('colour').selectedOptions[0].text].filter(Boolean).join(' / ')
+  });
+}
+function filename() { return 'Navolta_Statusbericht_'+today()+'_'+new Date().toISOString().slice(11,23).replace(/[:.]/g,'')+'Z.pdf'; }
+function wire() {
+  for(const [key,name] of palette) {
+    if(key) $('colour').add(new Option(name,key));
+    $('taskForm').elements.colour.add(new Option(name,key));
+  }
+  for(const button of document.querySelectorAll('[data-tab]')) button.onclick=()=>{tab=button.dataset.tab;render();};
+  for(const button of document.querySelectorAll('.cancel')) button.onclick=()=>button.closest('dialog').close();
+  for(const id of ['owner','colour','scale']) $(id).onchange=render;
+  $('search').oninput=render;
+  $('prev').onclick=()=>{focusDay=period().shift(-1);render();};
+  $('next').onclick=()=>{focusDay=period().shift(1);render();};
+  $('today').onclick=()=>{focusDay=today();render();};
+  $('new').onclick=()=>openEditor();
+  $('refresh').onclick=()=>runBusy($('refresh'),async()=>{msg('');await sync();});
+  $('settings').onclick=()=>{$('preferences').showModal();currentPush().catch(error=>{$('pushNote').textContent=error.message;});};
+  $('signin').onclick=()=>runBusy($('signin'),signIn);
+  $('signout').onclick=()=>runBusy($('signout'),()=>msal.logoutRedirect({account,postLogoutRedirectUri:new URL('./',location.href).href}));
+  $('push').disabled=true;
+  $('pushNote').textContent=demo?'Push steht im verbundenen Betrieb zur Verfügung.':'Für Push braucht es einen aktiven Server und eine Browserfreigabe.';
+  $('push').onchange=async()=> {
+    const desired=$('push').checked;
+    $('push').disabled=true;
+    try { await setPush(desired); $('pushNote').textContent='Push auf diesem Gerät '+(desired?'eingeschaltet.':'ausgeschaltet.'); }
+    catch(error) { $('push').checked=!desired; $('pushNote').textContent=error.message; }
+    finally { $('push').disabled=false; }
+  };
+  $('install').onclick=async()=> {
+    if(installPrompt) { await installPrompt.prompt(); installPrompt=null; }
+    else $('install').textContent='Installation über das Browsermenü';
+  };
+  $('taskForm').onsubmit=async event=>{
+    event.preventDefault();
+    const button=event.submitter;
+    const data=new FormData(event.target);
+    const owners=Object.keys(people).filter(key=>data.has(key));
+    const task={...editTask,title:data.get('title').trim(),start:data.get('start'),due:data.get('due'),status:Number(data.get('status')),colour:data.get('colour'),owners};
+    if(!task.title) return;
+    button.disabled=true;
+    $('formError').hidden=true;
+    try { await persist(task,editTask); $('editor').close(); }
+    catch(error) {
+      $('formError').textContent=error.status===412?'Die Aufgabe wurde inzwischen geändert. Schliesse das Formular und öffne sie erneut.':error.message;
+      $('formError').hidden=false;
+    } finally {button.disabled=false;}
+  };
+  $('download').onclick=()=>runBusy($('download'),async()=>{
+    const url=URL.createObjectURL(await pdf());
+    const link=el('a');link.href=url;link.download=filename();link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  });
+  $('archive').onclick=()=>runBusy($('archive'),async()=>{
+    const path='/drives/'+encodeURIComponent(config.driveId)+'/items/'+encodeURIComponent(config.folderId)+':/'+encodeURIComponent(filename())+':/content';
+    await graph(path,{method:'PUT',headers:{'Content-Type':'application/pdf'},body:await pdf()},['Files.ReadWrite.All']);
+    msg('PDF im SharePoint-Ordner abgelegt.',true);
+  });
+  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
+}
+wire();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if(demo) {
+  tasks=readDemo();
+  $('account').textContent='Öffentliche Vorschau mit Beispieldaten.';
+}
+render();
+if(!demo) setupMicrosoft().catch(error=>msg(error.message));
