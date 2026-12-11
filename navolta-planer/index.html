@@ -7,12 +7,12 @@
 <script src="./config.js" defer></script><script type="module" src="./app.js"></script>
 </head>
 <body>
-<header class="top"><div class="brand"><img src="./icon-192.png" alt=""><strong>Navolta Planer</strong></div><nav aria-label="Ansichten"><button data-tab="board" aria-current="page">Aufgaben</button><button data-tab="gantt">Gantt</button><button data-tab="report">Bericht</button></nav><div class="top-actions"><button id="settings" class="quiet" aria-label="Einstellungen">Einstellungen</button></div></header>
+<header class="top"><div class="brand"><img src="./icon-192.png" alt=""><strong>Navolta Planer</strong></div><nav aria-label="Ansichten"><button data-tab="board" aria-current="page">Aufgaben</button><button data-tab="gantt">Gantt</button><button data-tab="report">Bericht</button></nav><div class="top-actions"><button id="quickSignIn" hidden>Microsoft-Anmeldung</button><button id="settings" class="quiet" aria-label="Einstellungen">Einstellungen</button></div></header>
 <main>
-<section class="hero"><div><p class="eyebrow">Geschäftsleitung</p><h1 id="heading">Aufgabenübersicht</h1><p id="mode" class="mode">Vorschau · Beispieldaten</p></div><div class="hero-end"><img src="./logo.png" alt="Navolta AG"><button id="new" class="primary">＋ Aufgabe</button></div></section>
+<section class="hero"><div><p class="eyebrow">Geschäftsleitung</p><h1 id="heading">Aufgabenübersicht</h1><p id="mode" class="mode">Microsoft Planner · Anmeldung erforderlich</p></div><div class="hero-end"><img src="./logo.png" alt="Navolta AG"><button id="new" class="primary">＋ Aufgabe</button></div></section>
 <p id="notice" role="status" hidden></p>
 <section class="metrics" id="metrics" aria-label="Kennzahlen"></section>
-<div class="toolbar"><label class="search"><span>Suche</span><input type="search" id="search" placeholder="Aufgabe suchen"></label><label>Zuständig<select id="owner"><option value="">Alle</option><option value="simon">Person A</option><option value="fitim">Person B</option><option value="none">Nicht zugeteilt</option></select></label><label>Farbe<select id="colour"><option value="">Alle</option></select></label><button id="refresh" class="quiet" hidden>Synchronisieren</button></div>
+<div class="toolbar"><label class="search"><span>Suche</span><input type="search" id="search" placeholder="Aufgabe suchen"></label><label>Zuständig<select id="owner"><option value="">Alle</option><option value="simon">Simon</option><option value="fitim">Fitim</option><option value="none">Nicht zugeteilt</option></select></label><label>Farbe<select id="colour"><option value="">Alle</option></select></label><button id="refresh" class="quiet" hidden>Synchronisieren</button></div>
 <section id="board"></section>
 <section id="gantt" hidden>
 <div class="section-head"><h2>Zeitplan</h2><div class="actions"><button id="prev" aria-label="Vorheriger Zeitraum">‹</button><button id="today">Heute</button><button id="next" aria-label="Nächster Zeitraum">›</button><label><span class="sr">Zeitraum</span><select id="scale"><option value="week">Woche</option><option value="month" selected>Monat</option><option value="quarter">Quartal</option></select></label></div></div>
@@ -26,7 +26,7 @@
 <dialog id="editor"><form id="taskForm"><div class="section-head"><h2 id="editTitle">Aufgabe</h2><button class="quiet cancel" type="button" aria-label="Schliessen">✕</button></div>
 <label>Aufgabe<input name="title" required maxlength="250"></label>
 <div class="form-grid"><label>Start<input type="date" name="start"></label><label>Fällig<input type="date" name="due"></label><label>Status<select name="status"><option value="0">Offen</option><option value="50">In Arbeit</option><option value="100">Erledigt</option></select></label><label>Farbe<select name="colour"></select></label></div>
-<fieldset><legend>Zuständig</legend><label class="check"><input name="simon" type="checkbox"> Person A</label><label class="check"><input name="fitim" type="checkbox"> Person B</label></fieldset>
+<fieldset><legend>Zuständig</legend><label class="check"><input name="simon" type="checkbox"> Simon</label><label class="check"><input name="fitim" type="checkbox"> Fitim</label></fieldset>
 <p id="formError" role="alert" hidden></p><div class="actions form-actions"><button class="cancel" type="button">Abbrechen</button><button class="primary" type="submit">Speichern</button></div>
 </form></dialog>
 <dialog id="preferences"><div class="section-head"><h2>Einstellungen</h2><button class="quiet cancel" aria-label="Schliessen">✕</button></div>

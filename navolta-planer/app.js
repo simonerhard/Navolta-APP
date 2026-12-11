@@ -10,7 +10,7 @@ const palette = [
   ['category4', 'Grün', '#267047'], ['category5', 'Blau', '#225ca6'],
   ['category6', 'Violett', '#744aa5']
 ];
-const people = {simon:'Person A',fitim:'Person B'};
+const people = {simon:'Simon',fitim:'Fitim'};
 const tz = 'Europe/Zurich';
 const dayMS = 86400000;
 const calendar = new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'});
@@ -68,7 +68,7 @@ function sample() {
   ].map(([title,status,owner,start,due,colour],i)=>({id:'example-'+i,title,status,owners:owner?[owner]:[],start:start==null?'':d(start),due:due==null?'':d(due),colour,completed:status===100?d(-1):''}));
 }
 function readDemo() {
-  try { return JSON.parse(localStorage.getItem('navolta-public-demo-v1')) || sample(); }
+  try { return JSON.parse(localStorage.getItem('navolta-demo-v1')) || sample(); }
   catch { return sample(); }
 }
 function shown() {
@@ -96,7 +96,8 @@ function render() {
     'Microsoft Planner · '+(account?'Verbindung wird geprüft':'Bitte anmelden');
   $('new').disabled = !demo && !defaultBucket;
   $('refresh').hidden = demo || !account;
-  $('archive').hidden = demo || !synced;
+  $('archive').hidden = demo || !synced || !config.folderId;
+  $('quickSignIn').hidden = demo || Boolean(account) || !msal;
   $('download').disabled = !demo && !synced;
   for (const name of ['board','gantt','report']) $(name).hidden = name!==tab;
   for (const button of document.querySelectorAll('[data-tab]')) button.dataset.tab===tab ? button.setAttribute('aria-current','page') : button.removeAttribute('aria-current');
@@ -272,7 +273,7 @@ async function persist(task, previous) {
   if(demo) {
     const updated={...task,id:task.id||crypto.randomUUID(),completed:task.status===100?(previous?.completed||today()):''};
     const next=previous?tasks.map(t=>t.id===previous.id?updated:t):[...tasks,updated];
-    localStorage.setItem('navolta-public-demo-v1',JSON.stringify(next));
+    localStorage.setItem('navolta-demo-v1',JSON.stringify(next));
     tasks=next;
     render();
     return;
@@ -338,10 +339,24 @@ async function runBusy(button, operation) {
   finally { button.disabled=false; }
 }
 function signIn() {
-  return msal.loginRedirect({scopes:['User.Read','Tasks.ReadWrite']});
+  return msal.loginRedirect({scopes:['User.Read','Tasks.ReadWrite'],prompt:'select_account'});
+}
+async function connectPlan() {
+  const plans=await allGraph('/me/planner/plans');
+  const sha=async value => new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
+  const hex=bytes=>Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
+  for(const plan of plans) {
+    if(hex(await sha(plan.id))!==config.planFingerprint) continue;
+    const decode=value=>Uint8Array.from(atob(value),char=>char.charCodeAt(0));
+    const key=await crypto.subtle.importKey('raw',await sha('Navolta Planer Konfiguration v1:'+plan.id),'AES-GCM',false,['decrypt']);
+    const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(config.iv)},key,decode(config.protectedConfig));
+    Object.assign(config,JSON.parse(new TextDecoder().decode(clear)),{planId:plan.id});
+    return;
+  }
+  throw new Error('Dieses Konto hat keinen Zugriff auf «Navolta GL – Aufgaben». Bitte das freigegebene Microsoft-Konto auswählen.');
 }
 async function setupMicrosoft() {
-  if (!config.clientId || !config.planId) throw new Error('Die Entra-App-ID und die Planner-ID fehlen in der Bereitstellung.');
+  if (!config.clientId || (!config.planId && !config.planFingerprint)) throw new Error('Die Microsoft-Konfiguration fehlt in der Bereitstellung.');
   if(!window.msal) {
     await new Promise((resolve,reject)=>{
       const s=el('script');s.src='./vendor/msal-browser.min.js';s.onload=resolve;
@@ -356,18 +371,32 @@ async function setupMicrosoft() {
   await msal.initialize();
   const result=await msal.handleRedirectPromise();
   const candidate=result?.account||msal.getAllAccounts()[0];
-  if(candidate&&!Object.values(config.users).includes(candidate.localAccountId)) {
-    await msal.clearCache({account:candidate});
+  account=candidate;
+  if(account && !config.planId) {
+    try {await connectPlan();}
+    catch(error) {
+      account=null;
+      $('signin').hidden=false;
+      $('account').textContent='Microsoft-Konto nicht verbunden.';
+      render();
+      throw error;
+    }
+  }
+  if(account && !Object.values(config.users).includes(account.localAccountId)) {
+    account=null;
     msg('Bitte eines der beiden berechtigten Microsoft-Konten verwenden.');
-  } else account=candidate;
+  }
   $('signin').hidden=Boolean(account);
   $('signout').hidden=!account;
   $('account').textContent=account?.username||'Kein Microsoft-Konto angemeldet.';
-  $('plannerLink').href='https://planner.cloud.microsoft/webui/plan/'+encodeURIComponent(config.planId);
-  $('plannerLink').hidden=false;
-  $('folderLink').href=config.folderUrl;
-  $('folderLink').hidden=false;
-  if(account) await sync();
+  if(account) {
+    $('plannerLink').href='https://planner.cloud.microsoft/ui/web/plan/'+encodeURIComponent(config.planId)+'/view/board?tid='+encodeURIComponent(config.tenantId);
+    $('plannerLink').hidden=false;
+    $('folderLink').href=config.folderUrl;
+    $('folderLink').hidden=!config.folderUrl;
+    await sync();
+  }
+  render();
   setInterval(()=>{ if(!document.hidden) sync().catch(error=>msg(error.message)); },30000);
   window.addEventListener('focus',()=>sync().catch(error=>msg(error.message)));
 }
@@ -426,6 +455,7 @@ function wire() {
   $('refresh').onclick=()=>runBusy($('refresh'),async()=>{msg('');await sync();});
   $('settings').onclick=()=>{$('preferences').showModal();currentPush().catch(error=>{$('pushNote').textContent=error.message;});};
   $('signin').onclick=()=>runBusy($('signin'),signIn);
+  $('quickSignIn').onclick=()=>runBusy($('quickSignIn'),signIn);
   $('signout').onclick=()=>runBusy($('signout'),()=>msal.logoutRedirect({account,postLogoutRedirectUri:new URL('./',location.href).href}));
   $('push').disabled=true;
   $('pushNote').textContent=demo?'Push steht im verbundenen Betrieb zur Verfügung.':'Für Push braucht es einen aktiven Server und eine Browserfreigabe.';
@@ -471,7 +501,7 @@ wire();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 if(demo) {
   tasks=readDemo();
-  $('account').textContent='Öffentliche Vorschau mit Beispieldaten.';
+  $('account').textContent='Private Vorschau mit Beispieldaten.';
 }
 render();
-if(!demo) setupMicrosoft().catch(error=>msg(error.message));
+if(!demo) setupMicrosoft().catch(error=>{msg(error.message);render();});
