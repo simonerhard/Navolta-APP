@@ -1,4 +1,5 @@
 import { makeReport } from './report.js';
+import { fetchPlanner, wait } from './connection.js?v=9';
 import {
   zone as tz, dayMS, iso, today, clock, dayNumber, dayISO, short, timeNumber, timeText, dateLabel,
   plannerSchedule, scheduleChanges, isPastDue as isLate, hourSlot
@@ -9,6 +10,12 @@ const config = window.NAVOLTA_CONFIG;
 const demo = config.mode === 'demo';
 const launchPlan = new URLSearchParams(location.hash.slice(1)).get('plan');
 if(launchPlan) sessionStorage.setItem('navolta-launch-plan',launchPlan);
+const release=Number(document.querySelector('meta[name="navolta-release"]').content);
+const activePage=()=>!document.hidden&&navigator.onLine;
+const android=/Android|EdgA/i.test(navigator.userAgent)||navigator.userAgentData?.platform==='Android';
+const androidEdge=android&&/EdgA|Edg\//i.test(navigator.userAgent);
+const installed=()=>['standalone','fullscreen','window-controls-overlay'].some(mode=>
+  window.matchMedia('(display-mode: '+mode+')').matches)||navigator.standalone===true;
 const labels = {0:'Offen',50:'In Arbeit',100:'Erledigt'};
 const palette = [
   ['', 'Ohne Farbe', '#536d62'], ['category1', 'Rosa', '#a63876'],
@@ -31,8 +38,26 @@ let msal;
 let defaultBucket;
 let editTask;
 let installPrompt;
-let loading = false;
 let saving = false;
+let writeSequence = 0;
+let syncInFlight;
+let syncRequested = false;
+let bucketCheckedAt = 0;
+let connectionIssue = '';
+let retryTimer;
+let retryAt = 0;
+let failureCount = 0;
+let authReady = demo;
+let signInRunning = false;
+let busyOperations = 0;
+let planWatch;
+let seenRevision;
+let workerRegistration;
+let pendingRelease;
+let lastUpdateCheck = 0;
+let reloading = false;
+let settingPush = false;
+let pushInspection;
 let pushContext;
 let pushKeyRequest;
 const notificationDate = new Intl.DateTimeFormat('de-CH',{dateStyle:'short',timeStyle:'short',timeZone:tz});
@@ -85,23 +110,32 @@ function render() {
   const counts = allCounts(list);
   $('metrics').replaceChildren(...['Offen','In Arbeit','Erledigt','Überfällig'].map((label,i)=>{
     const card=el('div',null,'metric');
-    card.append(el('b',counts[i]),el('span',label));
+    card.append(el('b',synced||demo?counts[i]:'–'),el('span',label));
     return card;
   }));
   $('heading').textContent = {board:'Aufgabenübersicht',gantt:'Gantt-Zeitplan',report:'GL-Bericht'}[tab];
-  $('mode').textContent = demo ? 'Vorschau · Beispieldaten auf diesem Gerät' : synced ?
-    'Microsoft Planner · Datenstand '+synced.toLocaleTimeString('de-CH',{timeZone:tz,hour:'2-digit',minute:'2-digit'}) :
-    'Microsoft Planner · '+(account?'Verbindung wird geprüft':'Bitte anmelden');
-  $('new').disabled = !demo && !defaultBucket;
+  renderConnection();
+  $('new').disabled = !demo && (!defaultBucket||!account);
   $('refresh').hidden = demo || !account;
   $('archive').hidden = demo || !synced || !config.folderId;
-  $('quickSignIn').hidden = demo || Boolean(account) || !msal;
   $('download').disabled = !demo && !synced;
   for (const name of ['board','gantt','report']) $(name).hidden = name!==tab;
   for (const button of document.querySelectorAll('[data-tab]')) button.dataset.tab===tab ? button.setAttribute('aria-current','page') : button.removeAttribute('aria-current');
-  if (tab === 'board') renderBoard(list);
+  if (tab === 'board') {
+    if(demo||synced) renderBoard(list);
+    else $('board').replaceChildren();
+  }
   if (tab === 'gantt') renderGantt(list);
   if (tab === 'report') renderReport(list);
+}
+function renderConnection() {
+  const status=synced
+    ? 'Datenstand '+synced.toLocaleTimeString('de-CH',{timeZone:tz,hour:'2-digit',minute:'2-digit'})
+    : (!authReady||account?'Verbindung wird aufgebaut':'Bitte anmelden');
+  $('mode').textContent=demo?'Vorschau · Beispieldaten auf diesem Gerät':'Microsoft Planner · '+status;
+  $('connectionIssue').hidden=!connectionIssue;
+  $('connectionIssue').textContent=connectionIssue;
+  $('quickSignIn').hidden=demo||Boolean(account)||!msal||!authReady;
 }
 function renderBoard(list) {
   $('board').replaceChildren(...Object.keys(labels).map(key=>{
@@ -265,17 +299,22 @@ function openEditor(task,slot) {
   $('editor').showModal();
 }
 async function graph(path, options={}, scopes=['Tasks.ReadWrite']) {
+  const url=new URL(path.startsWith('https://')?path:graphBase+path);
+  if(url.origin!=='https://graph.microsoft.com') throw new Error('Ungültiger Microsoft-Link.');
   const token=await msal.acquireTokenSilent({account,scopes}).catch(error=>{
     if(scopes.includes('Files.ReadWrite.All')&&error instanceof window.msal.InteractionRequiredAuthError) {
       return msal.acquireTokenPopup({account,scopes});
     }
     throw error;
   });
-  const url=new URL(path.startsWith('https://')?path:graphBase+path);
-  if(url.origin!=='https://graph.microsoft.com') throw new Error('Ungültiger Microsoft-Link.');
-  const response=await fetch(url,{...options,headers:{Authorization:'Bearer '+token.accessToken,...options.headers}});
+  const send=auth=>fetchPlanner(url,{...options,headers:{Authorization:'Bearer '+auth.accessToken,...options.headers}});
+  let response=await send(token);
+  if(response.status===401&&!options.method) {
+    response=await send(await msal.acquireTokenSilent({account,scopes,forceRefresh:true}));
+  }
   if(!response.ok) {
     const error=new Error(response.status===412?'Die Aufgabe wurde gleichzeitig geändert. Bitte neu öffnen.':
+      response.status===401?'Die Microsoft-Anmeldung ist abgelaufen. Bitte nochmals anmelden.':
       response.status===403?'Microsoft verweigert den Zugriff. Gruppenmitgliedschaft und App-Freigabe prüfen.':
       'Microsoft Graph meldet HTTP '+response.status+'.');
     error.status=response.status;
@@ -303,18 +342,74 @@ function fromGraph(t) {
     owners:Object.keys(t.assignments||{}).map(id=>Object.keys(people).find(key=>config.users[key]===id)||id), raw:t};
 }
 async function sync() {
-  if(!account||loading||saving) return;
-  loading=true;
+  if(!account||!authReady) return;
+  syncRequested=true;
+  if(saving) return;
+  syncInFlight ||= (async()=>{
+    while(syncRequested&&account&&!saving) {
+      syncRequested=false;
+      const sequence=writeSequence;
+      if(!config.planId) await connectPlan();
+      if(!Object.values(config.users).includes(account.localAccountId)) {
+        throw Object.assign(new Error('Bitte eines der beiden berechtigten Microsoft-Konten verwenden.'),{status:403});
+      }
+      if(!bucketCheckedAt||Date.now()-bucketCheckedAt>300000) {
+        const buckets=await allGraph(graphPath()+'/buckets');
+        const selected=buckets.find(bucket=>bucket.id===config.bucketId)||(!config.bucketId?buckets[0]:null);
+        defaultBucket=selected?.id;
+        bucketCheckedAt=Date.now();
+      }
+      const list=await allGraph(graphPath()+'/tasks');
+      if(sequence!==writeSequence||saving) {
+        syncRequested=true;
+        continue;
+      }
+      const firstSync=!synced;
+      tasks=list.map(fromGraph);
+      synced=new Date();
+      connectionIssue=defaultBucket?'':'Für neue Aufgaben braucht der Plan einen gültigen Bucket.';
+      retryAt=failureCount=0;
+      clearTimeout(retryTimer);
+      renderAccount();
+      render();
+      if(firstSync&&$('preferences').open) refreshPushSettings();
+    }
+  })().finally(()=>{syncInFlight=null;});
+  return syncInFlight;
+}
+function plannerFailed(error) {
+  const microsoftBusy=['temporarily_unavailable','server_error','no_network_connectivity'].includes(error.errorCode);
+  if(error.temporary||microsoftBusy||!navigator.onLine) {
+    connectionIssue=navigator.onLine
+      ? 'Microsoft Planner antwortet vorübergehend nicht. Der Planer versucht es automatisch erneut.'
+      : 'Verbindung unterbrochen. Der Planer synchronisiert automatisch, sobald du wieder online bist.';
+    const delay=Math.max(error.retryAt-Date.now()||0,Math.min(60000,2500*2**Math.min(failureCount++,5)));
+    retryAt=Date.now()+delay;
+    clearTimeout(retryTimer);
+    retryTimer=setTimeout(()=>{if(activePage()) refreshPlanner();},Math.min(delay+50,2147483647));
+    renderConnection();
+    return;
+  }
+  const interactionRequired=window.msal?.InteractionRequiredAuthError;
+  if(error.status===401||error.status===403||error.noPlan||(interactionRequired&&error instanceof interactionRequired)) {
+    account=null;
+    tasks=[];
+    synced=null;
+    defaultBucket=null;
+    bucketCheckedAt=0;
+    stopPlanWatch();
+    renderAccount();
+  }
+  connectionIssue=error.message;
+  render();
+}
+async function refreshPlanner({manual=false}={}) {
+  if(!account||!authReady||(!manual&&(!activePage()||Date.now()<retryAt))) return;
+  if(manual) bucketCheckedAt=0;
   try {
-    const buckets=await allGraph(graphPath()+'/buckets');
-    const selected=buckets.find(bucket=>bucket.id===config.bucketId)||(!config.bucketId?buckets[0]:null);
-    const list=await allGraph(graphPath()+'/tasks');
-    defaultBucket=selected?.id;
-    tasks=list.map(fromGraph);
-    synced=new Date();
-    if(!selected) msg('Für neue Aufgaben braucht der Plan mindestens einen gültigen Bucket.');
-    render();
-  } finally { loading=false; }
+    await sync();
+    if(synced) watchPlan();
+  } catch(error) {plannerFailed(error);}
 }
 async function persist(task, previous) {
   if(saving) throw new Error('Eine Änderung wird bereits gespeichert.');
@@ -329,8 +424,10 @@ async function persist(task, previous) {
   }
   if(!account||(!previous&&!defaultBucket)) throw new Error('Bitte zuerst Microsoft Planner verbinden.');
   let created=false;
+  let changed=false;
   let completionId;
   saving=true;
+  writeSequence++;
   try {
     const base=previous?.raw;
     const changes={...schedule};
@@ -350,11 +447,15 @@ async function persist(task, previous) {
     }
     if(previous) {
       if(previous.status!==task.status) changes.percentComplete=task.status;
-      if(Object.keys(changes).length) await writeTask(taskPath(task.id),'PATCH',changes,base['@odata.etag']);
+      if(Object.keys(changes).length) {
+        await writeTask(taskPath(task.id),'PATCH',changes,base['@odata.etag']);
+        changed=true;
+      }
       if(changes.percentComplete===100) completionId=task.id;
     } else {
       const result=await writeTask('/planner/tasks','POST',{planId:config.planId,bucketId:defaultBucket,...changes});
       created=true;
+      changed=true;
       if(task.status) {
         try {
           const fresh=result['@odata.etag']?result:await graph(taskPath(result.id));
@@ -368,14 +469,22 @@ async function persist(task, previous) {
   } catch(error) {
     if(error.status===412) {
       saving=false;
-      await sync().catch(()=>{});
+      await refreshPlanner();
+    }
+    if(error.temporary) {
+      plannerFailed(error);
+      throw new Error('Microsoft hat das Speichern noch nicht bestätigt. Prüfe den Plan nach der automatischen Synchronisation.');
     }
     throw error;
   } finally { saving=false; }
+  if(changed) planRevision('POST').catch(()=>{});
   if(completionId && config.pushEnabled && config.pushFromApp) {
     notifyCompletion(completionId).catch(()=>msg('Aufgabe gespeichert. Die Push-Meldung konnte gerade nicht ausgelöst werden.'));
   }
-  await sync().catch(()=>msg((created?'Erstellt':'Gespeichert')+' in Planner. Die Liste konnte noch nicht neu geladen werden.'));
+  await sync().then(watchPlan).catch(error=>{
+    plannerFailed(error);
+    msg((created?'Erstellt':'Gespeichert')+' in Microsoft Planner. Die Ansicht wird automatisch abgeglichen.',true);
+  });
 }
 function writeTask(path,method,body,tag) {
   const headers={'Content-Type':'application/json'};
@@ -386,20 +495,35 @@ function writeTask(path,method,body,tag) {
   return graph(path,{method,headers,body:JSON.stringify(body)});
 }
 async function runBusy(button, operation) {
+  busyOperations++;
   button.disabled=true;
   try { await operation(); }
   catch(error) { msg(error.message); }
-  finally { button.disabled=false; }
+  finally {
+    button.disabled=false;
+    busyOperations--;
+    applyAppUpdate();
+  }
 }
-function signIn() {
-  return msal.loginRedirect({scopes:['User.Read','Tasks.ReadWrite'],prompt:'select_account'});
+async function signIn() {
+  signInRunning=true;
+  try {await msal.loginRedirect({scopes:['User.Read','Tasks.ReadWrite'],prompt:'select_account'});}
+  finally {signInRunning=false;}
+}
+const sha=async value=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
+const hex=bytes=>Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
+async function planMatches(id) {
+  return typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id)&&hex(await sha(id))===config.planFingerprint;
 }
 async function connectPlan() {
-  const sha=async value => new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)));
-  const hex=bytes=>Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
-  const requested=launchPlan||sessionStorage.getItem('navolta-launch-plan')||localStorage.getItem('navolta-connected-plan');
+  const candidates=[launchPlan,sessionStorage.getItem('navolta-launch-plan'),
+    localStorage.getItem('navolta-connected-plan'),localStorage.getItem('navolta-plan-link')];
+  let requested;
+  for(const id of candidates) {
+    if(await planMatches(id)) {requested=id;break;}
+  }
   let plans=[];
-  if(requested && hex(await sha(requested))===config.planFingerprint) {
+  if(requested) {
     plans=[await graph('/planner/plans/'+encodeURIComponent(requested))];
   } else {
     const memberships=await allGraph('/me/memberOf?$select=id',['User.Read']);
@@ -411,7 +535,7 @@ async function connectPlan() {
   }
 
   for(const plan of plans) {
-    if(hex(await sha(plan.id))!==config.planFingerprint) continue;
+    if(!(await planMatches(plan.id))) continue;
     const decode=value=>Uint8Array.from(atob(value),char=>char.charCodeAt(0));
     const key=await crypto.subtle.importKey('raw',await sha('Navolta Planer Konfiguration v1:'+plan.id),'AES-GCM',false,['decrypt']);
     const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(config.iv)},key,decode(config.protectedConfig));
@@ -419,7 +543,18 @@ async function connectPlan() {
     localStorage.setItem('navolta-connected-plan',plan.id);
     return;
   }
-  throw new Error('Dieses Konto hat keinen Zugriff auf «Navolta GL – Aufgaben». Bitte den Einladungslink für den gemeinsamen Plan verwenden und das freigegebene Microsoft-Konto auswählen.');
+  throw Object.assign(new Error('Bitte den Link für «Navolta GL – Aufgaben» mit dem freigegebenen Microsoft-Konto öffnen.'),{noPlan:true});
+}
+function renderAccount() {
+  $('signin').hidden=Boolean(account)||!authReady||!msal;
+  $('signout').hidden=!account;
+  $('account').textContent=account?.username||'Kein Microsoft-Konto angemeldet.';
+  $('plannerLink').hidden=!account||!config.planId||!synced;
+  $('folderLink').hidden=!account||!config.folderUrl||!synced;
+  if(account&&config.planId&&synced) {
+    $('plannerLink').href='https://planner.cloud.microsoft/ui/web/plan/'+encodeURIComponent(config.planId)+'/view/board?tid='+encodeURIComponent(config.tenantId);
+    if(config.folderUrl) $('folderLink').href=config.folderUrl;
+  }
 }
 async function setupMicrosoft() {
   if (!config.clientId || (!config.planId && !config.planFingerprint)) throw new Error('Die Microsoft-Konfiguration fehlt in der Bereitstellung.');
@@ -435,39 +570,59 @@ async function setupMicrosoft() {
     cache:{cacheLocation:'sessionStorage'}
   });
   await msal.initialize();
-  const result=await msal.handleRedirectPromise();
+  if(await planMatches(launchPlan)) localStorage.setItem('navolta-plan-link',launchPlan);
+  const result=await msal.handleRedirectPromise().catch(error=>{
+    connectionIssue=error.message;
+    return null;
+  });
   const candidate=result?.account||msal.getAllAccounts()[0];
   account=candidate;
-  if(account && !config.planId) {
-    try {await connectPlan();}
-    catch(error) {
-      account=null;
-      $('signin').hidden=false;
-      $('account').textContent='Microsoft-Konto nicht verbunden.';
-      render();
-      throw error;
-    }
-  }
-  if(account && !Object.values(config.users).includes(account.localAccountId)) {
-    account=null;
-    msg('Bitte eines der beiden berechtigten Microsoft-Konten verwenden.');
-  }
-  $('signin').hidden=Boolean(account);
-  $('signout').hidden=!account;
-  $('account').textContent=account?.username||'Kein Microsoft-Konto angemeldet.';
-  if(account) {
-    $('plannerLink').href='https://planner.cloud.microsoft/ui/web/plan/'+encodeURIComponent(config.planId)+'/view/board?tid='+encodeURIComponent(config.tenantId);
-    $('plannerLink').hidden=false;
-    $('folderLink').href=config.folderUrl;
-    $('folderLink').hidden=!config.folderUrl;
-    await sync();
-  }
+  authReady=true;
+  renderAccount();
   render();
-  setInterval(()=>{ if(!document.hidden) sync().catch(error=>msg(error.message)); },30000);
-  window.addEventListener('focus',()=>sync().catch(error=>msg(error.message)));
+  await refreshPlanner();
+  applyAppUpdate();
 }
 function pushEndpoint(path) {
   return new URL(path,config.pushOrigin||location.origin);
+}
+async function planRevision(method,after,signal) {
+  if(!config.pushOrigin||!account||!config.planId) return null;
+  const url=pushEndpoint('/api/plan-revision');
+  if(Number.isSafeInteger(after)) url.searchParams.set('after',after);
+  const token=await msal.acquireTokenSilent({account,scopes:['User.Read']});
+  const timeout=AbortSignal.timeout(method==='POST'?12000:25000);
+  const response=await fetch(url,{
+    method,cache:'no-store',headers:{Authorization:'Bearer '+token.accessToken},
+    signal:signal?(AbortSignal.any?.([signal,timeout])||signal):timeout,keepalive:method==='POST'
+  });
+  if(!response.ok) throw new Error('Der Plan konnte nicht sofort abgeglichen werden.');
+  const {revision}=await response.json();
+  return Number.isSafeInteger(revision)&&revision>=0?revision:null;
+}
+function stopPlanWatch() {
+  planWatch?.abort();
+  planWatch=null;
+}
+function watchPlan() {
+  if(!activePage()||planWatch||!account||!config.planId||!config.pushOrigin) return;
+  const watch=planWatch=new AbortController();
+  (async()=>{
+    while(!watch.signal.aborted&&activePage()&&account) {
+      try {
+        const start=Date.now();
+        const revision=await planRevision('GET',seenRevision,watch.signal);
+        if(watch.signal.aborted) break;
+        if(revision===null) throw new Error('Ungültige Planversion');
+        if(revision!==seenRevision) {
+          seenRevision=revision;
+          await refreshPlanner();
+        } else if(Date.now()-start<1000) await wait(1000);
+      } catch {
+        if(!watch.signal.aborted) await wait(15000);
+      }
+    }
+  })().finally(()=>{if(planWatch===watch) planWatch=null;});
 }
 async function pushRequest(path, method, payload) {
   const token=await msal.acquireTokenSilent({account,scopes:['User.Read']});
@@ -509,29 +664,46 @@ function pushPreferenceKey() {
   return 'navolta-push-'+account.localAccountId;
 }
 function showPushState(active) {
+  const blocked=Notification.permission==='denied';
   $('push').checked=active;
-  $('pushTest').hidden=!active;
-  $('pushNote').textContent=active
+  $('pushTest').hidden=!active||blocked;
+  $('pushNote').textContent=blocked?pushPermissionMessage():active
     ? 'Push ist auf diesem Gerät eingeschaltet. Neue Meldungen erscheinen auch bei geschlossener App.'
     : 'Push ist auf diesem Gerät ausgeschaltet. Hier kannst du ihn einschalten.';
+}
+function pushPermissionMessage() {
+  return android
+    ? 'Benachrichtigungen sind blockiert. Erlaube sie für Navolta oder Chrome in den Handy-Einstellungen und in Chrome für diese Seite.'
+    : 'Benachrichtigungen sind blockiert. Erlaube sie in den Geräte- oder Browser-Einstellungen.';
+}
+function refreshPushSettings() {
+  if(settingPush||pushInspection) return;
+  pushInspection=currentPush().catch(error=>{$('pushNote').textContent=error.message;})
+    .finally(()=>{pushInspection=null;});
 }
 async function currentPush() {
   const button=$('push');
   button.disabled=true;
-  if(!account || !config.pushEnabled) return;
-  if(!browserSupportsPush()) {
-    $('pushNote').textContent='Auf iPhone und iPad die App zuerst zum Home-Bildschirm hinzufügen und dort öffnen.';
+  $('pushTest').hidden=true;
+  if(!account || !config.pushEnabled || !synced) {
+    $('pushNote').textContent=account?'Sobald Microsoft Planner verbunden ist, kannst du Push verwalten.':'Melde dich mit Microsoft an, um Push für dieses Gerät zu verwalten.';
     return;
   }
-  const registration=await navigator.serviceWorker.getRegistration();
-  if(!registration?.active) {
+  if(!browserSupportsPush()) {
+    $('pushNote').textContent=android
+      ? 'Öffne den Planer in Chrome und installiere ihn als App, um Push einzuschalten.'
+      : 'Auf iPhone und iPad die App zuerst zum Home-Bildschirm hinzufügen und dort öffnen.';
+    return;
+  }
+  const registration=await Promise.race([navigator.serviceWorker.ready,wait(5000).then(()=>null)]);
+  if(!registration) {
     $('pushNote').textContent='Die App bereitet Push vor. Bitte öffne die Einstellungen erneut.';
     return;
   }
   let subscription=await registration.pushManager.getSubscription();
   const previouslyEnabled=localStorage.getItem(pushPreferenceKey())==='on';
-  const active=Notification.permission==='granted' && Boolean(subscription) && previouslyEnabled;
-  if(active) {
+  const active=Boolean(subscription)&&previouslyEnabled;
+  if(active&&Notification.permission!=='denied') {
     try {
       const state=await pushRequest('/api/subscription/status','POST',subscription);
       if(!state.enabled) await pushRequest('/api/subscription','PUT',subscription);
@@ -546,7 +718,7 @@ async function currentPush() {
     }
   }
   let applicationServerKey;
-  try {applicationServerKey=await getPushKey();}
+  try {if(Notification.permission!=='denied') applicationServerKey=await getPushKey();}
   catch(error) {
     if(!active) throw error;
   }
@@ -557,14 +729,14 @@ async function currentPush() {
 }
 async function clearLocalNotices() {
   const state=await serviceMessage('notifications:clear');
-  showNotifications(state);
+  if(state) showNotifications(state);
 }
 async function setPush(enabled) {
   const {registration,applicationServerKey}=pushContext;
   let {subscription}=pushContext;
   if(enabled) {
     if(Notification.permission==='denied') {
-      throw new Error('Benachrichtigungen sind blockiert. Erlaube sie in den Geräte- oder Browser-Einstellungen.');
+      throw new Error(pushPermissionMessage());
     }
     if(!applicationServerKey && !subscription) throw new Error('Der Push-Dienst ist momentan nicht erreichbar.');
     const existing=subscription;
@@ -590,9 +762,10 @@ async function setPush(enabled) {
   showPushState(enabled);
 }
 async function serviceMessage(type) {
-  if(!('serviceWorker' in navigator)) return {items:[],count:0};
+  if(!('serviceWorker' in navigator)) return null;
   const registration=await navigator.serviceWorker.getRegistration();
-  if(!registration?.active) return {items:[],count:0};
+  const worker=type==='app:version'?navigator.serviceWorker.controller:registration?.active;
+  if(!worker) return null;
   return new Promise((resolve,reject)=>{
     const channel=new MessageChannel();
     const timeout=setTimeout(()=>{channel.port1.close();reject(new Error('Meldungen konnten nicht geladen werden.'));},5000);
@@ -601,7 +774,7 @@ async function serviceMessage(type) {
       channel.port1.close();
       resolve(event.data);
     };
-    registration.active.postMessage({type},[channel.port2]);
+    worker.postMessage({type},[channel.port2]);
   });
 }
 function showNotifications(state={items:[],count:0}) {
@@ -625,7 +798,65 @@ function showNotifications(state={items:[],count:0}) {
 }
 async function refreshNotices() {
   const state=await serviceMessage('notifications:read');
-  showNotifications(state);
+  if(state) showNotifications(state);
+}
+const viewKey='navolta-view-after-update';
+function restoreView() {
+  const saved=sessionStorage.getItem(viewKey);
+  if(!saved) return;
+  sessionStorage.removeItem(viewKey);
+  try {
+    const previous=JSON.parse(saved);
+    if(['board','gantt','report'].includes(previous.tab)) tab=previous.tab;
+    if(/^\d{4}-\d{2}-\d{2}$/.test(previous.day)) focusDay=previous.day;
+    for(const id of ['scale','search','owner','colour']) $(id).value=previous[id];
+  } catch { /* Use the normal opening view. */ }
+}
+function applyAppUpdate() {
+  if(pendingRelease<=release||!pendingRelease||!activePage()||!authReady||signInRunning||
+    reloading||saving||settingPush||busyOperations||document.querySelector('dialog[open]')) return;
+  const applied=sessionStorage.getItem('navolta-applied-release');
+  if(applied===String(pendingRelease)) return;
+  const controls=Object.fromEntries(['scale','search','owner','colour'].map(id=>[id,$(id).value]));
+  sessionStorage.setItem(viewKey,JSON.stringify({tab,day:focusDay,...controls}));
+  sessionStorage.setItem('navolta-applied-release',String(pendingRelease));
+  reloading=true;
+  location.reload();
+}
+async function readAppVersion() {
+  const info=await serviceMessage('app:version').catch(()=>null);
+  if(Number.isSafeInteger(info?.version)&&info.version>release) {
+    pendingRelease=info.version;
+    applyAppUpdate();
+  }
+}
+async function checkAppUpdate() {
+  if(!workerRegistration||!activePage()||Date.now()-lastUpdateCheck<8000) return;
+  lastUpdateCheck=Date.now();
+  await workerRegistration.update().catch(()=>{});
+  await readAppVersion();
+}
+function resumeApp() {
+  if(!activePage()) {
+    stopPlanWatch();
+    return;
+  }
+  if(!synced||Date.now()-synced>3500) refreshPlanner();
+  else watchPlan();
+  checkAppUpdate();
+  applyAppUpdate();
+  if($('preferences').open) refreshPushSettings();
+}
+function installInstructions() {
+  const alreadyInstalled=installed()&&!androidEdge;
+  $('install').hidden=alreadyInstalled;
+  $('install').textContent=androidEdge?'App-Link für Chrome kopieren':'App installieren';
+  $('installHint').textContent=android
+    ? alreadyInstalled
+      ? 'Der App-Symbolindikator erscheint bei erlaubten Benachrichtigungen gemäss deinen Android-Einstellungen.'
+      : 'Öffne denselben Link in Chrome. Wähle im Menü «App installieren» und öffne danach das grüne Navolta-Symbol. Auf Samsung kannst du den App-Symbolindikator in den Handy-Einstellungen einschalten.'
+    : alreadyInstalled?'Navolta Planer ist als App geöffnet.'
+      : 'iPhone und iPad in Safari über «Teilen → Zum Home-Bildschirm». In Windows in Edge über «App installieren» und anschliessend «An Taskleiste anheften».';
 }
 async function pdf() {
   const list=shown();
@@ -642,16 +873,18 @@ function wire() {
   }
   for(const button of document.querySelectorAll('[data-tab]')) button.onclick=()=>{tab=button.dataset.tab;render();};
   for(const button of document.querySelectorAll('.cancel')) button.onclick=()=>button.closest('dialog').close();
+  for(const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close',applyAppUpdate);
   for(const id of ['owner','colour','scale']) $(id).onchange=render;
   $('search').oninput=render;
   $('prev').onclick=()=>{focusDay=period().shift(-1);render();};
   $('next').onclick=()=>{focusDay=period().shift(1);render();};
   $('today').onclick=()=>{focusDay=today();render();};
   $('new').onclick=()=>openEditor();
-  $('refresh').onclick=()=>runBusy($('refresh'),async()=>{msg('');await sync();});
+  $('refresh').onclick=()=>runBusy($('refresh'),async()=>{msg('');await refreshPlanner({manual:true});});
   $('settings').onclick=()=>{
     $('preferences').showModal();
-    currentPush().catch(error=>{$('pushNote').textContent=error.message;});
+    installInstructions();
+    refreshPushSettings();
   };
   $('signin').onclick=()=>runBusy($('signin'),signIn);
   $('quickSignIn').onclick=()=>runBusy($('quickSignIn'),signIn);
@@ -660,14 +893,19 @@ function wire() {
   $('pushNote').textContent=demo?'Melde dich im gemeinsamen Plan an, um Push einzuschalten.':'Melde dich mit Microsoft an, um Push für dieses Gerät zu verwalten.';
   $('push').onchange=async()=> {
     const desired=$('push').checked;
+    settingPush=true;
     $('push').disabled=true;
     try {await setPush(desired);}
     catch(error) {
       $('push').checked=!desired;
       $('pushNote').textContent=Notification.permission==='denied'||error.name==='NotAllowedError'||/permission denied/i.test(error.message)
-        ?'Benachrichtigungen sind blockiert. Erlaube sie in den Geräte- oder Browser-Einstellungen.'
+        ?pushPermissionMessage()
         :error.message;
-    } finally {$('push').disabled=false;}
+    } finally {
+      $('push').disabled=false;
+      settingPush=false;
+      applyAppUpdate();
+    }
   };
   $('pushTest').onclick=async()=>{
     const button=$('pushTest');
@@ -688,18 +926,41 @@ function wire() {
       if(event.data?.type==='notifications:update') showNotifications(event.data.state);
       if(event.data?.type==='notifications:open') $('noticeButton').click();
     });
-    navigator.serviceWorker.addEventListener('controllerchange',()=>refreshNotices().catch(()=>{}));
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      refreshNotices().catch(()=>{});
+      readAppVersion();
+      if($('preferences').open) refreshPushSettings();
+    });
   }
   window.addEventListener('pageshow',()=>{
+    resumeApp();
     refreshNotices().catch(()=>{});
     if(new URLSearchParams(location.search).has('meldungen') && !$('notificationCenter').open) {
       $('notificationCenter').showModal();
     }
   });
-  $('install').onclick=async()=> {
-    if(installPrompt) { await installPrompt.prompt(); installPrompt=null; }
-    else $('install').textContent='Installation über das Browsermenü';
-  };
+  window.addEventListener('focus',resumeApp);
+  window.addEventListener('online',resumeApp);
+  window.addEventListener('offline',()=>{
+    stopPlanWatch();
+    if(account) plannerFailed(new Error('Offline'));
+  });
+  document.addEventListener('visibilitychange',resumeApp);
+  $('install').onclick=()=>runBusy($('install'),async()=>{
+    if(androidEdge) {
+      const link=new URL('./',location.href);
+      const plan=config.planId||localStorage.getItem('navolta-plan-link')||launchPlan;
+      if(await planMatches(plan)) link.hash='plan='+encodeURIComponent(plan);
+      await navigator.clipboard.writeText(link.href);
+      $('installHint').textContent='Link kopiert. Öffne ihn in Chrome und wähle «App installieren». Danach den Planer am grünen Symbol öffnen.';
+    } else if(installPrompt) {
+      const prompt=installPrompt;
+      installPrompt=null;
+      await prompt.prompt();
+    } else {
+      $('install').textContent='Installation über das Browsermenü';
+    }
+  });
   $('taskForm').onsubmit=async event=>{
     event.preventDefault();
     const button=event.submitter;
@@ -714,7 +975,7 @@ function wire() {
     catch(error) {
       $('formError').textContent=error.status===412?'Die Aufgabe wurde inzwischen geändert. Schliesse das Formular und öffne sie erneut.':error.message;
       $('formError').hidden=false;
-    } finally {button.disabled=false;}
+    } finally {button.disabled=false;applyAppUpdate();}
   };
   $('download').onclick=()=>runBusy($('download'),async()=>{
     const url=URL.createObjectURL(await pdf());
@@ -727,12 +988,24 @@ function wire() {
     msg('PDF im SharePoint-Ordner abgelegt.',true);
   });
   window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;});
+  window.addEventListener('appinstalled',installInstructions);
 }
 wire();
-if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>refreshNotices()).catch(()=>{});
+restoreView();
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>{
+    workerRegistration=registration;
+    resumeApp();
+    return refreshNotices();
+  }).catch(()=>{});
+  setInterval(()=>{checkAppUpdate();applyAppUpdate();},15000);
+}
 if(demo) {
   tasks=readDemo();
   $('account').textContent='Private Vorschau mit Beispieldaten.';
 }
 render();
-if(!demo) setupMicrosoft().catch(error=>{msg(error.message);render();});
+if(!demo) {
+  setInterval(()=>refreshPlanner(),25000);
+  setupMicrosoft().catch(error=>{authReady=true;renderAccount();plannerFailed(error);});
+}

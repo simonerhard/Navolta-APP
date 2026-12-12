@@ -1,6 +1,7 @@
-const CACHE='navolta-shell-v8';
+const VERSION=9;
+const CACHE='navolta-shell-v'+VERSION;
 const SCOPE=self.registration.scope;
-const SHELL=['./','./style.css?v=8','./config.js?v=8','./app.js?v=8','./schedule.js','./report.js','./logo.png',
+const SHELL=['./','./style.css?v=9','./config.js?v=9','./app.js?v=9','./connection.js?v=9','./schedule.js','./report.js','./logo.png',
   './report-logo.jpg','./icon-192.png','./icon-512.png','./manifest.webmanifest','./vendor/msal-browser.min.js'];
 const CACHE_URLS=new Set(SHELL.map(file=>new URL(file,SCOPE).href));
 const DB_NAME='navolta-planer-meldungen';
@@ -34,14 +35,16 @@ async function notificationState({incoming, markRead=false}={}) {
           items.push(incoming);
         }
       }
+      const cleared=[];
       if(markRead) {
         for(const item of items.filter(entry=>entry.unread)) {
           item.unread=false;
           events.put(item);
+          cleared.push(item.id);
         }
       }
       const unread=items.filter(item=>item.unread).sort((a,b)=>b.at-a.at);
-      state={count:unread.length,items:unread.slice(0,100)};
+      state={count:unread.length,items:unread.slice(0,100),cleared};
     };
     transaction.oncomplete=()=>resolve(state);
     transaction.onerror=()=>reject(transaction.error);
@@ -57,24 +60,50 @@ async function updateBadge(state) {
   for(const window of windows) window.postMessage({type:'notifications:update',state});
 }
 
-self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));
-});
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  await cache.addAll([...CACHE_URLS].map(url=>new Request(url,{cache:'reload'})));
+  const index=await cache.match(SCOPE);
+  if(!index||!(await index.text()).includes('name="navolta-release" content="'+VERSION+'"')) {
+    await caches.delete(CACHE);
+    throw new Error('The matching release has not reached GitHub Pages yet');
+  }
+  await self.skipWaiting();
+})()));
 self.addEventListener('activate',event=>{
   event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('navolta-shell-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>clients.claim()));
 });
 self.addEventListener('fetch',event=>{
-  if(event.request.method!=='GET'||!CACHE_URLS.has(event.request.url)) return;
-  // Only cache the app shell. Authentication callbacks and API data stay outside the cache.
-  event.respondWith(fetch(event.request).then(async response=>response.ok?response:await caches.match(event.request)||response)
-    .catch(async()=>await caches.match(event.request)||Response.error()));
+  if(event.request.method!=='GET') return;
+  const url=new URL(event.request.url);
+  const root=new URL(SCOPE);
+  const navigation=event.request.mode==='navigate'&&url.origin===root.origin&&
+    (url.pathname===root.pathname||url.pathname===root.pathname+'index.html');
+  if(!navigation&&!CACHE_URLS.has(url.href)) return;
+  // The same shell serves all entry links. Never cache the request URL or sign-in parameters.
+  event.respondWith(caches.open(CACHE).then(async cache=>
+    (await cache.match(navigation?SCOPE:url.href))||fetch(event.request)));
 });
 self.addEventListener('message',event=>{
+  if(event.data?.type==='app:version') {
+    event.ports[0]?.postMessage({version:VERSION});
+    return;
+  }
   const markRead=event.data?.type==='notifications:clear';
   if(!markRead&&event.data?.type!=='notifications:read') return;
   if(!event.ports[0]) return;
-  event.waitUntil(notificationState({markRead}).then(async state=>{
-    if(markRead) await updateBadge(state);
+  event.waitUntil(notificationState({markRead}).then(async ({cleared,...state})=>{
+    if(markRead) {
+      const tags=new Set(cleared);
+      await Promise.allSettled([
+        updateBadge(state),
+        self.registration.getNotifications().then(notifications=>{
+          for(const notification of notifications) {
+            if(tags.has(notification.tag)) notification.close();
+          }
+        })
+      ]);
+    }
     event.ports[0].postMessage(state);
   }).catch(()=>event.ports[0].postMessage({items:[],count:0})));
 });
@@ -86,6 +115,7 @@ self.addEventListener('push',event=>{
   const options={
     body:test?'Push ist auf diesem Gerät aktiv.':'Eine Aufgabe im gemeinsamen Planner wurde abgeschlossen.',
     icon:new URL('./icon-192.png',SCOPE).href,
+    data:{event:id},
     tag:id,
     renotify:false
   };
