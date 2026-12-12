@@ -1,1 +1,15 @@
-{"id":"./","name":"Navolta Planer","short_name":"Navolta","start_url":"./","scope":"./","display":"standalone","background_color":"#f2f5f3","theme_color":"#173f35","lang":"de-CH","icons":[{"src":"./icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"./icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{
+  "id": "/Navolta-APP/navolta-planer/",
+  "name": "Navolta Planer",
+  "short_name": "Navolta Planer",
+  "start_url": "./?app=navolta-planer",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f5f3",
+  "theme_color": "#173f35",
+  "lang": "de-CH",
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

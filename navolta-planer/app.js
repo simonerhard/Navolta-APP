@@ -1,5 +1,5 @@
 import { makeReport } from './report.js';
-import { fetchPlanner, wait } from './connection.js?v=12';
+import { fetchPlanner, wait } from './connection.js?v=13';
 import {
   zone as tz, dayMS, iso, today, clock, dayNumber, dayISO, short, timeNumber, timeText, dateLabel,
   plannerSchedule, scheduleChanges, isPastDue as isLate, hourSlot
@@ -8,14 +8,23 @@ import {
 const $ = id => document.getElementById(id);
 const config = window.NAVOLTA_CONFIG;
 const demo = config.mode === 'demo';
+const launchQuery = new URLSearchParams(location.search);
 const launchPlan = new URLSearchParams(location.hash.slice(1)).get('plan');
 if(launchPlan) sessionStorage.setItem('navolta-launch-plan',launchPlan);
 const release=Number(document.querySelector('meta[name="navolta-release"]').content);
 const activePage=()=>!document.hidden&&navigator.onLine;
 const android=/Android|EdgA/i.test(navigator.userAgent)||navigator.userAgentData?.platform==='Android';
 const androidEdge=android&&/EdgA|Edg\//i.test(navigator.userAgent);
+const appleMobile=/iPhone|iPad|iPod/i.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const installed=()=>['standalone','fullscreen','window-controls-overlay'].some(mode=>
   window.matchMedia('(display-mode: '+mode+')').matches)||navigator.standalone===true;
+const desktopAppWindow=()=>!android&&!appleMobile&&installed();
+if(desktopAppWindow()&&launchQuery.get('app')==='navolta-planer') {
+  sessionStorage.setItem('navolta-planer-window','1');
+}
+const copyDesktopInstallLink=()=>desktopAppWindow()&&sessionStorage.getItem('navolta-planer-window')!=='1';
+const windowsInstallHint='Öffne den Link in einem normalen Edge-Tab. Wähle «Apps → Diese Website als App installieren» und danach «An Taskleiste anheften».';
 const labels = {0:'Offen',50:'In Arbeit',100:'Erledigt'};
 const palette = [
   ['', 'Ohne Farbe', '#536d62'], ['category1', 'Rosa', '#a63876'],
@@ -892,15 +901,18 @@ function resumeApp() {
   if($('preferences').open) refreshPushSettings();
 }
 function installInstructions() {
-  const alreadyInstalled=installed()&&!androidEdge;
+  const copyEdgeLink=copyDesktopInstallLink();
+  const alreadyInstalled=installed()&&!androidEdge&&!copyEdgeLink;
   $('install').hidden=alreadyInstalled;
-  $('install').textContent=androidEdge?'App-Link für Chrome kopieren':'App installieren';
+  $('install').textContent=androidEdge?'App-Link für Chrome kopieren'
+    : copyEdgeLink?'App-Link für Edge kopieren':'App installieren';
   $('installHint').textContent=android
     ? alreadyInstalled
       ? 'Der App-Symbolindikator erscheint bei erlaubten Benachrichtigungen gemäss deinen Android-Einstellungen.'
       : 'Öffne denselben Link in Chrome. Wähle im Menü «App installieren» und öffne danach das grüne Navolta-Symbol. Auf Samsung kannst du den App-Symbolindikator in den Handy-Einstellungen einschalten.'
     : alreadyInstalled?'Navolta Planer ist als App geöffnet.'
-      : 'iPhone und iPad in Safari über «Teilen → Zum Home-Bildschirm». In Windows in Edge über «App installieren» und anschliessend «An Taskleiste anheften».';
+      : appleMobile?'Öffne den Planer in Safari und wähle «Teilen → Zum Home-Bildschirm».'
+        : windowsInstallHint;
 }
 async function pdf() {
   const list=shown();
@@ -991,12 +1003,15 @@ function wire() {
   });
   document.addEventListener('visibilitychange',resumeApp);
   $('install').onclick=()=>runBusy($('install'),async()=>{
-    if(androidEdge) {
+    if(androidEdge||copyDesktopInstallLink()) {
       const link=new URL('./',location.href);
+      if(launchQuery.has('release')) link.searchParams.set('release',launchQuery.get('release'));
       const plan=config.planId||localStorage.getItem('navolta-plan-link')||launchPlan;
       if(await planMatches(plan)) link.hash='plan='+encodeURIComponent(plan);
       await navigator.clipboard.writeText(link.href);
-      $('installHint').textContent='Link kopiert. Öffne ihn in Chrome und wähle «App installieren». Danach den Planer am grünen Symbol öffnen.';
+      $('installHint').textContent=androidEdge
+        ? 'Link kopiert. Öffne ihn in Chrome und wähle «App installieren». Danach den Planer am grünen Symbol öffnen.'
+        : 'Link kopiert. '+windowsInstallHint;
     } else if(installPrompt) {
       const prompt=installPrompt;
       installPrompt=null;

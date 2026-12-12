@@ -1,8 +1,8 @@
-const VERSION=12;
+const VERSION=13;
 const CACHE='navolta-shell-v'+VERSION;
 const SCOPE=self.registration.scope;
-const SHELL=['./','./style.css?v=12','./config.js?v=12','./app.js?v=12','./connection.js?v=12','./schedule.js','./report.js','./logo.png',
-  './report-logo.jpg','./icon-192.png','./icon-512.png','./manifest.webmanifest','./vendor/msal-browser.min.js'];
+const SHELL=['./','./style.css?v=13','./config.js?v=13','./app.js?v=13','./connection.js?v=13','./schedule.js','./report.js','./logo.png',
+  './report-logo.jpg','./icon-192.png','./icon-512.png','./manifest.webmanifest?v=13','./vendor/msal-browser.min.js'];
 const CACHE_URLS=new Set(SHELL.map(file=>new URL(file,SCOPE).href));
 const DB_NAME='navolta-planer-meldungen';
 const KEEP_DAYS=30;
@@ -127,7 +127,7 @@ self.addEventListener('push',event=>{
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
   event.waitUntil((async()=>{
-    const target=new URL('./?meldungen=1',SCOPE).href;
+    const target=new URL('./?app=navolta-planer&meldungen=1',SCOPE).href;
     const windows=await clients.matchAll({type:'window',includeUncontrolled:true});
     const existing=windows.find(window=>window.url.startsWith(SCOPE));
     if(existing) {
