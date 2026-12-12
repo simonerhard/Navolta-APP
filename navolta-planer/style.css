@@ -13,3 +13,13 @@ main{max-width:1360px;padding:2rem 1.4rem 4rem;margin:auto}.hero{display:flex;ju
 .notification-list { margin:.15rem 0 .35rem; padding:0; list-style:none; max-height:42vh; overflow:auto }
 .notification-list li { padding:.65rem 0; border-bottom:1px solid #dce6e3; display:grid; gap:.25rem }
 .notification-list time { color:#57716b; font-size:.82rem }
+
+.schedule-fields { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:.65rem; padding:.7rem }
+.schedule-fields legend { padding:0 .25rem; color:var(--muted); font-size:.88rem; font-weight:600 }
+.g-hour-grid .g-add-hour { width:100%; height:100%; padding:.28rem .1rem; border:0; border-radius:0; color:inherit; background:transparent; font-size:.73rem }
+.g-hour-grid .g-add-hour:not(:disabled):hover { background:#cfdfd5 }
+.g-hour-grid .g-add-hour:focus-visible { outline-offset:-3px }
+.g-hour-track { position:relative; z-index:1; pointer-events:none }
+.g-hour-track .bar { position:absolute; top:50%; transform:translateY(-50%); margin:0; pointer-events:auto }
+.g-hour-current { position:relative; border-left:0; z-index:2 }
+.g-hour-current::after { content:""; position:absolute; top:0; bottom:0; left:var(--now); border-left:2px solid #d9453a }

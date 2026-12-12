@@ -1,4 +1,8 @@
 import { makeReport } from './report.js';
+import {
+  zone as tz, dayMS, iso, today, clock, dayNumber, dayISO, short, timeNumber, timeText, dateLabel,
+  plannerSchedule, scheduleChanges, isPastDue as isLate, hourSlot
+} from './schedule.js';
 
 const $ = id => document.getElementById(id);
 const config = window.NAVOLTA_CONFIG;
@@ -13,26 +17,15 @@ const palette = [
   ['category6', 'Violett', '#744aa5']
 ];
 const people = {simon:'Simon',fitim:'Fitim'};
-const tz = 'Europe/Zurich';
-const dayMS = 86400000;
-const calendar = new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'});
-const iso = value => {
-  const parts=Object.fromEntries(calendar.formatToParts(new Date(value)).map(({type,value})=>[type,value]));
-  return parts.year+'-'+parts.month+'-'+parts.day;
-};
-const today = () => iso(Date.now());
-const dayNumber = value => Date.parse(value + 'T00:00:00Z') / dayMS;
-const dayISO = value => new Date(value * dayMS).toISOString().slice(0,10);
-const short = value => value ? new Intl.DateTimeFormat('de-CH',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'}).format(dayNumber(value)*dayMS) : '–';
 const statusOf = value => value === 100 ? 100 : value > 0 ? 50 : 0;
 const color = task => palette.find(entry => entry[0] === task.colour)?.[2] || palette[0][2];
-const isLate = task => task.status < 100 && task.due && task.due < today();
 const ownerLabel = task => task.owners.map(key => people[key] || 'Weitere Person').join(', ') || 'Nicht zugeteilt';
 const graphBase = 'https://graph.microsoft.com/v1.0';
 let tasks = [];
 let synced = null;
 let tab = 'board';
 let focusDay = today();
+let renderedPeriod;
 let account;
 let msal;
 let defaultBucket;
@@ -42,7 +35,6 @@ let loading = false;
 let saving = false;
 let pushContext;
 let pushKeyRequest;
-let copyPushSetup;
 const notificationDate = new Intl.DateTimeFormat('de-CH',{dateStyle:'short',timeStyle:'short',timeZone:tz});
 
 function el(tag, value, className) {
@@ -86,7 +78,7 @@ function shown() {
     (!label || task.colour === label));
 }
 function allCounts(list) {
-  return [list.filter(t=>t.status===0).length,list.filter(t=>t.status===50).length,list.filter(t=>t.status===100).length,list.filter(isLate).length];
+  return [list.filter(t=>t.status===0).length,list.filter(t=>t.status===50).length,list.filter(t=>t.status===100).length,list.filter(t=>isLate(t)).length];
 }
 function render() {
   const list = shown();
@@ -124,7 +116,9 @@ function renderBoard(list) {
       card.style.setProperty('--task-colour',color(task));
       const open=action(task.title,()=>openEditor(task),'open');
       const meta=el('span',null,'meta');
-      meta.append(el('span',ownerLabel(task)),el('span',short(task.due),isLate(task)?'late':''));
+      meta.append(el('span',ownerLabel(task)));
+      if(task.startTime) meta.append(el('span','Start '+dateLabel(task.start,task.startTime)));
+      if(task.due) meta.append(el('span','Fällig '+dateLabel(task.due,task.dueTime),isLate(task)?'late':''));
       open.append(meta);
       card.append(open);
       if (task.status<100) {
@@ -139,8 +133,12 @@ function renderBoard(list) {
 }
 function period() {
   const anchor=new Date(dayNumber(focusDay)*dayMS);
-  const y=anchor.getUTCFullYear(), m=anchor.getUTCMonth(), d=anchor.getUTCDate();
+  const y=anchor.getUTCFullYear(), m=anchor.getUTCMonth();
   const scale=$('scale').value;
+  if (scale==='day') {
+    const day=dayNumber(focusDay);
+    return {start:day,end:day,shift:n=>dayISO(day+n),width:56,hourly:true};
+  }
   if (scale==='week') {
     const start=dayNumber(focusDay)-(anchor.getUTCDay()+6)%7;
     return {start,end:start+6,shift:n=>dayISO(start+n*7),width:54};
@@ -151,16 +149,21 @@ function period() {
     shift:n=>dayISO(Date.UTC(y,base+n*length,1)/dayMS),width:length===3?21:32};
 }
 function renderGantt(list) {
-  const {start,end,width}=period();
+  const {start,end,width,hourly}=period();
   const current=dayNumber(today());
+  const columns=hourly?24:end-start+1;
+  const minute=timeNumber(clock(Date.now()));
   const dateFmt=new Intl.DateTimeFormat('de-CH',{timeZone:'UTC',day:'numeric',month:'numeric'});
   const dated=list.filter(t=>t.start||t.due);
   const rows=dated.map(t=>({task:t,from:dayNumber(t.start||t.due),to:dayNumber(t.due||t.start)}))
-    .filter(t=>t.to>=start&&t.from<=end).sort((a,b)=>a.from-b.from || a.to-b.to);
-  $('range').textContent=short(dayISO(start))+' – '+short(dayISO(end));
+    .filter(t=>t.to>=start&&t.from<=end&&(!hourly||t.from===start||t.to>start||t.task.dueTime!=='00:00'))
+    .sort((a,b)=>a.from-b.from ||
+      timeNumber((a.task.start?a.task.startTime:a.task.dueTime)||'00:00')-
+      timeNumber((b.task.start?b.task.startTime:b.task.dueTime)||'00:00') || a.to-b.to);
+  $('range').textContent=hourly?short(focusDay)+' · Schweizer Zeit':short(dayISO(start))+' – '+short(dayISO(end));
   $('undated').textContent=list.length-dated.length+' Aufgaben ohne Termin · '+(dated.length-rows.length)+' ausserhalb des Zeitraums';
-  const grid=el('div',null,'g-grid');
-  grid.style.setProperty('--days',end-start+1);
+  const grid=el('div',null,hourly?'g-grid g-hour-grid':'g-grid');
+  grid.style.setProperty('--days',columns);
   grid.style.setProperty('--cell',width+'px');
   function place(node,row,col,until) {
     node.style.gridRow=row;
@@ -168,10 +171,22 @@ function renderGantt(list) {
     grid.append(node);
   }
   place(el('strong','Aufgabe','g-name g-head'),1,1);
-  for(let i=start;i<=end;i++) {
-    const label=el('div',i===current?'Heute':dateFmt.format(i*dayMS),'g-date g-head'+(i===current?' now':''));
-    if (i===current) label.title=short(today());
-    place(label,1,i-start+2);
+  for(let column=0;column<columns;column++) {
+    const day=start+column;
+    const now=hourly?current===start&&column===Math.floor(minute/60):day===current;
+    const label=el('div',hourly?null:now?'Heute':dateFmt.format(day*dayMS),'g-date g-head'+(now?' now':''));
+    if(hourly) {
+      const slot=hourSlot(focusDay,column);
+      const time=timeText(column*60);
+      const button=action(time,()=>openEditor(null,slot),'g-add-hour');
+      button.disabled=!slot||$('new').disabled;
+      button.setAttribute('aria-label','Aufgabe am '+short(focusDay)+' um '+time+' erstellen');
+      if(!slot) button.title='Diese Stunde entfällt wegen der Zeitumstellung.';
+      label.append(button);
+    } else if(now) {
+      label.title=short(today());
+    }
+    place(label,1,column+2);
   }
   if (!rows.length) place(el('p','Keine Aufgaben im Zeitraum','g-name'),2,1);
   rows.forEach(({task,from,to},i)=>{
@@ -179,28 +194,53 @@ function renderGantt(list) {
     const name=el('div',null,'g-name');
     name.append(action(task.title,()=>openEditor(task)));
     place(name,row,1);
-    for(let it=start;it<=end;it++) {
-      const wd=new Date(it*dayMS).getUTCDay();
-      place(el('div',null,'g-cell'+(task.status===100?' complete':wd===0||wd===6?' weekend':'')),row,it-start+2);
+    for(let column=0;column<columns;column++) {
+      const wd=new Date((hourly?start:start+column)*dayMS).getUTCDay();
+      place(el('div',null,'g-cell'+(task.status===100?' complete':wd===0||wd===6?' weekend':'')),row,column+2);
     }
     const bar=action(ownerLabel(task),()=>openEditor(task),'bar');
     bar.style.setProperty('--task-colour',color(task));
-    bar.title=task.title+' · '+short(dayISO(from))+' – '+short(dayISO(to));
+    bar.title=task.title+' · '+[dateLabel(task.start,task.startTime),dateLabel(task.due,task.dueTime)].filter(label=>label!=='–').join(' – ');
     bar.setAttribute('aria-label',bar.title);
-    place(bar,row,Math.max(from,start)-start+2,Math.min(to,end)-start+3);
+    if(hourly) {
+      const startTime=task.startTime||(!task.start?task.dueTime:'');
+      const dueTime=task.dueTime||(!task.due?task.startTime:'');
+      const first=from===start&&startTime?timeNumber(startTime):0;
+      const last=to===start&&dueTime?timeNumber(dueTime):1440;
+      const caption=[from===start?startTime:'',to===start?dueTime:''].filter(Boolean);
+      if(caption.length) bar.textContent=[...new Set(caption)].join('–')+' · '+ownerLabel(task);
+      const track=el('div',null,'g-hour-track');
+      const span=Math.max(10,last-first);
+      bar.style.left=Math.min(first,1440-span)/14.4+'%';
+      bar.style.width=span/14.4+'%';
+      track.append(bar);
+      place(track,row,2,'-1');
+    } else {
+      place(bar,row,Math.max(from,start)-start+2,Math.min(to,end)-start+3);
+    }
   });
   if(current>=start&&current<=end) {
-    const line=el('div',null,'g-current');
+    const line=el('div',null,hourly?'g-current g-hour-current':'g-current');
     line.style.gridRow='2 / '+(Math.max(rows.length,1)+2);
-    line.style.gridColumn=current-start+2;
+    line.style.gridColumn=hourly?'2 / -1':current-start+2;
+    if(hourly) {
+      line.style.setProperty('--now',minute/14.4+'%');
+      line.setAttribute('aria-label','Aktuelle Uhrzeit '+clock(Date.now()));
+    }
     grid.append(line);
   }
-  $('timeline').replaceChildren(grid);
+  const timeline=$('timeline');
+  const key=$('scale').value+':'+start;
+  const scrollLeft=renderedPeriod===key?timeline.scrollLeft:hourly?Math.max(0,(current===start?Math.floor(minute/60):7)-1)*width:0;
+  timeline.replaceChildren(grid);
+  timeline.scrollLeft=scrollLeft;
+  renderedPeriod=key;
 }
 function reportRows(list) {
   return [...list].sort((a,b)=>Number(Boolean(isLate(b)))-Number(Boolean(isLate(a))) ||
-    a.status-b.status || (a.due||'9999').localeCompare(b.due||'9999') || a.title.localeCompare(b.title,'de-CH'))
-    .map(t=>[t.title,ownerLabel(t),labels[t.status]+(isLate(t)?' · überfällig':''),short(t.due),short(t.completed)]);
+    a.status-b.status || (a.due||'9999').localeCompare(b.due||'9999') ||
+    (a.dueTime||'24:00').localeCompare(b.dueTime||'24:00') || a.title.localeCompare(b.title,'de-CH'))
+    .map(t=>[t.title,ownerLabel(t),labels[t.status]+(isLate(t)?' · überfällig':''),dateLabel(t.due,t.dueTime),short(t.completed)]);
 }
 function renderReport(list) {
   const table=el('table');
@@ -213,11 +253,13 @@ function renderReport(list) {
   }
   $('reportBody').replaceChildren(list.length ? table : el('p','Keine Aufgaben für den gewählten Filter','empty'));
 }
-function openEditor(task) {
+function openEditor(task,slot) {
   editTask=task;
   const f=$('taskForm').elements;
+  const schedule=task||slot||(tab==='gantt'&&$('scale').value==='day'?{start:focusDay,due:focusDay}:{});
   $('editTitle').textContent=task?'Aufgabe bearbeiten':'Neue Aufgabe';
-  for(const key of ['title','start','due','status','colour']) f[key].value=task?.[key]??(key==='status'?0:'');
+  for(const key of ['title','status','colour']) f[key].value=task?.[key]??(key==='status'?0:'');
+  for(const key of ['start','startTime','due','dueTime']) f[key].value=schedule[key]??'';
   for(const key of Object.keys(people)) f[key].checked=task?.owners.includes(key)??false;
   $('formError').hidden=true;
   $('editor').showModal();
@@ -252,10 +294,11 @@ async function allGraph(path, scopes) {
 }
 const graphPath = () => '/planner/plans/'+encodeURIComponent(config.planId);
 const taskPath = id => '/planner/tasks/'+encodeURIComponent(id);
-const asDateTime = date => date ? date+'T12:00:00.000Z' : null;
 function fromGraph(t) {
-  return {id:t.id,title:t.title,status:statusOf(t.percentComplete),start:t.startDateTime?iso(t.startDateTime):'',
-    due:t.dueDateTime?iso(t.dueDateTime):'',completed:t.completedDateTime?iso(t.completedDateTime):'',
+  const start=plannerSchedule(t.startDateTime,'start');
+  const due=plannerSchedule(t.dueDateTime,'due');
+  return {id:t.id,title:t.title,status:statusOf(t.percentComplete),start:start.day,startTime:start.time,
+    due:due.day,dueTime:due.time,completed:t.completedDateTime?iso(t.completedDateTime):'',
     colour:palette.find(([key])=>t.appliedCategories?.[key])?.[0]||'',
     owners:Object.keys(t.assignments||{}).map(id=>Object.keys(people).find(key=>config.users[key]===id)||id), raw:t};
 }
@@ -275,7 +318,7 @@ async function sync() {
 }
 async function persist(task, previous) {
   if(saving) throw new Error('Eine Änderung wird bereits gespeichert.');
-  if(task.start&&task.due&&task.start>task.due) throw new Error('Der Start liegt nach der Fälligkeit.');
+  const schedule=scheduleChanges(task,previous);
   if(demo) {
     const updated={...task,id:task.id||crypto.randomUUID(),completed:task.status===100?(previous?.completed||today()):''};
     const next=previous?tasks.map(t=>t.id===previous.id?updated:t):[...tasks,updated];
@@ -290,10 +333,8 @@ async function persist(task, previous) {
   saving=true;
   try {
     const base=previous?.raw;
-    const changes={};
+    const changes={...schedule};
     if(!base || previous.title!==task.title) changes.title=task.title;
-    if(!base || previous.start!==task.start) changes.startDateTime=asDateTime(task.start);
-    if(!base || previous.due!==task.due) changes.dueDateTime=asDateTime(task.due);
     const assignments={};
     for(const key of Object.keys(people)) {
       const id=config.users[key];
@@ -453,12 +494,6 @@ async function notifyCompletion(id) {
   }
   throw new Error('Push konnte nicht ausgelöst werden.');
 }
-async function preparePushSetup() {
-  if(!config.pushSetup||!new URLSearchParams(location.search).has('pushSetup')||copyPushSetup) return;
-  if(!account || account.localAccountId!==config.users?.simon) throw new Error('Einrichtung erfordert das Microsoft-Konto des Planinhabers.');
-  copyPushSetup=JSON.stringify(await pushRequest('/api/owner/setup','POST',{}));
-  $('pushSetup').hidden=false;
-}
 function browserSupportsPush() {
   return !demo && config.pushEnabled && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
 }
@@ -617,12 +652,7 @@ function wire() {
   $('settings').onclick=()=>{
     $('preferences').showModal();
     currentPush().catch(error=>{$('pushNote').textContent=error.message;});
-    preparePushSetup().catch(error=>{
-      $('pushSetupStatus').hidden=false;
-      $('pushSetupStatus').textContent=error.message+(error.status?' (HTTP '+error.status+')':'');
-    });
   };
-  $('pushSetup').onclick=()=>navigator.clipboard.writeText(copyPushSetup).then(()=>$('pushSetup').textContent='Push-Verbindung kopiert');
   $('signin').onclick=()=>runBusy($('signin'),signIn);
   $('quickSignIn').onclick=()=>runBusy($('quickSignIn'),signIn);
   $('signout').onclick=()=>runBusy($('signout'),()=>msal.logoutRedirect({account,postLogoutRedirectUri:new URL('./',location.href).href}));
@@ -675,7 +705,8 @@ function wire() {
     const button=event.submitter;
     const data=new FormData(event.target);
     const owners=Object.keys(people).filter(key=>data.has(key));
-    const task={...editTask,title:data.get('title').trim(),start:data.get('start'),due:data.get('due'),status:Number(data.get('status')),colour:data.get('colour'),owners};
+    const task={...editTask,title:data.get('title').trim(),start:data.get('start'),startTime:data.get('startTime'),
+      due:data.get('due'),dueTime:data.get('dueTime'),status:Number(data.get('status')),colour:data.get('colour'),owners};
     if(!task.title) return;
     button.disabled=true;
     $('formError').hidden=true;

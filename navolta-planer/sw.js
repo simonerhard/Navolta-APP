@@ -1,6 +1,6 @@
-const CACHE='navolta-shell-v7';
+const CACHE='navolta-shell-v8';
 const SCOPE=self.registration.scope;
-const SHELL=['./','./style.css?v=7','./config.js?v=7','./app.js?v=7','./report.js','./logo.png',
+const SHELL=['./','./style.css?v=8','./config.js?v=8','./app.js?v=8','./schedule.js','./report.js','./logo.png',
   './report-logo.jpg','./icon-192.png','./icon-512.png','./manifest.webmanifest','./vendor/msal-browser.min.js'];
 const CACHE_URLS=new Set(SHELL.map(file=>new URL(file,SCOPE).href));
 const DB_NAME='navolta-planer-meldungen';
