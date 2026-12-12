@@ -1,5 +1,5 @@
 import { makeReport } from './report.js';
-import { fetchPlanner, wait } from './connection.js?v=9';
+import { fetchPlanner, wait } from './connection.js?v=10';
 import {
   zone as tz, dayMS, iso, today, clock, dayNumber, dayISO, short, timeNumber, timeText, dateLabel,
   plannerSchedule, scheduleChanges, isPastDue as isLate, hourSlot
@@ -685,8 +685,8 @@ async function currentPush() {
   const button=$('push');
   button.disabled=true;
   $('pushTest').hidden=true;
-  if(!account || !config.pushEnabled || !synced) {
-    $('pushNote').textContent=account?'Sobald Microsoft Planner verbunden ist, kannst du Push verwalten.':'Melde dich mit Microsoft an, um Push für dieses Gerät zu verwalten.';
+  if(!account || !config.pushEnabled) {
+    $('pushNote').textContent='Melde dich mit Microsoft an, um Push für dieses Gerät zu verwalten.';
     return;
   }
   if(!browserSupportsPush()) {
@@ -694,6 +694,11 @@ async function currentPush() {
       ? 'Öffne den Planer in Chrome und installiere ihn als App, um Push einzuschalten.'
       : 'Auf iPhone und iPad die App zuerst zum Home-Bildschirm hinzufügen und dort öffnen.';
     return;
+  }
+  // Device push uses the Microsoft account. It does not depend on Planner task availability.
+  if(!synced) {
+    $('pushNote').textContent='Microsoft-Konto für Push wird geprüft.';
+    await pushRequest('/api/plan-revision','GET');
   }
   const registration=await Promise.race([navigator.serviceWorker.ready,wait(5000).then(()=>null)]);
   if(!registration) {
