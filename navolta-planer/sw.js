@@ -1,7 +1,7 @@
-const VERSION=10;
+const VERSION=11;
 const CACHE='navolta-shell-v'+VERSION;
 const SCOPE=self.registration.scope;
-const SHELL=['./','./style.css?v=10','./config.js?v=10','./app.js?v=10','./connection.js?v=10','./schedule.js','./report.js','./logo.png',
+const SHELL=['./','./style.css?v=11','./config.js?v=11','./app.js?v=11','./connection.js?v=11','./schedule.js','./report.js','./logo.png',
   './report-logo.jpg','./icon-192.png','./icon-512.png','./manifest.webmanifest','./vendor/msal-browser.min.js'];
 const CACHE_URLS=new Set(SHELL.map(file=>new URL(file,SCOPE).href));
 const DB_NAME='navolta-planer-meldungen';

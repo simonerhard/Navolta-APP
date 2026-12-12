@@ -1,5 +1,5 @@
 import { makeReport } from './report.js';
-import { fetchPlanner, wait } from './connection.js?v=10';
+import { fetchPlanner, wait } from './connection.js?v=11';
 import {
   zone as tz, dayMS, iso, today, clock, dayNumber, dayISO, short, timeNumber, timeText, dateLabel,
   plannerSchedule, scheduleChanges, isPastDue as isLate, hourSlot
@@ -43,6 +43,7 @@ let writeSequence = 0;
 let syncInFlight;
 let syncRequested = false;
 let bucketCheckedAt = 0;
+let bucketIssue = '';
 let connectionIssue = '';
 let retryTimer;
 let retryAt = 0;
@@ -131,10 +132,12 @@ function render() {
 function renderConnection() {
   const status=synced
     ? 'Datenstand '+synced.toLocaleTimeString('de-CH',{timeZone:tz,hour:'2-digit',minute:'2-digit'})
-    : (!authReady||account?'Verbindung wird aufgebaut':'Bitte anmelden');
+    : account&&connectionIssue?'Synchronisation unterbrochen'
+      : (!authReady||account?'Verbindung wird aufgebaut':'Bitte anmelden');
   $('mode').textContent=demo?'Vorschau · Beispieldaten auf diesem Gerät':'Microsoft Planner · '+status;
-  $('connectionIssue').hidden=!connectionIssue;
-  $('connectionIssue').textContent=connectionIssue;
+  const issue=connectionIssue||bucketIssue;
+  $('connectionIssue').hidden=!issue;
+  $('connectionIssue').textContent=issue;
   $('quickSignIn').hidden=demo||Boolean(account)||!msal||!authReady;
 }
 function renderBoard(list) {
@@ -341,6 +344,28 @@ function fromGraph(t) {
     colour:palette.find(([key])=>t.appliedCategories?.[key])?.[0]||'',
     owners:Object.keys(t.assignments||{}).map(id=>Object.keys(people).find(key=>config.users[key]===id)||id), raw:t};
 }
+function requirePlanAccount(users) {
+  if(!Object.values(users||{}).includes(account?.localAccountId)) {
+    throw Object.assign(new Error('Bitte eines der beiden berechtigten Microsoft-Konten verwenden.'),{status:403});
+  }
+}
+async function readPlanTasks() {
+  if(!config.planId) return connectPlan();
+  requirePlanAccount(config.users);
+  return allGraph(graphPath()+'/tasks');
+}
+async function refreshTaskBucket() {
+  try {
+    const buckets=await allGraph(graphPath()+'/buckets');
+    const selected=buckets.find(bucket=>bucket.id===config.bucketId)||(!config.bucketId?buckets[0]:null);
+    defaultBucket=selected?.id;
+    bucketCheckedAt=Date.now();
+    bucketIssue=selected?'':'Für neue Aufgaben fehlt die zugehörige Liste in Microsoft Planner.';
+  } catch {
+    if(!defaultBucket) bucketIssue='Die Aufgaben sind geladen. Die Liste für neue Aufgaben wird automatisch erneut geprüft.';
+  }
+  render();
+}
 async function sync() {
   if(!account||!authReady) return;
   syncRequested=true;
@@ -349,17 +374,7 @@ async function sync() {
     while(syncRequested&&account&&!saving) {
       syncRequested=false;
       const sequence=writeSequence;
-      if(!config.planId) await connectPlan();
-      if(!Object.values(config.users).includes(account.localAccountId)) {
-        throw Object.assign(new Error('Bitte eines der beiden berechtigten Microsoft-Konten verwenden.'),{status:403});
-      }
-      if(!bucketCheckedAt||Date.now()-bucketCheckedAt>300000) {
-        const buckets=await allGraph(graphPath()+'/buckets');
-        const selected=buckets.find(bucket=>bucket.id===config.bucketId)||(!config.bucketId?buckets[0]:null);
-        defaultBucket=selected?.id;
-        bucketCheckedAt=Date.now();
-      }
-      const list=await allGraph(graphPath()+'/tasks');
+      const list=await readPlanTasks();
       if(sequence!==writeSequence||saving) {
         syncRequested=true;
         continue;
@@ -367,12 +382,18 @@ async function sync() {
       const firstSync=!synced;
       tasks=list.map(fromGraph);
       synced=new Date();
-      connectionIssue=defaultBucket?'':'Für neue Aufgaben braucht der Plan einen gültigen Bucket.';
+      connectionIssue='';
+      if(config.bucketId&&list.some(task=>task.bucketId===config.bucketId)) {
+        defaultBucket=config.bucketId;
+        bucketCheckedAt=Date.now();
+        bucketIssue='';
+      }
       retryAt=failureCount=0;
       clearTimeout(retryTimer);
       renderAccount();
       render();
       if(firstSync&&$('preferences').open) refreshPushSettings();
+      if(!bucketCheckedAt||Date.now()-bucketCheckedAt>300000) await refreshTaskBucket();
     }
   })().finally(()=>{syncInFlight=null;});
   return syncInFlight;
@@ -381,7 +402,7 @@ function plannerFailed(error) {
   const microsoftBusy=['temporarily_unavailable','server_error','no_network_connectivity'].includes(error.errorCode);
   if(error.temporary||microsoftBusy||!navigator.onLine) {
     connectionIssue=navigator.onLine
-      ? 'Microsoft Planner antwortet vorübergehend nicht. Der Planer versucht es automatisch erneut.'
+      ? 'Microsoft Planner ist vorübergehend nicht erreichbar'+(error.status===503?' (HTTP 503)':'')+'. Der Abgleich wird automatisch erneut versucht.'
       : 'Verbindung unterbrochen. Der Planer synchronisiert automatisch, sobald du wieder online bist.';
     const delay=Math.max(error.retryAt-Date.now()||0,Math.min(60000,2500*2**Math.min(failureCount++,5)));
     retryAt=Date.now()+delay;
@@ -397,6 +418,7 @@ function plannerFailed(error) {
     synced=null;
     defaultBucket=null;
     bucketCheckedAt=0;
+    bucketIssue='';
     stopPlanWatch();
     renderAccount();
   }
@@ -524,7 +546,7 @@ async function connectPlan() {
   }
   let plans=[];
   if(requested) {
-    plans=[await graph('/planner/plans/'+encodeURIComponent(requested))];
+    plans=[{id:requested}];
   } else {
     const memberships=await allGraph('/me/memberOf?$select=id',['User.Read']);
     for(const item of memberships) {
@@ -539,9 +561,13 @@ async function connectPlan() {
     const decode=value=>Uint8Array.from(atob(value),char=>char.charCodeAt(0));
     const key=await crypto.subtle.importKey('raw',await sha('Navolta Planer Konfiguration v1:'+plan.id),'AES-GCM',false,['decrypt']);
     const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(config.iv)},key,decode(config.protectedConfig));
-    Object.assign(config,JSON.parse(new TextDecoder().decode(clear)),{planId:plan.id});
+    const details=JSON.parse(new TextDecoder().decode(clear));
+    requirePlanAccount(details.users);
+    // A successful task read also confirms Microsoft grants this account access to the plan.
+    const list=await allGraph('/planner/plans/'+encodeURIComponent(plan.id)+'/tasks');
+    Object.assign(config,details,{planId:plan.id});
     localStorage.setItem('navolta-connected-plan',plan.id);
-    return;
+    return list;
   }
   throw Object.assign(new Error('Bitte den Link für «Navolta GL – Aufgaben» mit dem freigegebenen Microsoft-Konto öffnen.'),{noPlan:true});
 }
