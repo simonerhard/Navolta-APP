@@ -15,6 +15,27 @@ main{max-width:1360px;padding:2rem 1.4rem 4rem;margin:auto}.hero{display:flex;ju
 .notification-list time { color:#57716b; font-size:.82rem }
 #connectionIssue { padding:.7rem .9rem; margin:.65rem 0; border-radius:8px; background:#ffefe5; color:#752d1e }
 
+.task-attachments {
+  display:inline-flex;
+  align-items:center;
+  flex:none;
+  gap:.23rem;
+  color:var(--green);
+  font-size:.8rem;
+  font-weight:700;
+}
+.task-attachments::before {
+  --paperclip:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 11l-8.7 8.7a4.5 4.5 0 0 1-6.4-6.4l9-9a3 3 0 0 1 4.2 4.2l-8.9 8.9a1.5 1.5 0 0 1-2.1-2.1l7.8-7.8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  content:"";
+  width:1rem;
+  height:1rem;
+  flex:none;
+  background:currentColor;
+  -webkit-mask:var(--paperclip) center / contain no-repeat;
+  mask:var(--paperclip) center / contain no-repeat;
+}
+.g-name .task-attachments { margin-inline-start:.4rem; vertical-align:middle }
+
 .schedule-fields { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:.65rem; padding:.7rem }
 .schedule-fields legend { padding:0 .25rem; color:var(--muted); font-size:.88rem; font-weight:600 }
 .g-hour-grid .g-add-hour { width:100%; height:100%; padding:.28rem .1rem; border:0; border-radius:0; color:inherit; background:transparent; font-size:.73rem }

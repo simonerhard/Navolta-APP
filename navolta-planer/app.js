@@ -1,5 +1,5 @@
 import { makeReport } from './report.js';
-import { fetchPlanner, wait } from './connection.js?v=11';
+import { fetchPlanner, wait } from './connection.js?v=12';
 import {
   zone as tz, dayMS, iso, today, clock, dayNumber, dayISO, short, timeNumber, timeText, dateLabel,
   plannerSchedule, scheduleChanges, isPastDue as isLate, hourSlot
@@ -140,6 +140,16 @@ function renderConnection() {
   $('connectionIssue').textContent=issue;
   $('quickSignIn').hidden=demo||Boolean(account)||!msal||!authReady;
 }
+function appendTaskAttachments(container,task) {
+  const count=task.raw?.referenceCount;
+  if(!Number.isSafeInteger(count)||count<1) return;
+  const label=count===1?'1 Anhang':count+' Anhänge';
+  const indicator=el('span',count,'task-attachments');
+  indicator.setAttribute('role','img');
+  indicator.setAttribute('aria-label',label);
+  indicator.title=label;
+  container.append(indicator);
+}
 function renderBoard(list) {
   $('board').replaceChildren(...Object.keys(labels).map(key=>{
     const items=list.filter(t=>t.status===Number(key));
@@ -156,6 +166,7 @@ function renderBoard(list) {
       meta.append(el('span',ownerLabel(task)));
       if(task.startTime) meta.append(el('span','Start '+dateLabel(task.start,task.startTime)));
       if(task.due) meta.append(el('span','Fällig '+dateLabel(task.due,task.dueTime),isLate(task)?'late':''));
+      appendTaskAttachments(meta,task);
       open.append(meta);
       card.append(open);
       if (task.status<100) {
@@ -229,7 +240,9 @@ function renderGantt(list) {
   rows.forEach(({task,from,to},i)=>{
     const row=i+2;
     const name=el('div',null,'g-name');
-    name.append(action(task.title,()=>openEditor(task)));
+    const open=action(task.title,()=>openEditor(task));
+    appendTaskAttachments(open,task);
+    name.append(open);
     place(name,row,1);
     for(let column=0;column<columns;column++) {
       const wd=new Date((hourly?start:start+column)*dayMS).getUTCDay();
