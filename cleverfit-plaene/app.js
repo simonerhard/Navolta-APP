@@ -1,0 +1,91 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const view=$('view'),plan=$('plan'),pins=$('pins'),sheet=$('sheet'),side=$('side'),guide=$('guide');
+const names={map:'Schnittübersicht',power:'Apparateplan',light:'Beleuchtung'};
+let key='',z=1,cx=.5,cy=.5,w,h,marks=true,serial=0;
+const saved={}, touches=new Map();
+const clamp=(a,l,r)=>Math.min(r,Math.max(l,a));
+for(let i=1;i<=48;i++)names['S'+i]='S'+i;
+for(const [k,label] of Object.entries(names)){
+ let b=document.createElement('button');b.textContent=label;b.dataset.k=k;b.onclick=()=>openPlan(k);$(k.startsWith('S')?'grid':'tabs').append(b)
+}
+$('search').oninput=e=>{let q=e.target.value.trim().toUpperCase().replace(/^S/,'');for(let b of $('grid').children)b.hidden=!b.dataset.k.slice(1).startsWith(q)};
+$('search').onkeydown=e=>{if(e.key==='Enter')$('grid').querySelector('button:not([hidden])')?.click()};
+function draw(){
+ if(!key)return;
+ let W=view.clientWidth,H=view.clientHeight,r=key==='map'?8859/7677:key.startsWith('S')?4962/3509:10631/5906;
+ w=Math.min(W,H*r)*z;h=w/r;
+ let a=Math.min(.5,W/(2*w)),b=Math.min(.5,H/(2*h));
+ cx=clamp(cx,a,1-a);cy=clamp(cy,b,1-b);
+ Object.assign(plan.style,{width:w+'px',height:h+'px',left:(W/2-cx*w)+'px',top:(H/2-cy*h)+'px'});
+ $('level').textContent=Math.round(z*100)+'%';
+ if(key==='map'){
+ let size=clamp(w/77,8,37);
+ for(let p of pins.children){p.style.width=p.style.height=size+'px';p.textContent=size>=25?p.title:''}
+ }
+}
+for(const [n,x,y] of points){
+ let b=document.createElement('button');b.style.left=x/30+'%';b.style.top=y/26+'%';b.title='S'+n;b.setAttribute('aria-label','Schnitt S'+n);
+ b.onclick=e=>{if(e.detail===0)openPlan('S'+n)};pins.append(b)
+}
+function openPlan(k,record=true){
+ if(!names[k])return;
+ if(key)saved[key]=[z,cx,cy];
+ if(record&&key!==k){if(k.startsWith('S')&&!key.startsWith('S'))history.pushState({},'','#'+k);else history.replaceState({},'','#'+k)}
+ key=k;side.classList.remove('show');touches.clear();
+ const detail=k.startsWith('S'),map=k==='map';
+ [z,cx,cy]=saved[k]||(map?[1.24,.46,.568]:[1,.5,.5]);
+ $('title').textContent=detail?'Schnitt '+k:names[k];
+ $('flag').textContent=detail||map?'':' · Vorabzug';
+ $('pdf').href=k+'.pdf';$('back').hidden=map;$('toggle').hidden=!map;
+ pins.hidden=!map||!marks;
+ $('prev').hidden=$('next').hidden=!detail;
+ $('prev').disabled=k==='S1';$('next').disabled=k==='S48';
+ $('hint').textContent=map?'Blaue Punkte öffnen die Detailschnitte':detail?'Plan 0'+(+k.slice(1)+1):'Planstand gemäss Original-PDF';
+ $('hint').style.marginRight='auto';
+ for(let b of document.querySelectorAll('[data-k]'))b.classList.toggle('on',b.dataset.k===k);
+ let id=++serial;sheet.style.visibility='hidden';sheet.alt=names[k];$('msg').hidden=false;$('msg').textContent='Plan wird geladen …';
+ sheet.onload=()=>{if(id===serial){sheet.style.visibility='visible';$('msg').hidden=true}};
+ sheet.onerror=()=>{$('msg').textContent='Plan nicht geladen. Verbindung prüfen oder PDF öffnen.'};
+ sheet.src=k+'.webp';draw()
+}
+window.onpopstate=()=>openPlan(names[location.hash.slice(1)]?location.hash.slice(1):'map',false);
+window.onpopstate();new ResizeObserver(draw).observe(view);
+function zoom(f,x=0,y=0){let t=clamp(z*f,1,32);cx+=x/w*(1-z/t);cy+=y/h*(1-z/t);z=t;draw()}
+view.onwheel=e=>{e.preventDefault();let r=view.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0017),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)};
+let origin,moved;
+function gesture(){
+ let [a,b=a]=touches.values(),r=view.getBoundingClientRect();
+ return [(a.x+b.x)/2-r.left-r.width/2,(a.y+b.y)/2-r.top-r.height/2,Math.hypot(a.x-b.x,a.y-b.y)]
+}
+view.onpointerdown=e=>{
+ if(e.button!==0)return;
+ view.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ origin=[e.clientX,e.clientY];moved=touches.size>1
+};
+view.onpointermove=e=>{
+ if(!touches.has(e.pointerId))return;
+ if(!moved&&Math.hypot(e.clientX-origin[0],e.clientY-origin[1])<5)return;
+ moved=true;let [x,y,d]=gesture();touches.set(e.pointerId,{x:e.clientX,y:e.clientY});let [u,v,l]=gesture();
+ cx+=(x-u)/w;cy+=(y-v)/h;zoom(d&&l?l/d:1,u,v)
+};
+view.onpointercancel=e=>{touches.delete(e.pointerId);moved=true};
+view.onpointerup=e=>{
+ if(!touches.delete(e.pointerId)||moved||key!=='map'||!marks)return;
+ let r=plan.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ let ds=points.map(([n,a,b])=>[Math.hypot(x-a*w/3000,y-b*h/2600),n]).sort((a,b)=>a[0]-b[0]);
+ if(ds[0][0]>22)return;
+ if(ds[0][0]>w/270&&ds[1][0]-ds[0][0]<5&&ds[0][1]!==ds[1][1]&&z<12){cx=x/w;cy=y/h;zoom(2.5);return}
+ openPlan('S'+ds[0][1])
+};
+$('back').onclick=()=>openPlan('map');$('prev').onclick=()=>openPlan('S'+(+key.slice(1)-1));$('next').onclick=()=>openPlan('S'+(+key.slice(1)+1));
+$('plus').onclick=()=>zoom(1.5);$('minus').onclick=()=>zoom(1/1.5);$('fit').onclick=()=>{z=1;cx=cy=.5;draw()};
+$('toggle').onclick=()=>{marks=!marks;pins.hidden=!marks;$('toggle').textContent=marks?'Punkte':'Punkte aus'};
+$('menu').onclick=()=>side.classList.add('show');$('closeSide').onclick=()=>side.classList.remove('show');
+$('full').onclick=async()=>{if(document.fullscreenElement)return document.exitFullscreen();if(document.body.classList.contains('focus'))return document.body.classList.remove('focus');try{await document.documentElement.requestFullscreen()}catch{document.body.classList.add('focus')}};
+$('help').onclick=()=>{guide.showModal();guide.scrollTop=0};$('done').onclick=()=>guide.close();
+$('install').onclick=()=>{guide.showModal();$('how').scrollIntoView()};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();$('native').hidden=false;$('native').onclick=async()=>{await e.prompt();$('native').hidden=true}});
+if('serviceWorker' in navigator){
+ navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('state').textContent='Alle 51 Pläne und PDFs sind offline verfügbar.'}).catch(()=>{$('state').textContent='Offline-Speicherung nicht verfügbar.'})
+}else $('state').textContent='Offline-Speicherung wird hier nicht unterstützt.';
