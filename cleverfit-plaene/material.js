@@ -3,6 +3,41 @@ function setupList(){
  const by=id=>document.getElementById(id), dlg=by('materials'), filter=by('strand'), q=by('article'), list=by('parts');
  const labels=strands.map(([room],i)=>i<21?'Strang '+(i+1)+' · '+room:room);
  labels.forEach((s,i)=>filter.add(new Option(s,i)));
+ const areas=[
+ [418,114,1009,129],[414,187,1013,202],[380,260,1003,276],[202,325,1012,342],[170,406,717,424],
+ [359,478,617,497],[362,552,715,570],[297,634,714,652],[293,707,589,726],[257,780,586,799],
+ [720,778,965,803],[721,727,965,746],[629,682,697,726],[333,511,349,577],[146,561,321,580],[141,510,322,528],
+ [790,397,808,706],[827,609,997,702],[850,582,927,600],[827,396,997,492],[850,496,927,515],
+ [718,661,783,715],[718,606,783,659]];
+ const room=i=>[12,17,19,21,22].includes(i);
+ const target=by('areaBox'),tag=by('areaLabel'),layer=by('lightPins');
+ let selected=-1;
+ function focusLight(i){
+  dlg.close();openPlan('light');history.replaceState({},'','#light');
+  selected=i;
+  if(i<0){z=1;cx=cy=.5;draw();return}
+  const [l,t,r,b]=areas[i];
+  const base=Math.min(view.clientWidth,view.clientHeight*10631/5906);
+  z=Math.min(16,.86*view.clientWidth*1600/((r-l)*base),.68*view.clientHeight*1600/((b-t)*base));
+  cx=(l+r)/3200;cy=(t+b)/1778;
+  Object.assign(target.style,{left:l/16+'%',top:t/8.89+'%',width:(r-l)/16+'%',height:(b-t)/8.89+'%'});
+  tag.textContent=(room(i)?'Raum · ':'')+labels[i];draw()
+ }
+ window.clearLights=()=>{selected=-1};
+ window.drawLights=()=>{
+  const active=key==='light';
+  layer.hidden=!active||selected>=0;target.hidden=tag.hidden=!active||selected<0;
+  by('lightList').textContent=selected<0?'Stückliste Beleuchtung':'Zur Stückliste';
+  for(let el of layer.children)el.style.width=el.style.height=clamp(w/70,15,34)+'px'
+ };
+ areas.forEach(([l,t,r,b],i)=>{
+  const btn=document.createElement('button');btn.textContent=i<21?i+1:'S'+(i-20);
+  btn.title=labels[i]+' · Stückliste';btn.setAttribute('aria-label',btn.title);
+  btn.style.left=(i===16?775:i===13?352:i===17||i===19?945:i===6?411:i===11?768:l)/16+'%';btn.style.top=(i===16?467:i===20?490:(t+b)/2)/8.89+'%';
+  if(room(i))btn.className='room';
+  btn.onclick=()=>{filter.value=i;q.value='';render();by('lightList').click()};layer.append(btn)
+ });
+ window.drawLights();
  function render(){
   let i=Number(filter.value), query=q.value.toLowerCase().trim(), count=0;
   list.replaceChildren();
@@ -14,7 +49,7 @@ function setupList(){
    const amount=found.reduce((a,[,v])=>a+v,0);
    const d=document.createElement('details');
    d.innerHTML='<summary><span>'+name+'<small>'+code.replace(' ??','')+(code.includes('?')?' · Artikelnummer prüfen':'')+(total===null&&i<0?' · Summe berechnet':'')+'</small></span><b>'+amount+' Stk.</b></summary>';
-   for(const [s,n] of found){let p=document.createElement('p');p.textContent=s+' · '+n+' Stk.';d.append(p)}
+   for(const [s,n,k] of found){let p=document.createElement('button');p.className='jump';p.textContent=s+' · '+n+' Stk.  › '+(room(k)?'Raum':'Plan');p.onclick=()=>focusLight(k);d.append(p)}
    if(!found.length)d.append('Keine Menge zugeordnet.');
    if(total===null)d.append('Im PDF fehlt das Total. Die Einzelmengen ergeben insgesamt 6 Stück.');
    if(code.includes('?'))d.append('Die Artikelnummer ist im Original mit «??» vermerkt.');
@@ -22,7 +57,7 @@ function setupList(){
   });
   by('hits').textContent=count+' Positionen · Mengen für die aktuelle Auswahl';
   if(!count)list.textContent='Keine Treffer. Auswahl oder Suchbegriff ändern.';
-  list.scrollTop=0;
+  by('toLight').textContent=i<0?'Beleuchtungsplan':room(i)?'Raum im Plan':'Strang im Plan';list.scrollTop=0;
  }
  q.oninput=filter.onchange=render;
  by('clearList').onclick=()=>{filter.value='-1';q.value='';render()};
@@ -30,7 +65,7 @@ function setupList(){
  by('openList').onclick=by('lightList').onclick=()=>{history.pushState({},'','#stueckliste');show()};
  dlg.onclose=()=>{if(location.hash==='#stueckliste')history.replaceState({},'','#'+key)};
  by('exitList').onclick=()=>dlg.close();
- by('toLight').onclick=()=>{dlg.close();openPlan('light')};
+ by('toLight').onclick=()=>focusLight(Number(filter.value));
  const prev=window.onpopstate;
  window.onpopstate=()=>{if(location.hash==='#stueckliste')show();else{dlg.close();prev()}};
  render();

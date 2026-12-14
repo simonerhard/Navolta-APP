@@ -19,6 +19,7 @@ function draw(){
  cx=clamp(cx,a,1-a);cy=clamp(cy,b,1-b);
  Object.assign(plan.style,{width:w+'px',height:h+'px',left:(W/2-cx*w)+'px',top:(H/2-cy*h)+'px'});
  $('level').textContent=Math.round(z*100)+'%';
+ if(window.drawLights)window.drawLights();
  if(key==='map'){
  let size=clamp(w/77,8,37);
  for(let p of pins.children){p.style.width=p.style.height=size+'px';p.textContent=size>=25?p.title:''}
@@ -60,7 +61,7 @@ function gesture(){
  return [(a.x+b.x)/2-r.left-r.width/2,(a.y+b.y)/2-r.top-r.height/2,Math.hypot(a.x-b.x,a.y-b.y)]
 }
 view.onpointerdown=e=>{
- if(e.button!==0||e.target.id==='lightList')return;
+ if(e.button!==0||e.target.closest('button:not(#pins button)'))return;
  view.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
  origin=[e.clientX,e.clientY];moved=touches.size>1
 };
@@ -80,7 +81,7 @@ view.onpointerup=e=>{
  openPlan('S'+ds[0][1])
 };
 $('back').onclick=()=>openPlan('map');$('prev').onclick=()=>openPlan('S'+(+key.slice(1)-1));$('next').onclick=()=>openPlan('S'+(+key.slice(1)+1));
-$('plus').onclick=()=>zoom(1.5);$('minus').onclick=()=>zoom(1/1.5);$('fit').onclick=()=>{z=1;cx=cy=.5;draw()};
+$('plus').onclick=()=>zoom(1.5);$('minus').onclick=()=>zoom(1/1.5);$('fit').onclick=()=>{if(key==='light')window.clearLights();z=1;cx=cy=.5;draw()};
 $('toggle').onclick=()=>{marks=!marks;pins.hidden=!marks;$('toggle').textContent=marks?'Punkte':'Punkte aus'};
 $('menu').onclick=()=>side.classList.add('show');$('closeSide').onclick=()=>side.classList.remove('show');
 $('full').onclick=async()=>{if(document.fullscreenElement)return document.exitFullscreen();if(document.body.classList.contains('focus'))return document.body.classList.remove('focus');try{await document.documentElement.requestFullscreen()}catch{document.body.classList.add('focus')}};
