@@ -7,7 +7,7 @@ const saved={}, touches=new Map();
 const clamp=(a,l,r)=>Math.min(r,Math.max(l,a));
 for(let i=1;i<=48;i++)names['S'+i]='S'+i;
 for(const [k,label] of Object.entries(names)){
- let b=document.createElement('button');b.textContent=label;b.dataset.k=k;b.onclick=()=>openPlan(k);$(k.startsWith('S')?'grid':'tabs').append(b)
+ let b=document.createElement('button');b.textContent=label;b.dataset.k=k;if(k==='S17'){b.title='Massänderung 14.12.2026';b.style.borderColor='#c43722'}b.onclick=()=>openPlan(k);$(k.startsWith('S')?'grid':'tabs').append(b)
 }
 $('search').oninput=e=>{let q=e.target.value.trim().toUpperCase().replace(/^S/,'');for(let b of $('grid').children)b.hidden=!b.dataset.k.slice(1).startsWith(q)};
 $('search').onkeydown=e=>{if(e.key==='Enter')$('grid').querySelector('button:not([hidden])')?.click()};
@@ -38,12 +38,13 @@ function openPlan(k,record=true){
  [z,cx,cy]=saved[k]||(map?[1.24,.46,.568]:[1,.5,.5]);
  $('title').textContent=detail?'Schnitt '+k:names[k];
  $('lightList').hidden=k!=='light';
- $('flag').textContent=detail||map?'':' · Vorabzug';
+ $('flag').textContent=k==='S17'?' · Änderung 14.12.2026':detail||map?'':' · Vorabzug';
  $('pdf').href=k+'.pdf';$('back').hidden=map;$('toggle').hidden=!map;
  pins.hidden=!map||!marks;
  $('prev').hidden=$('next').hidden=!detail;
  $('prev').disabled=k==='S1';$('next').disabled=k==='S48';
  $('hint').textContent=map?'Blaue Punkte öffnen die Detailschnitte':detail?'Plan 0'+(+k.slice(1)+1):'Planstand gemäss Original-PDF';
+ if(k==='S17')$('hint').textContent='Plan 018 · Massänderung prüfen';
  $('hint').style.marginRight='auto';
  for(let b of document.querySelectorAll('[data-k]'))b.classList.toggle('on',b.dataset.k===k);
  let id=++serial;sheet.style.visibility='hidden';sheet.alt=names[k];$('msg').hidden=false;$('msg').textContent='Plan wird geladen …';
