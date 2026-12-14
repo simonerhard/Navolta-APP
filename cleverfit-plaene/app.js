@@ -36,6 +36,7 @@ function openPlan(k,record=true){
  const detail=k.startsWith('S'),map=k==='map';
  [z,cx,cy]=saved[k]||(map?[1.24,.46,.568]:[1,.5,.5]);
  $('title').textContent=detail?'Schnitt '+k:names[k];
+ $('lightList').hidden=k!=='light';
  $('flag').textContent=detail||map?'':' · Vorabzug';
  $('pdf').href=k+'.pdf';$('back').hidden=map;$('toggle').hidden=!map;
  pins.hidden=!map||!marks;
@@ -59,7 +60,7 @@ function gesture(){
  return [(a.x+b.x)/2-r.left-r.width/2,(a.y+b.y)/2-r.top-r.height/2,Math.hypot(a.x-b.x,a.y-b.y)]
 }
 view.onpointerdown=e=>{
- if(e.button!==0)return;
+ if(e.button!==0||e.target.id==='lightList')return;
  view.setPointerCapture(e.pointerId);touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
  origin=[e.clientX,e.clientY];moved=touches.size>1
 };
@@ -87,5 +88,5 @@ $('help').onclick=()=>{guide.showModal();guide.scrollTop=0};$('done').onclick=()
 $('install').onclick=()=>{guide.showModal();$('how').scrollIntoView()};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();$('native').hidden=false;$('native').onclick=async()=>{await e.prompt();$('native').hidden=true}});
 if('serviceWorker' in navigator){
- navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('state').textContent='Alle 51 Pläne und PDFs sind offline verfügbar.'}).catch(()=>{$('state').textContent='Offline-Speicherung nicht verfügbar.'})
+ navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('state').textContent='Alle 51 Pläne, PDFs und die Stückliste sind offline verfügbar.'}).catch(()=>{$('state').textContent='Offline-Speicherung nicht verfügbar.'})
 }else $('state').textContent='Offline-Speicherung wird hier nicht unterstützt.';
