@@ -1,7 +1,7 @@
 import {pdfShareButton} from '../share-pdf.mjs';
 import {csvRows, jsonRecords, makePlan, tableRecords} from './plan.mjs';
 import {topwerkRecords} from './topwerk.mjs';
-import {companies, companyTasks, reportPeriod, createContractorPdf} from './report.mjs';
+import {companies, companyTasks, periodTasks, reportPeriod, createContractorPdf} from './report.mjs?v=20261215-topwerk';
 
 const byId = id => document.getElementById(id);
 const refresh = byId('sync-open');
@@ -12,6 +12,11 @@ const range = byId('sync-range');
 const status = byId('sync-status');
 const result = byId('sync-result');
 const list = byId('sync-results');
+const topwerkList = byId('topwerk-results');
+const topwerkStatus = byId('topwerk-status');
+const topwerkShareStatus = byId('topwerk-share-status');
+const topwerk = {name:'Topwerk · NSHV-Ablauf und Taskliste', slug:'Topwerk'};
+const morningSchedule = 'Morgenabgleich täglich um 06.00 Uhr (Schweizer Zeit).';
 const storageKey = 'navolta.gebaeude-g.gantt.v1';
 const feed = document.querySelector('meta[name=topwerk-feed]').content.trim();
 const dayFormat = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Zurich'});
@@ -19,6 +24,7 @@ const stampFormat = new Intl.DateTimeFormat('de-CH', {
   timeZone:'Europe/Zurich', dateStyle:'short', timeStyle:'short'
 });
 let revision = 0;
+let topwerkRevision = 0;
 let logoRequest;
 
 const today = () => dayFormat.format(new Date());
@@ -50,13 +56,14 @@ function openEditor(file) {
   byId('pdf-editor').scrollIntoView({block:'start'});
 }
 
-function reportItem(company, tasks, period, bytes) {
+function reportItem(company, tasks, period, bytes, isTopwerk = false) {
   const item = document.createElement('li');
   const title = document.createElement('strong');
-  title.textContent = company.name;
+  title.textContent = isTopwerk ? period.title : company.name;
   const count = document.createElement('span');
   count.className = 'report-count';
-  count.textContent = tasks.length+' '+(tasks.length===1 ? 'offene Aufgabe' : 'offene Aufgaben');
+  const label = tasks.length===1 ? 'Aufgabe' : 'Aufgaben';
+  count.textContent = tasks.length+' '+(isTopwerk ? '' : 'offene ')+label;
   item.append(title,count);
   const file = new File([bytes], 'GebaeudeG_'+company.slug+'_'+period.title+'_'+period.suffix+'.pdf',
     {type:'application/pdf'});
@@ -69,19 +76,66 @@ function reportItem(company, tasks, period, bytes) {
   edit.className = 'primary';
   edit.textContent = 'In App ausfüllen';
   edit.addEventListener('click', () => openEditor(file));
-  actions.append(fileLink(file,url,'PDF öffnen'), edit, fileLink(file,url,'PDF herunterladen',true),
-    pdfShareButton(file, message => {result.textContent = message;}));
+  actions.append(fileLink(file,url,'PDF öffnen'));
+  if (!isTopwerk) actions.append(edit);
+  actions.append(fileLink(file,url,'PDF herunterladen',true),
+    pdfShareButton(file, message => {(isTopwerk ? topwerkShareStatus : result).textContent = message;}));
   item.append(actions);
   return item;
 }
 
-async function showReports(refreshMessage = '') {
-  const version = ++revision;
+function clearReports(list) {
   for (const actions of list.querySelectorAll('[data-report-url]')) {
     URL.revokeObjectURL(actions.dataset.reportUrl);
   }
   list.replaceChildren();
   list.hidden = true;
+}
+
+function loadLogo() {
+  logoRequest ??= fetch(new URL('../navolta.png',import.meta.url))
+    .then(response => response.ok ? response.arrayBuffer() : null).catch(() => null);
+  return logoRequest;
+}
+
+async function showTopwerk() {
+  const version = ++topwerkRevision;
+  clearReports(topwerkList);
+  topwerkShareStatus.textContent = '';
+  try {
+    const day = date.value;
+    const week = reportPeriod(day,true);
+    const snapshot = readSnapshots().find(entry => Array.isArray(entry.topwerkTasks)
+      && entry.from<=week.from && entry.to>=week.to);
+    if (!snapshot) {
+      topwerkStatus.textContent = morningSchedule+' Für die ausgewählte Woche liegt auf diesem Gerät noch kein vollständiger Topwerk-Abruf vor.';
+      return;
+    }
+    const stamp = stampFormat.format(new Date(snapshot.at));
+    topwerkStatus.textContent = 'Topwerk-Abruf: '+stamp+'. PDFs werden vorbereitet …';
+    const logo = await loadLogo();
+    const periods = [
+      {...reportPeriod(day,false),title:'Tagestask'},
+      {...week,title:'Wochentask',suffix:week.suffix+'_Stand_'+snapshot.day}
+    ];
+    const reports = await Promise.all(periods.map(async period => {
+      const tasks = periodTasks(snapshot.topwerkTasks,period);
+      const bytes = await createContractorPdf(window.PDFLib,topwerk,period,tasks,logo,'Quelle: Topwerk · Abruf '+stamp);
+      return {period,tasks,bytes};
+    }));
+    if (version!==topwerkRevision) return;
+    topwerkList.append(...reports.map(({period,tasks,bytes}) => reportItem(topwerk,tasks,period,bytes,true)));
+    topwerkList.hidden = false;
+    topwerkStatus.textContent = 'Topwerk-Abruf: '+stamp+
+      (snapshot.day===today() ? '. ' : ' (früherer Stand). ')+morningSchedule;
+  } catch (error) {
+    if (version===topwerkRevision) topwerkStatus.textContent = 'Topwerk-PDFs konnten nicht erstellt werden. '+error.message;
+  }
+}
+
+async function showReports(refreshMessage = '') {
+  const version = ++revision;
+  clearReports(list);
   result.textContent = '';
   try {
     const period = reportPeriod(date.value,type.value==='week');
@@ -100,12 +154,8 @@ async function showReports(refreshMessage = '') {
       result.textContent = 'Im letzten Gantt-Abruf sind für diesen Zeitraum keine offenen Aufgaben der beiden Firmen erfasst.';
       return;
     }
-    if (!logoRequest) {
-      logoRequest = fetch(new URL('../navolta.png',import.meta.url))
-        .then(response => response.ok ? response.arrayBuffer() : null).catch(() => null);
-    }
     result.textContent = 'Unternehmer-PDFs werden erstellt …';
-    const logo = await logoRequest;
+    const logo = await loadLogo();
     const source = 'Quelle: Topwerk-Gantt · Abruf '+stampFormat.format(new Date(snapshot.at));
     const exports = await Promise.all(withTasks.map(async ({company,tasks}) => ({
       company,tasks,bytes:await createContractorPdf(window.PDFLib,company,period,tasks,logo,source)
@@ -120,16 +170,20 @@ async function showReports(refreshMessage = '') {
   }
 }
 
-function saveSnapshot(records, at, {from,to}, excel1904) {
+function saveSnapshot(records, at, {from,to}, excel1904, completeTopwerk = false) {
   const plan = makePlan(records,excel1904);
   if (plan.rejected.length) throw Error('Mindestens eine Aufgabe hat ungültige Termine.');
   const open = plan.tasks.filter(task => !/^(erledigt|abgeschlossen|done|completed|100\s*%)$/i.test(task.status.trim()));
   const tasks = companies.flatMap(company => companyTasks(open,company,{from,to})
     .map(task => ({...task,companies:[company.name]})));
   const saved = readSnapshots();
-  if (saved.some(entry => entry.from===from && entry.at>at)) return;
-  const snapshots = saved.filter(entry => entry.from!==from).slice(0,25);
-  localStorage.setItem(storageKey,JSON.stringify([{day:dayFormat.format(new Date(at)),from,to,at,tasks},...snapshots]));
+  if (saved.some(entry => entry.from===from && entry.at>at
+      && (!completeTopwerk || Array.isArray(entry.topwerkTasks)))) return;
+  const snapshots = saved.filter(entry => entry.from!==from
+    || (Array.isArray(entry.topwerkTasks) && (!completeTopwerk || entry.at>at))).slice(0,25);
+  const snapshot = {day:dayFormat.format(new Date(at)),from,to,at,tasks};
+  if (completeTopwerk) snapshot.topwerkTasks = periodTasks(plan.tasks,{from,to});
+  localStorage.setItem(storageKey,JSON.stringify([snapshot,...snapshots].sort((a,b)=>b.at.localeCompare(a.at))));
 }
 
 async function refreshReports() {
@@ -169,9 +223,11 @@ if (runner) {
     try {
       const rows = csvRows(paste.value.trim());
       const source = topwerkRecords(rows) ?? {records:tableRecords(rows)};
-      saveSnapshot(source.records,new Date().toISOString(),reportPeriod(date.value,true),source.excel1904);
+      saveSnapshot(source.records,new Date().toISOString(),reportPeriod(date.value,true),source.excel1904,
+        byId('sync-complete-topwerk').checked);
       paste.value = '';
-      await showReports();
+      byId('sync-complete-topwerk').checked = false;
+      await Promise.all([showReports(),showTopwerk()]);
     } catch (error) {
       status.textContent = 'Gantt-Abruf konnte nicht gespeichert werden. '+error.message;
     }
@@ -181,9 +237,17 @@ if (runner) {
 form.addEventListener('submit', event => event.preventDefault());
 refresh.addEventListener('click', refreshReports);
 type.addEventListener('change', () => showReports());
-date.addEventListener('change', () => feed ? refreshReports() : showReports());
-window.addEventListener('storage', event => {
-  if (event.key===storageKey) showReports();
+date.addEventListener('change', () => {
+  showTopwerk();
+  if (feed) refreshReports();
+  else showReports();
 });
+window.addEventListener('storage', event => {
+  if (event.key===storageKey) {
+    showTopwerk();
+    showReports();
+  }
+});
+showTopwerk();
 if (feed) refreshReports();
 else showReports();

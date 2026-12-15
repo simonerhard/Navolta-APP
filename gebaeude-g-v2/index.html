@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/navolta-apple-touch.png">
 <meta name="topwerk-feed" content="">
 <title>Navolta · Gebäude G</title>
-<link rel="stylesheet" href="styles.css?v=20261208-g-v2">
+<link rel="stylesheet" href="styles.css?v=20261215-topwerk">
 <script defer src="template.js"></script>
 <script defer src="pdf-lib.min.js"></script>
 <script defer src="pdf.js?v=20261208-journal-teilung"></script>
@@ -19,7 +19,7 @@
 <script defer src="../pdf-zielkontrolle/vendor/fontkit.umd.min.js"></script>
 <script type="module" src="../pdf-zielkontrolle/editor.mjs?v=20261208-journal-teilung"></script>
 <script defer src="app.js?v=20261208-g-v2"></script>
-<script type="module" src="abgleich/ui.mjs?v=20261208-wochenwahl"></script>
+<script type="module" src="abgleich/ui.mjs?v=20261215-topwerk"></script>
 <script type="module" src="journal-import.mjs?v=20261208"></script>
 <script defer src="install.js?v=20261208"></script>
 </head>
@@ -124,6 +124,11 @@
     <div class="card" id="task-sync">
       <div class="card-header gantt-header"><div><h2>Tages- und Wochenberichte</h2><p>Topwerk-Gantt · Offene E-Life-Aufgaben</p></div><button id="sync-open" class="primary" type="button" aria-controls="sync-results">Abgleichen</button></div>
       <form class="contractor-body" id="sync-form">
+        <h3>Topwerk · Tagestask und Wochentask</h3>
+        <p id="topwerk-status" role="status">Morgenabgleich täglich um 06.00 Uhr (Schweizer Zeit).</p>
+        <ul id="topwerk-results" hidden></ul>
+        <p id="topwerk-share-status" role="status"></p>
+        <h3>Berichte je Unternehmer</h3>
         <div class="contractor-fields">
           <label>Bericht<select id="sync-period"><option value="day">Tagestask</option><option value="week">Wochentask</option></select></label>
           <label>Datum<input id="sync-date" type="date" required></label>
@@ -134,6 +139,7 @@
         </div>
         <div id="sync-runner" hidden>
           <label>Gantt-Daten des automatischen Abrufs<textarea id="sync-paste" rows="4"></textarea></label>
+          <label><input type="checkbox" id="sync-complete-topwerk"> Vollständiger Topwerk-Abruf (NSHV-Ablauf und Task- &amp; To-do-Liste)</label>
           <button type="button" id="sync-import" class="secondary">Abruf speichern</button>
         </div>
         <p id="sync-result" role="status"></p>

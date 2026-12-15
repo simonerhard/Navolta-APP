@@ -139,13 +139,13 @@ dialog::backdrop{background:#10263791}
 #task-sync [hidden]{display:none}
 #task-sync .contractor-body textarea{display:block;width:100%;margin:5px 0 10px}
 #sync-status,#sync-result{margin:10px 0;color:var(--muted)}
-#sync-results{padding-left:18px}
-#sync-results li{margin:10px 0}
+:is(#sync-results,#topwerk-results){padding-left:18px}
+:is(#sync-results,#topwerk-results) li{margin:10px 0}
 #sync-create:disabled{opacity:.55;cursor:default}
 
 [data-share-download][hidden],#journal-pdf-list[hidden]{display:none}
 #share-dialog .actions,#journal-pdf-list .contractor-actions{flex-wrap:wrap}
-#sync-results .contractor-actions,#journal-pdf-list .contractor-actions{margin:.35rem 0}
+:is(#sync-results,#topwerk-results) .contractor-actions,#journal-pdf-list .contractor-actions{margin:.35rem 0}
 #journal-pdf-list{padding-inline-start:22px;overflow-wrap:anywhere}
 #journal-import{display:block;width:100%;margin:.4rem 0}
 #journal-import::file-selector-button{min-height:43px}
@@ -170,9 +170,9 @@ dialog::backdrop{background:#10263791}
   background:#edf6f7;border-radius:9px;padding:13px 15px;margin-bottom:15px}
 .gantt-status p{margin:4px 0 0;color:var(--muted);font-size:.88rem}
 .gantt-status a{text-decoration:underline;text-underline-offset:.15em;color:#15566a;font-weight:650;font-size:.87rem}
-#sync-results{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#sync-results li{padding:15px;margin:0;border:1px solid var(--line);border-radius:10px;background:#f7fafb}
+:is(#sync-results,#topwerk-results){list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+:is(#sync-results,#topwerk-results) li{padding:15px;margin:0;border:1px solid var(--line);border-radius:10px;background:#f7fafb}
 .report-count{display:block;color:var(--muted);font-size:.86rem;margin:5px 0 10px}
-#sync-results .contractor-actions{margin:0}
+:is(#sync-results,#topwerk-results) .contractor-actions{margin:0}
 #sync-result:empty{display:none}
-@media(max-width:680px){#sync-results{grid-template-columns:1fr}}
+@media(max-width:680px){:is(#sync-results,#topwerk-results){grid-template-columns:1fr}}

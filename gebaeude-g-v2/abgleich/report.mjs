@@ -22,12 +22,15 @@ export function reportPeriod(day, isWeek) {
 const companyKey = name => name.replace(/\s*\(Mit(?:wirkung)?\)\s*$/i,'').trim().toLocaleLowerCase('de-CH');
 
 export function companyTasks(tasks, company, period) {
-  const filtered = tasks.filter(task=>task.companies.some(name=>companyKey(name)===companyKey(company.name))
-    && task.start.day<=period.to
+  return periodTasks(tasks.filter(task=>task.companies.some(name=>companyKey(name)===companyKey(company.name))),period);
+}
+
+export function periodTasks(tasks, period) {
+  const filtered = tasks.filter(task=>task.start.day<=period.to
     && (task.end.day>period.from || (task.end.day===period.from && (task.start.day===period.from || task.end.time!=='00:00'))));
   const distinct = new Map();
   for (const task of filtered) {
-    const key = JSON.stringify([task.title,task.start.day,task.start.time,task.end.day,task.end.time,task.location]);
+    const key = JSON.stringify([task.id || '',task.title,task.start.day,task.start.time,task.end.day,task.end.time,task.location]);
     const old = distinct.get(key);
     if (!old || (!old.note && task.note)) distinct.set(key,task);
   }
@@ -77,6 +80,7 @@ function wrap(text,font,size,width) {
 }
 
 export async function createContractorPdf(pdf,company,period,tasks,logoBytes,source) {
+  const isTopwerk = company.slug==='Topwerk';
   const {PDFDocument,StandardFonts,rgb}=pdf;
   const doc=await PDFDocument.create();
   const fonts={
@@ -87,7 +91,7 @@ export async function createContractorPdf(pdf,company,period,tasks,logoBytes,sou
   const form=doc.getForm();
   doc.setTitle(period.title+' · '+company.name+' · Gebäude G');
   doc.setAuthor('Navolta AG');
-  doc.setSubject('Unternehmer: '+company.name);
+  doc.setSubject(isTopwerk ? 'Topwerk · Gebäude G' : 'Unternehmer: '+company.name);
   const navy=rgb(.063,.15,.23), teal=rgb(.03,.44,.51), muted=rgb(.24,.33,.39);
   const pale=rgb(.91,.95,.96), white=rgb(1,1,1), border=rgb(.56,.65,.70);
   const pages=[], x=39, width=517, ceiling=842;
@@ -107,7 +111,7 @@ export async function createContractorPdf(pdf,company,period,tasks,logoBytes,sou
     rect(0,719,595,123,navy);
     rect(0,716,595,3,teal);
     text('BACHEM · GEBÄUDE G · NSHV G042',x,813,10,fonts.bold,white);
-    text(period.title+' für Unternehmer',x,781,22,fonts.bold,white);
+    text(isTopwerk ? period.title : period.title+' für Unternehmer',x,781,22,fonts.bold,white);
     text(company.name,x,755,12,fonts.bold,white);
     text(period.label,x,735,10,fonts.regular,white);
     if (logo) {
@@ -121,14 +125,19 @@ export async function createContractorPdf(pdf,company,period,tasks,logoBytes,sou
     text('Datum der Rückmeldung (TT.MM.JJJJ)',369,y,9,fonts.bold);
     input('Unternehmer_Name','Vorname und Name des Unternehmers',x,y-25,310,20,100);
     input('Unternehmer_Datum','Datum der Rückmeldung (TT.MM.JJJJ)',369,y-25,187,20,10);
-    text('Je Aufgabe den eigenen Beitrag bewerten und Abweichungen vermerken.',x,y-43,9,fonts.regular,muted);
+    text(isTopwerk ? 'Aufgaben abhaken und Rückmeldungen erfassen.' :
+      'Je Aufgabe den eigenen Beitrag bewerten und Abweichungen vermerken.',x,y-43,9,fonts.regular,muted);
     y-=55;
   }
   newPage();
+  if (isTopwerk && !tasks.length) {
+    text('Für diesen Zeitraum sind im geprüften Topwerk-Stand keine Aufgaben terminiert.',x,y-11);
+    y-=26;
+  }
   const rows=[{title:period.goal+' erreicht?',slot:'Gesamtbeurteilung',details:''},...tasks.map(task=>({
     title:task.title,
     slot:schedule(task,period),
-    details:summary([task.owner,task.status&&'Planstatus: '+task.status,task.location,task.note].filter(Boolean).join(' · '))
+    details:summary([task.owner,isTopwerk&&task.companies.join(', '),task.status&&'Planstatus: '+task.status,task.location,task.note].filter(Boolean).join(' · '))
   }))];
   for (const [i,row] of rows.entries()) {
     const slot=wrap(row.slot,fonts.bold,8.5,width-16);
@@ -146,7 +155,7 @@ export async function createContractorPdf(pdf,company,period,tasks,logoBytes,sou
     const suffix=String(i).padStart(2,'0');
     const radio=form.createRadioGroup('Ziel_'+suffix);
     radio.acroField.dict.set(pdf.PDFName.of('TU'),pdf.PDFHexString.fromText(row.slot+' · '+row.title));
-    for (const [left,key,label] of [[47,'Erreicht','Erreicht'],[133,'Nicht_erreicht','Nicht erreicht']]) {
+    for (const [left,key,label] of [[47,'Erreicht',isTopwerk?'Erledigt':'Erreicht'],[133,'Nicht_erreicht',isTopwerk?'Offen':'Nicht erreicht']]) {
       radio.addOptionToPage(key,page,{x:left,y:cursor-3,width:11,height:11,borderColor:border,backgroundColor:white,textColor:navy});
       text(label,left+16,cursor,8.5);
     }
