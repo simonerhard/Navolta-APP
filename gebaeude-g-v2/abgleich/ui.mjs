@@ -2,6 +2,7 @@ import {pdfShareButton} from '../share-pdf.mjs';
 import {csvRows, jsonRecords, makePlan, tableRecords} from './plan.mjs';
 import {topwerkRecords} from './topwerk.mjs';
 import {companies, companyTasks, periodTasks, reportPeriod, createContractorPdf} from './report.mjs?v=20261215-topwerk';
+import {topwerkPdfPreview} from './preview.mjs?v=20261215-topwerk-vorschau';
 
 const byId = id => document.getElementById(id);
 const refresh = byId('sync-open');
@@ -15,6 +16,7 @@ const list = byId('sync-results');
 const topwerkList = byId('topwerk-results');
 const topwerkStatus = byId('topwerk-status');
 const topwerkShareStatus = byId('topwerk-share-status');
+const preview = topwerkPdfPreview();
 const topwerk = {name:'Topwerk · NSHV-Ablauf und Taskliste', slug:'Topwerk'};
 const morningSchedule = 'Morgenabgleich täglich um 06.00 Uhr (Schweizer Zeit).';
 const storageKey = 'navolta.gebaeude-g.gantt.v1';
@@ -100,6 +102,7 @@ function loadLogo() {
 
 async function showTopwerk() {
   const version = ++topwerkRevision;
+  preview.clear();
   clearReports(topwerkList);
   topwerkShareStatus.textContent = '';
   try {
@@ -126,6 +129,7 @@ async function showTopwerk() {
     if (version!==topwerkRevision) return;
     topwerkList.append(...reports.map(({period,tasks,bytes}) => reportItem(topwerk,tasks,period,bytes,true)));
     topwerkList.hidden = false;
+    preview.show(reports);
     topwerkStatus.textContent = 'Topwerk-Abruf: '+stamp+
       (snapshot.day===today() ? '. ' : ' (früherer Stand). ')+morningSchedule;
   } catch (error) {

@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icons/navolta-apple-touch.png">
 <meta name="topwerk-feed" content="">
 <title>Navolta · Gebäude G</title>
-<link rel="stylesheet" href="styles.css?v=20261215-topwerk">
+<link rel="stylesheet" href="styles.css?v=20261215-topwerk-vorschau">
 <script defer src="template.js"></script>
 <script defer src="pdf-lib.min.js"></script>
 <script defer src="pdf.js?v=20261208-journal-teilung"></script>
@@ -19,7 +19,7 @@
 <script defer src="../pdf-zielkontrolle/vendor/fontkit.umd.min.js"></script>
 <script type="module" src="../pdf-zielkontrolle/editor.mjs?v=20261208-journal-teilung"></script>
 <script defer src="app.js?v=20261208-g-v2"></script>
-<script type="module" src="abgleich/ui.mjs?v=20261215-topwerk"></script>
+<script type="module" src="abgleich/ui.mjs?v=20261215-topwerk-vorschau"></script>
 <script type="module" src="journal-import.mjs?v=20261208"></script>
 <script defer src="install.js?v=20261208"></script>
 </head>
@@ -128,6 +128,19 @@
         <p id="topwerk-status" role="status">Morgenabgleich täglich um 06.00 Uhr (Schweizer Zeit).</p>
         <ul id="topwerk-results" hidden></ul>
         <p id="topwerk-share-status" role="status"></p>
+        <section id="topwerk-preview" class="topwerk-preview" aria-labelledby="topwerk-preview-title" hidden>
+          <h3 id="topwerk-preview-title">PDF-Vorschau</h3>
+          <div class="contractor-actions" role="group" aria-label="PDF auswählen">
+            <button type="button" id="preview-day" class="secondary" aria-pressed="true">Tagestask anzeigen</button>
+            <button type="button" id="preview-week" class="secondary" aria-pressed="false">Wochentask anzeigen</button>
+          </div>
+          <div class="topwerk-preview-pages" role="group" aria-label="PDF-Seiten">
+            <button type="button" id="preview-previous" class="secondary" disabled>Zurück</button>
+            <output id="preview-status" aria-live="polite"></output>
+            <button type="button" id="preview-next" class="secondary" disabled>Weiter</button>
+          </div>
+          <canvas id="preview-page" role="img" hidden></canvas>
+        </section>
         <h3>Berichte je Unternehmer</h3>
         <div class="contractor-fields">
           <label>Bericht<select id="sync-period"><option value="day">Tagestask</option><option value="week">Wochentask</option></select></label>

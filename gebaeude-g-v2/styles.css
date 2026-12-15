@@ -176,3 +176,9 @@ dialog::backdrop{background:#10263791}
 :is(#sync-results,#topwerk-results) .contractor-actions{margin:0}
 #sync-result:empty{display:none}
 @media(max-width:680px){:is(#sync-results,#topwerk-results){grid-template-columns:1fr}}
+.topwerk-preview{margin:1rem 0 1.5rem;padding:clamp(8px,2vw,16px);border:1px solid var(--line);border-radius:10px;background:#f7fafb}
+.topwerk-preview h3{margin:0 0 .65rem}
+.topwerk-preview button[aria-pressed="true"]{border-color:#15566a;background:#e3eff2;color:#15566a}
+.topwerk-preview-pages{display:flex;align-items:center;justify-content:center;gap:.65rem;margin:.75rem 0}
+.topwerk-preview-pages output{text-align:center}
+.topwerk-preview canvas{display:block;width:100%;max-width:595px;height:auto;margin:0 auto;background:#fff;box-shadow:0 1px 5px #132d3e26}
