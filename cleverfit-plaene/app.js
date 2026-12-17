@@ -1,19 +1,34 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const view=$('view'),plan=$('plan'),pins=$('pins'),sheet=$('sheet'),side=$('side'),guide=$('guide');
-const names={map:'Schnittübersicht',power:'Apparateplan',light:'Beleuchtung'};
+const names={map:'Schnittübersicht',power:'Apparateplan',light:'Beleuchtung',uv:'Elektroschema',fwlp:'FWLP · Erdgeschoss'};
+let uvPage=1;
+schemaPages.forEach((s,i)=>$('chooseUV').add(new Option('Blatt '+s,i+1)));
+function setUV(n){
+ if(n<1||n>schemaPages.length)return;
+ uvPage=n;openPlan('uv',false);z=1;cx=cy=.5;draw()
+}
+$('beforeUV').onclick=()=>setUV(uvPage-1);
+$('afterUV').onclick=()=>setUV(uvPage+1);
+$('chooseUV').onchange=e=>setUV(+e.target.value);
 let key='',z=1,cx=.5,cy=.5,w,h,marks=true,serial=0;
 const saved={}, touches=new Map();
 const clamp=(a,l,r)=>Math.min(r,Math.max(l,a));
 for(let i=1;i<=48;i++)names['S'+i]='S'+i;
 for(const [k,label] of Object.entries(names)){
- let b=document.createElement('button');b.textContent=label;b.dataset.k=k;if(k==='S17'){b.title='Massänderung 14.12.2026';b.style.borderColor='#c43722'}b.onclick=()=>openPlan(k);$(k.startsWith('S')?'grid':'tabs').append(b)
+ let b=document.createElement('button');b.textContent=label;b.dataset.k=k;
+ if(k==='uv'||k==='fwlp'){
+  const sub=document.createElement('small');
+  sub.textContent=k==='uv'?'+SS.22.1 · 37 Seiten · 15.12.2026':'White Plaza · 70118668 · Siemens';
+  b.append(sub)
+ }
+ if(k==='S17'){b.title='Massänderung 14.12.2026';b.style.borderColor='#c43722'}b.onclick=()=>openPlan(k);$(k.startsWith('S')?'grid':'tabs').append(b)
 }
 $('search').oninput=e=>{let q=e.target.value.trim().toUpperCase().replace(/^S/,'');for(let b of $('grid').children)b.hidden=!b.dataset.k.slice(1).startsWith(q)};
 $('search').onkeydown=e=>{if(e.key==='Enter')$('grid').querySelector('button:not([hidden])')?.click()};
 function draw(){
  if(!key)return;
- let W=view.clientWidth,H=view.clientHeight,r=key==='map'?8859/7677:key.startsWith('S')?4962/3509:10631/5906;
+ let W=view.clientWidth,H=view.clientHeight,r=key==='uv'?1214.22/865.56:key==='fwlp'?1191/842:key==='map'?8859/7677:key.startsWith('S')?4962/3509:10631/5906;
  w=Math.min(W,H*r)*z;h=w/r;
  let a=Math.min(.5,W/(2*w)),b=Math.min(.5,H/(2*h));
  cx=clamp(cx,a,1-a);cy=clamp(cy,b,1-b);
@@ -40,6 +55,13 @@ function openPlan(k,record=true){
  $('lightList').hidden=k!=='light';
  $('flag').textContent=k==='S17'?' · Änderung 14.12.2026':detail||map?'':' · Vorabzug';
  $('pdf').href=k+'.pdf';$('back').hidden=map;$('toggle').hidden=!map;
+ $('sheetbar').hidden=k!=='uv';
+ if(k==='uv'){
+  $('chooseUV').value=uvPage;$('num').textContent=uvPage+' / 37';
+  $('beforeUV').disabled=uvPage===1;$('afterUV').disabled=uvPage===37;
+  $('flag').textContent=' · +SS.22.1';$('pdf').href='uv.pdf#page='+uvPage
+ }
+ if(k==='fwlp'){$('title').textContent='FWLP · EG';$('flag').textContent=' · 70118668'}
  pins.hidden=!map||!marks;
  $('prev').hidden=$('next').hidden=!detail;
  $('prev').disabled=k==='S1';$('next').disabled=k==='S48';
@@ -50,7 +72,7 @@ function openPlan(k,record=true){
  let id=++serial;sheet.style.visibility='hidden';sheet.alt=names[k];$('msg').hidden=false;$('msg').textContent='Plan wird geladen …';
  sheet.onload=()=>{if(id===serial){sheet.style.visibility='visible';$('msg').hidden=true}};
  sheet.onerror=()=>{$('msg').textContent='Plan nicht geladen. Verbindung prüfen oder PDF öffnen.'};
- sheet.src=k+'.webp';draw()
+ sheet.src=(k==='uv'?'uv'+uvPage:k)+'.webp';draw()
 }
 window.onpopstate=()=>openPlan(names[location.hash.slice(1)]?location.hash.slice(1):'map',false);
 window.onpopstate();new ResizeObserver(draw).observe(view);
@@ -90,5 +112,5 @@ $('help').onclick=()=>{guide.showModal();guide.scrollTop=0};$('done').onclick=()
 $('install').onclick=()=>{guide.showModal();$('how').scrollIntoView()};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();$('native').hidden=false;$('native').onclick=async()=>{await e.prompt();$('native').hidden=true}});
 if('serviceWorker' in navigator){
- navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('state').textContent='Alle 51 Pläne, PDFs und die Stückliste sind offline verfügbar.'}).catch(()=>{$('state').textContent='Offline-Speicherung nicht verfügbar.'})
+ navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('state').textContent='Alle Pläne, die Stückliste, das Elektroschema und der FWLP sind offline verfügbar.'}).catch(()=>{$('state').textContent='Offline-Speicherung nicht verfügbar.'})
 }else $('state').textContent='Offline-Speicherung wird hier nicht unterstützt.';
