@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const view=$('view'),plan=$('plan'),pins=$('pins'),sheet=$('sheet'),side=$('side'),guide=$('guide');
-const names={map:'Schnittübersicht',power:'Apparateplan',light:'Beleuchtung',uv:'Elektroschema',fwlp:'FWLP · Erdgeschoss'};
+const names={map:'Schnittübersicht',power:'Apparateplan',light:'Beleuchtung',uv:'Elektroschema',fwlp:'FWLP · Erdgeschoss',situation:'Brandschutz · Situation',bsp:'Brandschutz · Erdgeschoss'};
 let uvPage=1;
 schemaPages.forEach((s,i)=>$('chooseUV').add(new Option('Blatt '+s,i+1)));
 function setUV(n){
@@ -17,6 +17,7 @@ const clamp=(a,l,r)=>Math.min(r,Math.max(l,a));
 for(let i=1;i<=48;i++)names['S'+i]='S'+i;
 for(const [k,label] of Object.entries(names)){
  let b=document.createElement('button');b.textContent=label;b.dataset.k=k;
+ if(k==='situation'||k==='bsp'){const sub=document.createElement('small');sub.textContent=(k==='bsp'?'Blatt 02 · 1:200':'Blatt 01 · 1:750')+' · 14.12.2026';b.append(sub)}
  if(k==='uv'||k==='fwlp'){
   const sub=document.createElement('small');
   sub.textContent=k==='uv'?'+SS.22.1 · 37 Seiten · 15.12.2026':'White Plaza · 70118668 · Siemens';
@@ -28,7 +29,7 @@ $('search').oninput=e=>{let q=e.target.value.trim().toUpperCase().replace(/^S/,'
 $('search').onkeydown=e=>{if(e.key==='Enter')$('grid').querySelector('button:not([hidden])')?.click()};
 function draw(){
  if(!key)return;
- let W=view.clientWidth,H=view.clientHeight,r=key==='uv'?1214.22/865.56:key==='fwlp'?1191/842:key==='map'?8859/7677:key.startsWith('S')?4962/3509:10631/5906;
+ let W=view.clientWidth,H=view.clientHeight,r=key==='uv'?1214.22/865.56:['fwlp','bsp','situation'].includes(key)?1191/842:key==='map'?8859/7677:key.startsWith('S')?4962/3509:10631/5906;
  w=Math.min(W,H*r)*z;h=w/r;
  let a=Math.min(.5,W/(2*w)),b=Math.min(.5,H/(2*h));
  cx=clamp(cx,a,1-a);cy=clamp(cy,b,1-b);
@@ -64,6 +65,7 @@ function openPlan(k,record=true){
   $('flag').textContent=' · +SS.22.1';$('pdf').href='uv.pdf#page='+uvPage
  }
  if(k==='fwlp'){$('title').textContent='FWLP · EG';$('flag').textContent=' · 70118668'}
+ if(k==='bsp'||k==='situation'){$('title').textContent=k==='bsp'?'Brandschutz · EG':'Brandschutz · Situation';$('flag').textContent=' · 14.12.2026';$('pdf').href='bsp.pdf#page='+(k==='bsp'?2:1)}
  pins.hidden=!map||!marks;
  $('prev').hidden=$('next').hidden=!detail;
  $('prev').disabled=k==='S1';$('next').disabled=k==='S48';
