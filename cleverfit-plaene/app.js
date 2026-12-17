@@ -34,6 +34,7 @@ function draw(){
  cx=clamp(cx,a,1-a);cy=clamp(cy,b,1-b);
  Object.assign(plan.style,{width:w+'px',height:h+'px',left:(W/2-cx*w)+'px',top:(H/2-cy*h)+'px'});
  $('level').textContent=Math.round(z*100)+'%';
+ drawRoute();
  if(window.drawLights)window.drawLights();
  if(key==='map'){
  let size=clamp(w/77,8,37);
@@ -55,6 +56,7 @@ function openPlan(k,record=true){
  $('lightList').hidden=k!=='light';
  $('flag').textContent=k==='S17'?' · Änderung 14.12.2026':detail||map?'':' · Vorabzug';
  $('pdf').href=k+'.pdf';$('back').hidden=map;$('toggle').hidden=!map;
+ prepareRoute(k);
  $('sheetbar').hidden=k!=='uv';
  if(k==='uv'){
   $('chooseUV').value=uvPage;$('num').textContent=uvPage+' / 37';
@@ -96,7 +98,9 @@ view.onpointermove=e=>{
 };
 view.onpointercancel=e=>{touches.delete(e.pointerId);moved=true};
 view.onpointerup=e=>{
- if(!touches.delete(e.pointerId)||moved||key!=='map'||!marks)return;
+ if(!touches.delete(e.pointerId)||moved)return;
+ if(routes[key]?.active){placeWaypoint(e);return}
+ if(key!=='map'||!marks)return;
  let r=plan.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
  let ds=points.map(([n,a,b])=>[Math.hypot(x-a*w/3000,y-b*h/2600),n]).sort((a,b)=>a[0]-b[0]);
  if(ds[0][0]>22)return;
