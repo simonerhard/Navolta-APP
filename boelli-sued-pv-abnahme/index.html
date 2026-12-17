@@ -27,29 +27,10 @@
 <aside><span id=info></span><button onclick="resetForm()">Neues Protokoll</button></aside></main>
 <dialog id=help><h2>Abnahme durchführen</h2><p>1. Einheit oder mehrere Häuser auswählen. Bei getrennten Entscheiden je ein eigenes Protokoll erstellen.</p><p>2. Prüfpunkte beurteilen. Mängel mit Haus, Frist und Zuständigkeit erfassen. Vertragsgrundlage und Entscheid mit den Parteien abstimmen.</p><p>3. Namen und Funktionen aller Parteien ergänzen. Entwurf prüfen und danach auf diesem Gerät unterschreiben. Änderungen am Inhalt entfernen die Unterschriften nach Bestätigung.</p><p>4. PDF speichern und vor dem nächsten Protokoll kontrollieren. Nur der aktuelle Stand bleibt im lokalen Browser gespeichert. Auf geteilten Geräten anschliessend «Neues Protokoll» wählen.</p><button class=blue onclick="help.close()">Verstanden</button></dialog>
 <script>
-const $=s=>document.querySelector(s),houses=[...'ABCDEFGHIJ'].flatMap(c=>Array.from({length:c=='J'?4:2},(_,i)=>c+(i+1))),names=['Alpha-Plan','Navolta AG','Synergiebau'],steps=['Objekt','PV-Prüfung','Mängel','Entscheid','Unterschriften'],checks=['Module, Befestigung und Dachanschlüsse','Leitungsführung und mechanischer Schutz','Wechselrichter und Trennstellen','Erdung und Potentialausgleich','Beschriftungen und Warnhinweise','Schutzmassnahmen und FI-Schutz gemäss Konzept','Funktionsprüfung und Monitoring','Messprotokolle und Sicherheitsnachweis (SiNa)','Revisionspläne und Strangschema','Einweisung, Bedienungs- und Garantieunterlagen'],results=['Offen','In Ordnung','Mangel','Nicht zutreffend'],decisions=['Entscheid offen','Abgenommen ohne Mängel','Abgenommen mit unwesentlichen Mängeln','Abnahme zurückgestellt – wesentliche Mängel','Anderer Entscheid gemäss Ergänzungen'],originalKey='boelli-sia-pv-v1',copyMode=location.hash==='#ergaenzung',key=copyMode?originalKey+'-zusatz':originalKey
-const projectRef='Werkvertrag zwischen der Navolta AG und der Synergie Bau GmbH',areaName='Überbauung Bölli-Süd',customerNote='Gemäss Aussage von Mesut übernimmt die Synergie Bau GmbH die noch ausstehende Inbetriebnahme der PV-Anlage gemeinsam mit dem Kunden in eigener Regie. Sie erklärt dem Kunden die Bedienung der Solar-App und weist ihn darauf hin, dass der DC-Anlagenschalter für den Betrieb eingeschaltet sein muss.'
-function completeFields(data){
-for(let [k,v] of Object.entries({ref:projectRef,scope:areaName,extra:customerNote})){
-let old=(data[k]||'').trim()
-if(!old.includes(v))data[k]=old?old+(k==='extra'?'\n':' · ')+v:v
-}
-return data}
-const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich'}).format(new Date()),fresh=()=>({units:[],ref:projectRef,scope:areaName,date:today(),place:'Niederlenz',kind:'Erstprüfung',basis:'SIA 118, Art. 157 ff. (sofern vertraglich vereinbart)',issues:[],sign:{},decision:decisions[0]})
+const $=s=>document.querySelector(s),houses=[...'ABCDEFGHIJ'].flatMap(c=>Array.from({length:c=='J'?4:2},(_,i)=>c+(i+1))),names=['Alpha-Plan','Navolta AG','Synergiebau'],steps=['Objekt','PV-Prüfung','Mängel','Entscheid','Unterschriften'],checks=['Module, Befestigung und Dachanschlüsse','Leitungsführung und mechanischer Schutz','Wechselrichter und Trennstellen','Erdung und Potentialausgleich','Beschriftungen und Warnhinweise','Schutzmassnahmen und FI-Schutz gemäss Konzept','Funktionsprüfung und Monitoring','Messprotokolle und Sicherheitsnachweis (SiNa)','Revisionspläne und Strangschema','Einweisung, Bedienungs- und Garantieunterlagen'],results=['Offen','In Ordnung','Mangel','Nicht zutreffend'],decisions=['Entscheid offen','Abgenommen ohne Mängel','Abgenommen mit unwesentlichen Mängeln','Abnahme zurückgestellt – wesentliche Mängel','Anderer Entscheid gemäss Ergänzungen'],key='boelli-sia-pv-v1'
+const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Zurich'}).format(new Date()),fresh=()=>({units:[],date:today(),place:'Niederlenz',kind:'Erstprüfung',basis:'SIA 118, Art. 157 ff. (sofern vertraglich vereinbart)',issues:[],sign:{},decision:decisions[0]})
 let d=fresh(),step=0
-try{
-let existing=JSON.parse(localStorage.getItem(key))
-if(copyMode&&!existing){existing=JSON.parse(localStorage.getItem(originalKey))||fresh();existing.sign={};completeFields(existing)}
-d=existing||d
-if(!Object.keys(d.sign).length&&!d.projectDefaults){if(!d.ref)d.ref=projectRef;if(!d.scope)d.scope=areaName;d.projectDefaults=true}
-}catch{}
-function includeNote(){change(()=>completeFields(d));if(d.extra?.includes(customerNote))go(3)}
-function projectPrompt(){
-let signed=Object.keys(d.sign).length
-if(copyMode&&d.extra?.includes(customerNote))return '<p class="warn">Separate Fassung zur erneuten Unterschrift. Das ursprüngliche Protokoll bleibt auf diesem Gerät gespeichert.</p>'
-if(d.extra?.includes(customerNote))return ''
-return '<article><b>Inbetriebnahme und Kundeneinweisung</b><p style="margin:8px 0">'+customerNote+'</p>'+(signed&&!copyMode?'<a href="#ergaenzung" target="_blank" rel="noopener">Ergänzte Fassung öffnen</a><p class="muted">Die unterschriebene Fassung bleibt erhalten. Eine vorhandene Kopie wird wieder geöffnet.</p>':'<button onclick="includeNote()">Ergänzung übernehmen</button>')+'</article>'
-}
+try{d=JSON.parse(localStorage.getItem(key))||d}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(d));info.textContent='✓ Auf diesem Gerät gespeichert'}catch{info.textContent='Speichern fehlgeschlagen. PDF jetzt sichern.'}}
 function resetForm(){if(confirm('Aktuelles Protokoll inklusive Unterschriften löschen? PDF zuerst sichern.')){d=fresh();save();go(0)}}
 function edit(){if(Object.keys(d.sign).length){if(!confirm('Inhalt ändern und alle Unterschriften entfernen?')){render();return false}d.sign={};document.querySelectorAll('canvas').forEach(c=>c.width=c.width)}return true}
@@ -64,11 +45,10 @@ $('nav .on').scrollIntoView({block:'nearest',inline:'nearest'})
 let s='',grid=x=>'<div class=grid>'+x+'</div>'
 if(!step)s='<div class=row><h2>Einheiten wählen · '+d.units.length+'/22</h2><button class=link onclick="change(()=>d.units=d.units.length==22?[]:houses.slice())">'+(d.units.length==22?'Auswahl löschen':'Alle auswählen')+'</button></div><div class=units>'+houses.map(h=>'<button aria-pressed="'+d.units.includes(h)+'" class="'+(d.units.includes(h)?'blue':'')+'" onclick="change(()=>d.units=d.units.includes(\''+h+'\')?d.units.filter(x=>x!=\''+h+'\'):[...d.units,\''+h+'\'].sort())">'+h+'</button>').join('')+'</div></section><section><h2>Angaben zur Abnahme</h2>'+grid(field('place','Ort / Objektadresse')+field('date','Prüfdatum','date')+field('kind','Prüfungsart',['Erstprüfung','Teilabnahme','Nachprüfung'])+field('ref','Werkvertrag / Referenz')+field('basis','Grundlage')+field('power','Anlagenleistung / Kennung')+field('scope','Abnahmeumfang und Abgrenzung','area'))
 if(step==1)s='<h2>PV-Anlage prüfen</h2><p class=muted>Jeden festgestellten Mangel im nächsten Schritt dokumentieren.</p>'+checks.map((x,i)=>'<div class=row><span>'+x+'</span><select aria-label="'+x+'" data-key="p'+i+'" data-i="">'+results.map(y=>'<option '+(d['p'+i]==y?'selected':'')+'>'+y+'</option>').join('')+'</select></div>').join('')+field('notes','Prüfbemerkungen / Beilagen','area')
-if(step==1&&d.extra?.includes(customerNote))s+='<p class=warn>Kundeneinweisung noch ausstehend · siehe Ergänzung in Schritt 4.</p>'
 if(step==2)s='<h2>Mängel und Massnahmen</h2><p>'+esc(checks.filter((x,i)=>d['p'+i]=='Mangel').join(' · ')||'Keine Prüfpunkte als Mangel markiert.')+'</p>'+d.issues.map((o,i)=>{let f=(k,l,t)=>field(k,l,t,o,i);return '<article><div class=row><b>Mangel '+(i+1)+'</b>'+(o.source!=null?'<button onclick="jump('+o.source+')">Kontrollbericht ↗</button>':'')+'<button onclick="if(confirm(\'Mangel löschen?\'))change(()=>d.issues.splice('+i+',1))">Entfernen</button></div>'+grid(f('unit','Einheit / Bereich',['Alle gewählten Einheiten',...d.units,...(o.unit&&houses.includes(o.unit)&&!d.units.includes(o.unit)?[o.unit]:[])])+f('level','Einstufung',['Offen','Unwesentlich','Wesentlich'])+f('desc','Feststellung und genaue Lage','area')+f('action','Massnahme','area')+f('who','Verantwortlich')+f('due','Behebung bis','date'))+'</article>'}).join('')+'<br><button onclick="change(()=>d.issues.push({unit:d.units[0]||\'Alle gewählten Einheiten\',level:\'Offen\'}))">＋ Mangel hinzufügen</button>'
 if(step==3)s='<h2>Abnahmeentscheid</h2>'+field('decision','Gemeinsamer Entscheid',decisions)+grid(field('next','Nachprüfung am','date')+field('terms','Fristen gemäss Vereinbarung')+field('extra','Ergänzungen, Vorbehalte und Vereinbarungen','area'))+names.map((n,i)=>'<h3>'+n+'</h3>'+grid(field('n'+i,'Vertreten durch')+field('r'+i,'Funktion'))).join('')
 if(step==4)s='<h2>Protokoll unterzeichnen</h2><b>'+esc(d.decision)+'</b><p>'+d.units.join(', ')+' · '+d.issues.length+' Mängel</p>'+(missing()?'<div class=warn>'+missing()+' Bitte vor dem Unterzeichnen ergänzen.</div>':'<p>Vor der Unterschrift das gesamte PDF prüfen.</p>')+names.map((n,i)=>'<article><strong>'+n+' · '+esc(d['n'+i]||'Name fehlt in Schritt 4')+'</strong><canvas width=1200 height=300></canvas><button class=link onclick="delete d.sign['+i+'];save();render()">Unterschrift löschen</button></article>').join('')
-bodyForm.innerHTML=((step===0||step===3)?projectPrompt():'')+'<section>'+s+'</section>'
+bodyForm.innerHTML='<section>'+s+'</section>'
 $('footer').innerHTML='<button '+(!step?'disabled':'')+' onclick="go(step-1)">Zurück</button><button class="'+(step==4?'blue':'')+'" onclick="pdf()">↓ PDF '+(missing()||Object.keys(d.sign).length<3?'(Entwurf)':'erstellen')+'</button>'+(step<4?'<button class=blue onclick="go(step+1)">Weiter →</button>':'')
 document.querySelectorAll('canvas').forEach(pad)
 }
@@ -198,10 +178,10 @@ function room(h){if(y+h>1540){finish();page()}}
 function head(v){room(110);g.fillStyle='#e4f2f8';g.fillRect(80,y,1030,50);txt(v,95,y+34,24,true);y+=66}
 function line(l,v){let first=true;for(let p of String(v||'–').split('\n')){do{room(34);if(first)txt(l,85,y+22,20,true);first=false;g.font='21px Arial';let n=Math.min(105,p.length);while(n>1&&g.measureText(p.slice(0,n)).width>687)n--;if(n<p.length&&p.lastIndexOf(' ',n)>n*.55)n=p.lastIndexOf(' ',n);txt(p.slice(0,n),410,y+22);p=p.slice(n).trimStart();y+=31}while(p)}y+=6}
 page();head('01    Objekt und Prüfumfang');line('Einheiten',d.units.join(', '));line('Ort',d.place);line('Werkvertrag / Referenz',d.ref);line('Grundlage',d.basis);line('Leistung / Kennung',d.power);line('Umfang',d.scope);names.forEach((n,i)=>line(n,[d['n'+i],d['r'+i]].filter(Boolean).join(' · ')))
-head('02    PV-Prüfung');checks.forEach((x,i)=>{room(40);txt(x,85,y+22);txt(d['p'+i]||'Offen',880,y+22,20,true);y+=39});line('Bemerkungen / Beilagen',d.notes);if(d.extra?.includes(customerNote))line('Kundeneinweisung','Noch ausstehend · siehe Abschnitt 04')
+head('02    PV-Prüfung');checks.forEach((x,i)=>{room(40);txt(x,85,y+22);txt(d['p'+i]||'Offen',880,y+22,20,true);y+=39});line('Bemerkungen / Beilagen',d.notes)
 if(!d.issues.length){head('03    Mängel');line('Einträge','Keine erfasst')}
 d.issues.forEach((o,i)=>{room(275);head('03    Mangel '+(i+1)+'    /    '+o.unit+'    ·    '+o.level);line('Feststellung',o.desc);line('Massnahme',o.action);line('Verantwortlich',o.who);line('Behebung bis',fmt(o.due))})
-room(d.extra?420:255);head('04    Abnahmeentscheid');line('Entscheid',d.decision);line('Nachprüfung',fmt(d.next));line('Fristen',d.terms);line('Ergänzungen / Vorbehalte',d.extra)
+room(255);head('04    Abnahmeentscheid');line('Entscheid',d.decision);line('Nachprüfung',fmt(d.next));line('Fristen',d.terms);line('Ergänzungen / Vorbehalte',d.extra)
 room(710);head('05    Unterschriften');line('Einheiten',d.units.join(', '));line('Entscheid',d.decision)
 for(let i=0;i<3;i++){room(175);line(names[i],[d['n'+i],d['r'+i]].filter(Boolean).join(' · '));room(130);if(d.sign[i]){let im=new Image;im.src=d.sign[i];await im.decode();g.drawImage(im,410,y,440,110)}g.fillStyle='#9eb6c3';g.fillRect(410,y+108,685,1);y+=130}
 finish()
@@ -214,6 +194,6 @@ obj('<< /Type /XObject /Subtype /Image /Width 1785 /Height 2526 /ColorSpace /Dev
 obj('<< /Length '+stream.length+' >>\nstream\n'+stream+'\nendstream')})
 let pos=out.length;out+='xref\n0 '+offset.length+'\n0000000000 65535 f \n'+offset.slice(1).map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offset.length+' /Root 1 0 R >>\nstartxref\n'+pos+'\n%%EOF'
 let a=document.createElement('a'),bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)
-a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=(copyMode?'Boelli_Sued_PV_Ergaenzung_':'Boelli_Sued_PV_')+(d.units.length==22?'Gesamt':d.units.join('-'))+'_'+d.date+(draft?'_Entwurf':'')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download='Boelli_Sued_PV_'+(d.units.length==22?'Gesamt':d.units.join('-'))+'_'+d.date+(draft?'_Entwurf':'')+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 </script></html>
