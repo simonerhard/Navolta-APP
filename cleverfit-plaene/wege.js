@@ -90,6 +90,7 @@ wayEl('forgetView').onclick=()=>saveLink('');
 wayEl('cancelView').onclick=()=>box.close();
 
 const modelBox=wayEl('modelBox'),modelFrame=modelBox.querySelector('iframe');
+wayEl('tour').onclick=()=>{modelBox.showModal();modelFrame.src='rundgang.html?plan=1'};
 wayEl('local3d').onclick=()=>{
  modelBox.showModal();
  modelFrame.src='modell.html#'+(key==='uv'?'uv'+uvPage:key==='light'&&window.currentStrand()>=0?'L'+(window.currentStrand()+1):key);
