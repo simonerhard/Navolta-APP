@@ -3,15 +3,19 @@ const routes={
  fwlp:{width:1191*25.4/72*.2,height:842*25.4/72*.2,points:[],active:false},
  power:{width:45,height:25,points:[],active:false}
 };
+for(const [k,width,height] of [['map',75,65],['light',45,25],['bsp',84,59.4],['situation',315,222.75],...Array.from({length:48},(_,i)=>['S'+(i+1),10.5,7.425])])routes[k]={width,height,points:[],active:false};
 const wayEl=id=>document.getElementById(id);
 function prepareRoute(k){
  const route=routes[k];
- wayEl('waybar').hidden=!route;
+ updateModel(k);
+ wayEl('ratio').textContent=route?(k==='fwlp'?'≈ 1:200':'1:'+({map:100,power:50,light:50,bsp:200,situation:750}[k]||25)):'';
+ for(const id of ['wayStart','wayOriginal','wayUndo','wayClear','distance'])wayEl(id).hidden=!route;
+ wayEl('toggle').hidden=k!=='map'||!!route?.active;
  wayEl('view').classList.toggle('measuring',!!route?.active);
  if(!route)return;
  const link=wayEl('wayOriginal');
- link.href=k+'.pdf';
- link.download=k==='power'?'Clever_fit_Apparateplan_001.pdf':'70118668-FWLP_Projektplan_NEU(2).pdf';
+ link.href=k==='situation'?'bsp.pdf':k+'.pdf';
+ link.download=k==='power'?'Clever_fit_Apparateplan_001.pdf':k==='fwlp'?'70118668-FWLP_Projektplan_NEU(2).pdf':link.getAttribute('href');
  wayEl('wayStart').textContent=route.active?'Ausblenden':'Messen';
  wayEl('wayStart').classList.toggle('on',route.active);
  for(const el of ['wayUndo','wayClear','distance'])wayEl(el).hidden=!route.active;
@@ -53,3 +57,34 @@ function drawRoute(){
 wayEl('wayStart').onclick=()=>{routes[key].active=!routes[key].active;prepareRoute(key);draw()};
 wayEl('wayUndo').onclick=()=>{routes[key].points.pop();drawRoute()};
 wayEl('wayClear').onclick=()=>{routes[key].points.length=0;drawRoute()};
+
+const modelURL=wayEl('bim').href, box=wayEl('linkBox'), field=wayEl('viewURL');
+let storageID;
+function allowedView(s){
+ try{const u=new URL(s);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/^(web|app[0-9]+)[.]connect[.]trimble[.]com$/.test(u.hostname)&&(!u.pathname.startsWith('/projects/')||u.pathname.startsWith('/projects/3CuuGTkjv3c/'))}catch{return false}
+}
+function updateModel(k){
+ storageID='cf-basel-3D-'+k+(k==='uv'?'-'+uvPage:'');
+ let s='';try{s=localStorage.getItem(storageID)}catch{}
+ const custom=allowedView(s);
+ wayEl('bim').href=custom?s:modelURL;
+ wayEl('bim').textContent=custom?'3D-Ansicht':'3D-Modell';
+ wayEl('connectView').textContent=custom?'Ändern':'Verknüpfen';
+}
+wayEl('connectView').onclick=()=>{
+ wayEl('whichPlan').textContent=names[key]+(key==='uv'?' · Seite '+uvPage:'')+' · 3D';
+ field.value=wayEl('bim').href===modelURL?'':wayEl('bim').href;
+ field.setCustomValidity('');box.showModal()
+};
+field.oninput=()=>field.setCustomValidity('');
+function saveLink(s){
+ try{if(s)localStorage.setItem(storageID,s);else localStorage.removeItem(storageID)}
+ catch{alert('Lokaler Speicher nicht verfügbar.');return}
+ updateModel(key);box.close()
+}
+wayEl('viewForm').onsubmit=e=>{
+ e.preventDefault();if(allowedView(field.value))saveLink(field.value);
+ else{field.setCustomValidity('Bitte einen HTTPS-Link aus Trimble Connect für Clever Fit Basel verwenden.');field.reportValidity()}
+};
+wayEl('forgetView').onclick=()=>saveLink('');
+wayEl('cancelView').onclick=()=>box.close();
