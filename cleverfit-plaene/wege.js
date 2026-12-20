@@ -68,7 +68,7 @@ function updateModel(k){
  let s='';try{s=localStorage.getItem(storageID)}catch{}
  const custom=allowedView(s);
  wayEl('bim').href=custom?s:modelURL;
- wayEl('bim').textContent=custom?'3D-Ansicht':'3D-Modell';
+ wayEl('bim').textContent=custom?'Trimble-Ansicht':'Trimble';
  wayEl('connectView').textContent=custom?'Ändern':'Verknüpfen';
 }
 wayEl('connectView').onclick=()=>{
@@ -88,3 +88,13 @@ wayEl('viewForm').onsubmit=e=>{
 };
 wayEl('forgetView').onclick=()=>saveLink('');
 wayEl('cancelView').onclick=()=>box.close();
+
+const modelBox=wayEl('modelBox'),modelFrame=modelBox.querySelector('iframe');
+wayEl('local3d').onclick=()=>{
+ modelBox.showModal();
+ modelFrame.src='modell.html#'+(key==='uv'?'uv'+uvPage:key);
+};
+modelBox.onclose=()=>modelFrame.src='about:blank';
+window.addEventListener('message',e=>{
+ if(e.origin===location.origin&&e.source===modelFrame.contentWindow&&e.data==='cf-close')modelBox.close()
+});
