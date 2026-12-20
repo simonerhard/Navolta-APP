@@ -1,7 +1,55 @@
+import {parts} from './dispo.js';
+let doors;
+async function cabinet(){
+ const tex=await new T.TextureLoader().loadAsync('dispo.png');tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+ const group=new T.Group();group.position.set(35.66,19.65,1.26);group.rotation.z=Math.PI;scene.add(group);
+ let partIndex=-1;const blocks=[],unit=1.5/709;
+ function box(x,z,w,h,offset,depth,color){blocks.push([new T.Matrix4().makeScale(w*unit,depth,h*unit).setPosition((x-354.5)*unit,-offset-depth/2,(330.5-z)*unit),new T.Color(color),partIndex])}
+ box(354.5,330.5,709,661,0,.096,0xdddcd4);
+ const face=new T.Mesh(new T.PlaneGeometry(1.5,1.4),new T.MeshBasicMaterial({map:tex,color:0xc8c8bd}));face.rotation.x=Math.PI/2;face.position.y=-.097;group.add(face);
+ for(const x of [3,236,472,706])box(x,330,5,660,.098,.106,0xf2f1e8);
+ for(const y of [6,655])box(354,y,708,11,.098,.107,0xf0efe6);
+ for(const [name,x,y,w] of parts){
+  partIndex++;const terminal=name.includes('X'),nh=name.startsWith('-30F'),plc=name.startsWith('-30')&&!nh,ls=name.includes('F')&&!nh&&name!='-13F1',main=name=='-10Q1',h=terminal?30:nh?94:42;
+  box(x,y,w-.55,h,.098,.056,terminal?0x919797:plc?0x485960:name=='-13F1'?0x27292a:0xe3e1d8);
+  if(terminal){box(x,y,3,4,.154,.004,0x41464c);continue}
+  if(plc){box(x,y,w*.76,16,.154,.006,0x253434);box(x,y-4,w*.65,6,.16,.002,0x93b8ae);continue}
+  if(nh){box(x,y,18,72,.154,.02,0xb4b7b4);box(x,y,14,52,.174,.012,0x626665);continue}
+  box(x,y,w-.8,20,.154,.012,0xf6f4ed);
+  for(let a=4;a<w;a+=8.5)for(const j of [-16,16])box(x-w/2+a,y+j,2.6,2.8,.154,.002,0x4d5554);
+  if(ls||main){box(x,y-9,w-1,1.6,.166,.001,0x118b65);box(x,y+3,w*.74,6,.166,.019,main?0xc93824:0x33383b);if(name.includes('F')&&w>=16)box(x-w*.33,y-4,3,3,.166,.003,0x95999b)}
+  else box(x,y,w*.62,5,.166,.009,name==='-13F1'?0xc33121:0x52595f)
+ }
+ const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.58}),blocks.length);
+ blocks.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});group.add(mesh);
+ const dlg=$('dispo'),panel=$('sheet'),view=$('viewport'),list=$('devices');
+ let zoom=1,selected=null;
+ function scale(v){zoom=Math.max(1,Math.min(6,v));panel.style.width=Math.min(view.clientWidth,view.clientHeight*709/661)*zoom+'px';if(selected)selected.scrollIntoView({block:'center',inline:'center'})}
+ function pick(i,focus=true){
+  const [id,x,y,w,page,desc]=parts[i];list.value=i;
+  selected?.classList.remove('on');selected=panel.children[i+1];selected.classList.add('on');
+  $('info').textContent=id+' · '+desc;$('circuit').href='uv.pdf#page='+page;$('circuit').textContent='Schema '+id.match(/\d+/)[0]+'';
+  if(focus)scale(Math.max(zoom,innerWidth<700?4:2))
+ }
+ parts.forEach(([id,x,y,w,,desc],i)=>{
+  const b=document.createElement('button');b.title=id+' · '+desc;b.ariaLabel=b.title;
+  b.style.cssText='left:'+x/7.09+'%;top:'+y/6.61+'%;width:'+(w/7.09)+'%;height:'+(id.startsWith('-30F')?14:id.includes('X')?4.5:6.3)+'%';b.onclick=()=>pick(i,false);panel.append(b)
+ });
+ parts.map((p,i)=>i).sort((a,b)=>parts[a][0].localeCompare(parts[b][0],'de',{numeric:true})).forEach(i=>list.add(new Option(parts[i][0],i)));
+ list.onchange=()=>pick(+list.value);
+ $('larger').onclick=()=>scale(zoom+1);$('smaller').onclick=()=>scale(zoom-1);$('fit').onclick=()=>scale(1);
+ $('closeUV').onclick=()=>dlg.close();$('openUV').onclick=()=>{stop();dlg.showModal();scale(1)};
+ addEventListener('resize',()=>{if(dlg.open)scale(zoom)});
+ let press;world.addEventListener('pointerdown',e=>press=[e.clientX,e.clientY]);
+ world.addEventListener('click',e=>{if($('openUV').hidden||!press||Math.hypot(press[0]-e.clientX,press[1]-e.clientY)>6)return;
+ const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),cam);
+ const hit=ray.intersectObject(mesh)[0];if(hit||ray.intersectObject(face).length){$('openUV').click();if(hit&&blocks[hit.instanceId][2]>=0)pick(blocks[hit.instanceId][2])}})
+}
 import * as T from './three.js';
 import {equipment} from './geraete.js';
 const $=id=>document.getElementById(id),world=$('world'),map=$('map'),ctx=map.getContext('2d'),scene=new T.Scene(),cam=new T.PerspectiveCamera(68,1,.038,135);
-const locations=[['Training',26,24.6,-.18],['Empfang',28.1,6.1,.26],['Cardio',8.6,24.3,-.06],['Freihanteln',19.6,10.6,-1.96],['Kursraum',10.4,17.6,-1.57],['Korridor',38.7,9.8,0],['Garderobe',46.4,11.2,-1.56],['Training hinten',39,38.4,-1.8]];
+const locations=[['Training',26,24.6,-.18],['01 Windfang',30.55,3.45,0],['02 Empfang',28.1,6.1,.26],['03 Lounge',40.7,5.5,1.5],['04 Studioleitung',49.5,5.25,-.35],['05 Solarium 1',37,10.25,-2.7],['06 Solarium 2',37,13.8,-2.65],['07 Massage',37,16.7,-2.35],['08 Lager',37,18.6,-1.65],['09 Technikraum',36.17,21.05,-2.74],['10 Personal / Küche',36.9,25.2,-2.4],['11 Korridor',38.7,9.8,0],['12 Putzraum',40.3,18.7,1.8],['13 WC Damen',42.6,20.18,1.55],['14 Garderobe Damen',46.5,23.13,-1.55],['15 Dusche Damen',49.55,19.4,-2],['16 WC barrierefrei',40.27,15.73,.15],['17 WC Herren',42.8,14.1,1.35],['18 Garderobe Herren',46.4,11.2,-1.56],['19 Dusche Herren',49.55,15.2,-1.15],['Cardio',8.6,24.3,-.06],['Freihanteln',19.6,10.6,-1.96],['Training hinten',39,38.4,-1.8],['Kursraum',10.4,17.6,-1.57]];
+
 let gl,data,texture,labels,gear,shadow,mini,dirty=true,x,y,yaw,pitch,fx=0,fy=0,phase=0,joyX=0,joyY=0;
 const keys=new Set(),floorMap=document.createElement('canvas'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 $('bob').checked=!reduced;
@@ -20,7 +68,7 @@ function jump(a,b,dir){
  if(!free(a,b)){say('Bitte eine freie Bodenfläche wählen');return false}
  x=a;y=b;yaw=dir;pitch=-.065;fx=fy=phase=0;dirty=true;return true
 }
-function spawn(i){const [,a,b,d]=locations[i];if(jump(a,b,d))$('place').value=i}
+function spawn(i){const [,a,b,d]=locations[i];if(jump(a,b,d)){$('place').value=i;if(i===9)pitch=-.36}}
 function miniMap(){
  mini=document.createElement('canvas');mini.width=432;mini.height=368;const m=mini.getContext('2d'),im=m.createImageData(432,368);
  for(let j=0;j<368;j++)for(let i=0;i<432;i++){
@@ -37,7 +85,7 @@ function size(){cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<.87?83:cam.
 function stop(){keys.clear();fx=fy=joyX=joyY=0;$('knob').style.transform='none';dirty=true}
 function input(){
  addEventListener('resize',size);addEventListener('blur',stop);document.addEventListener('visibilitychange',stop);
- addEventListener('keydown',e=>{if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&$('panel').hidden&&['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();keys.add(e.code)}});
+ addEventListener('keydown',e=>{if(!$('dispo').open&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&$('panel').hidden&&['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();keys.add(e.code)}});
  addEventListener('keyup',e=>keys.delete(e.code))
  let drag=null,stick=null;
  world.onpointerdown=e=>{world.setPointerCapture(e.pointerId);drag=[e.pointerId,e.clientX,e.clientY];$('panel').hidden=true};
@@ -76,6 +124,8 @@ function loop(now){
  const bob=$('bob').checked?Math.min(1,Math.hypot(fx,fy))*.014:0;
  cam.position.set(x+c*bob*Math.cos(phase),y-s*bob*Math.cos(phase),.07+Number($('eye').value)+bob*Math.sin(phase*2));
  cam.lookAt(cam.position.x+s*Math.cos(pitch),cam.position.y+c*Math.cos(pitch),cam.position.z+Math.sin(pitch));
+ $('openUV').hidden=!(x>33.8&&x<37.7&&y>19.65&&y<21.92);
+ if($('place').value!==''&&Math.hypot(x-locations[$('place').value][1],y-locations[$('place').value][2])>1.8)$('place').value='';
  gl.render(scene,cam);drawMap()
 }
 async function read(file){
@@ -100,12 +150,12 @@ function finish(g,name){
 function material(){
  const m=new T.MeshStandardMaterial({flatShading:true,vertexColors:true,roughness:.68,side:T.DoubleSide});
  m.onBeforeCompile=s=>{
- s.uniforms.lightWalk={value:texture};s.uniforms.furn={value:shadow};s.uniforms.showGear={value:1};m.userData.shader=s;
+ s.uniforms.doors={value:doors};s.uniforms.lightWalk={value:texture};s.uniforms.furn={value:shadow};s.uniforms.showGear={value:1};m.userData.shader=s;
  s.vertexShader='attribute float kind; varying float k; varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=position;k=kind;');
- s.fragmentShader=`varying float k; varying vec3 wp; uniform sampler2D lightWalk; uniform sampler2D furn; uniform float showGear;
+ s.fragmentShader=`varying float k; varying vec3 wp; uniform sampler2D doors; uniform sampler2D lightWalk; uniform sampler2D furn; uniform float showGear;
  float grain(vec2 p){vec3 t=fract(vec3(p.xyx)*.1031);t+=dot(t,t.yzx+33.33);return fract((t.x+t.y)*t.z);}
  `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- vec3 wn=abs(normalize(cross(dFdx(wp),dFdy(wp))));
+ if(wp.z>.10&&wp.z<2.15&&texture2D(doors,wp.xy/vec2(54.,46.)).r>.5)discard;vec3 wn=abs(normalize(cross(dFdx(wp),dFdy(wp))));
  vec2 uvw=wn.z>.6?wp.xy:vec2(wn.x>.6?wp.y:wp.x,wp.z);
  float noise=grain(floor(uvw*250.));
  diffuseColor.rgb*=.93+.14*noise;
@@ -142,6 +192,7 @@ function make(g,b){
    const name=labels[g][ends.length],base=new T.Color(finish(g,name)).multiplyScalar(shade);
    let type=/vinyl/i.test(name)?1:/brick/i.test(name)?2:/Belco Sport/i.test(name)?3:0;
    const start=k/3;
+   const id=ends.length;if(g===8&&((id>=3744&&id<=3753)||(id>=3761&&id<=3765)||id===3775)){m+=ni;k+=n*3;ends.push(0);continue}
    if(/^Glas$/.test(name)){for(let h=0;h<ni;h++)glass.push(ix[h]+start);m+=ni}else for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
    ends.push(m/3);
    for(let h=0;h<n*3;h+=3){
@@ -178,7 +229,9 @@ function make(g,b){
   const obj=new T.Mesh(tile,mat);obj.receiveShadow=true;scene.add(obj)
  }
  if(glass.length){const panes=new T.BufferGeometry();panes.setAttribute('position',geo.attributes.position);panes.setIndex(glass);
- scene.add(new T.Mesh(panes,new T.MeshBasicMaterial({color:0x8cc4db,transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide})))}
+ const glassMat=new T.MeshBasicMaterial({color:0x8cc4db,transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide});
+ glassMat.onBeforeCompile=s=>{s.uniforms.doors={value:doors};s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=position;');s.fragmentShader='varying vec3 wp;uniform sampler2D doors;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(wp.z>.10&&wp.z<2.15&&texture2D(doors,wp.xy/vec2(54.,46.)).r>.5)discard;')};
+ scene.add(new T.Mesh(panes,glassMat))}
 }
 async function init(){
  gl=new T.WebGLRenderer({canvas:world,antialias:true});cam.up.set(0,0,1);size();gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap;gl.shadowMap.autoUpdate=false;gl.shadowMap.needsUpdate=true;
@@ -190,11 +243,13 @@ async function init(){
  gear=equipment(T,scene);const sh=document.createElement('canvas');sh.width=1296;sh.height=1104;const sc=sh.getContext('2d');sc.fillStyle='white';sc.fillRect(0,0,1296,1104);
  for(const q of gear.boxes){sc.save();sc.translate(q.x*24,q.y*24);sc.rotate(Math.atan2(q.s,q.c));sc.filter='blur(6px)';sc.fillStyle='#555';sc.fillRect(-q.w*24,-q.h*24,q.w*48,q.h*48);sc.restore()}
  shadow=new T.CanvasTexture(sh);shadow.flipY=false;
+ doors=await new T.TextureLoader().loadAsync('tueren.png');doors.flipY=false;doors.magFilter=doors.minFilter=T.NearestFilter;doors.generateMipmaps=false;
+ await cabinet();
  labels=JSON.parse(new TextDecoder().decode(await read('labels')));
  await Promise.all([0,4,5,6,7,8,9,10,11,12,13,14,15].map(async g=>{make(g,await read('cf'+g));document.querySelector('progress').value++}));
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;
- miniMap();spawn(0);input();$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
+ miniMap();spawn(back==='technik'?9:0);input();$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
  $('wait').hidden=true;requestAnimationFrame(loop)
 }
 init().catch(e=>{console.error(e);$('loading').textContent='Rundgang konnte nicht starten. Bitte WebGL 2 und Internetverbindung prüfen.'})
