@@ -1,8 +1,8 @@
 import * as T from './three.js';
 import {OrbitControls} from './orbit.js';
 const el=id=>document.getElementById(id),canvas=el('scene'),msg=el('result'),load=el('load'),id=location.hash.slice(1)||'map',store='cf3d-v1-'+id;
-el('key').textContent=({power:'Apparateplan',map:'Übersicht',light:'Beleuchtung',fwlp:'FWLP',situation:'Situation',bsp:'Brandschutz',uv:'Schema'})[id]||(id.startsWith('uv')?'Schema '+id.slice(2):id);
-el('back').href='./#'+encodeURIComponent(id);
+el('key').textContent=({power:'Apparateplan',map:'Übersicht',cuts:'Schnitte',light:'Beleuchtung',fwlp:'FWLP',situation:'Situation',bsp:'Brandschutz',uv:'Schema'})[id]||(id.startsWith('uv')?'Schema '+id.slice(2):id);
+el('back').href='./#'+encodeURIComponent(id==='cuts'?'map':id);if(/^L[0-9]+$/.test(id))el('key').textContent='Beleuchtung';
 if(parent!==window)el('back').onclick=e=>{e.preventDefault();parent.postMessage('cf-close',location.origin)};
 const names=['Elektrotrassen','Kernbohrungen','Bestand / UG','Einrichtung · CAD','Lüftung','Trockenbau','Abhängungen','Gebäudehülle','Elektro & Licht','Profile & Zubehör','Innenausbau','Garderoben','Sanitär','Ausstattung','Kälte','Decke'];
 const colors=['#cd7029','#9249ac','#85939f','#334f63','#008cb2','#b3bec9','#835640','#95aabb','#ee8b14','#53748a','#c8b8a4','#819a8d','#087e76','#986e60','#7e63bd','#92a9ba'];
@@ -10,7 +10,7 @@ const presets=[[0,1,3,4,5,6,7,8,9,10,11,12,13,14],[0,5,7,8],[0,1,4,5,7,8,12,14],
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.035,700),groups=names.map(()=>new T.Group()),meshes=[],boxes=[];
 let gl,controls,labels,ready=false,measure=false,pts=[],markers=new T.Group(),frame=0;
 const v=(...a)=>new T.Vector3(...a),cut=new T.Plane(v(0,0,-1),100);
-function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;gl.render(scene,camera)})}
+function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;gl.render(scene,camera);paintLinks()})}
 function size(){let w=canvas.clientWidth,h=canvas.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();gl.setSize(w,h,false);draw()}
 function fit(top=false){
  const center=v(26,22,1.6),d=Math.max(31,34/Math.min(camera.aspect,1.5))/Math.tan(camera.fov*Math.PI/360);
@@ -59,6 +59,10 @@ function tap(e){
  const hit=ray.intersectObjects(meshes.filter(o=>o.parent.visible),false).find(h=>h.point.z<=cut.constant);
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
  const {g,ends}=hit.object.userData,raw=labels[g][ends.findIndex(i=>i>hit.faceIndex)],part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
+ if(!measure&&g===8&&/^Stromschiene/i.test(raw)&&hit.point.z>2){
+  const area=lighting.map((path,i)=>({n:i+1,d:new T.Box3().setFromPoints(path).distanceToPoint(hit.point)})).sort((a,b)=>a.d-b.d)[0];
+  if(area.d<.55){activate('light',area.n);return}
+ }
  if(!measure){msg.textContent=(names[g]===part?'':names[g]+' · ')+part+' · Z '+hit.point.z.toFixed(2)+' m';return}
  if(pts.length===2)resetMeasure();
  const p=hit.point;pts.push(p);
@@ -82,7 +86,7 @@ async function init(){
  el('all').onclick=()=>visibility(names.map((_,i)=>i));el('none').onclick=()=>visibility([]);
  el('mode').onchange=()=>visibility(presets[el('mode').selectedIndex]);
  el('cut').oninput=height;el('reset').onclick=()=>fit();el('topView').onclick=()=>fit(true);
- el('measure').onclick=()=>{measure=!measure;el('measure').classList.toggle('active',measure);el('clear').hidden=!measure;resetMeasure();el('measure').textContent=measure?'Beenden':'Messen';el('status').textContent=measure?'Zwei Punkte auf Bauteilflächen antippen · Für genaue Auswahl heranzoomen':'Drehen · Zoomen · Bauteil antippen'};
+ el('measure').onclick=()=>{measure=!measure;el('links').hidden=measure;el('measure').classList.toggle('active',measure);el('clear').hidden=!measure;resetMeasure();el('measure').textContent=measure?'Beenden':'Messen';el('status').textContent=measure?'Zwei Punkte auf Bauteilflächen antippen · Für genaue Auswahl heranzoomen':'Drehen · Zoomen · Bauteil antippen'};
  el('clear').onclick=resetMeasure;
  let start;canvas.addEventListener('pointerdown',e=>{start=e.isPrimary&&e.button===0?[e.clientX,e.clientY]:null});
  canvas.addEventListener('pointermove',e=>{if(start&&Math.hypot(start[0]-e.clientX,start[1]-e.clientY)>5)start=null});
@@ -111,6 +115,80 @@ async function init(){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
  group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
- draw();ready=true;load.hidden=true
+ ready=true;load.hidden=true;initLinks();draw()
 }
+let kind='',num=0;
+const cuts=Array.from({length:48},(_,i)=>points.filter(p=>p[0]===i+1).map(([,x,y])=>v(x/40-8.3,59.8-y/40,2.1)));
+const lighting=licht.map(([l,t,r,b],i)=>{
+ const pos=(x,y)=>v((x-110.5)*.05625,(857.5-y)*.05625,3.03);
+ if([12,17,19,21,22].includes(i))return [pos(l,t),pos(r,t),pos(r,b),pos(l,b),pos(l,t)];
+ if(b-t>r-l)return [pos((l+r)/2,t),pos((l+r)/2,b)];
+ return [pos(l,(t+b)/2),pos(r,(t+b)/2)]
+});
+function code(i){return kind==='cut'?'S'+i:i>21?'Sol '+(i-21):'L'+i}
+function activate(type,n=0,focus=true){
+ kind=type;num=n;resetMeasure();el('layers').hidden=true;
+ el('cuts').classList.toggle('active',kind==='cut');el('lights').classList.toggle('active',kind==='light');
+ const sel=el('choose'),isCut=kind==='cut',lines=isCut?cuts:lighting;
+ sel.hidden=el('off').hidden=!kind;
+ el('planGo').hidden=!n;el('partGo').hidden=isCut||!n;
+ el('planGo').textContent=isCut?'Schnitt öffnen':'Lichtplan';
+ if(!kind){el('status').textContent='Drehen · Zoomen · Bauteil antippen';return}
+ sel.replaceChildren(new Option('Übersicht · '+(isCut?'48 Schnitte':'23 Bereiche'),'0'));
+ lines.forEach((_,i)=>sel.add(new Option(isCut?'Schnitt S'+(i+1):(i<21?'Strang '+(i+1)+' · ':'')+licht[i][4],i+1)));
+ sel.value=String(n);
+ if(focus){
+  el('mode').selectedIndex=isCut?4:1;visibility(presets[el('mode').selectedIndex]);el('cut').value=6;height();
+  if(!n)fit(true);
+  else{
+   const box=new T.Box3().setFromPoints(lines[n-1]),center=box.getCenter(v()),span=box.getSize(v());
+   controls.target.copy(center);
+   const d=Math.max(5,span.x+3,(span.y+3)*.91,(span.x+3)/camera.aspect,5/camera.aspect)*1.67;
+   camera.position.copy(center).addScaledVector(v(0,-.42,1).normalize(),d);controls.update()
+  }
+ }
+ el('status').textContent=n?sel.selectedOptions[0].text+' · Lage ungefähr':(isCut?'Schnitt':'Lichtbereich')+' antippen oder aus Liste wählen · Lage ungefähr';
+ draw()
+}
+function paintLinks(){
+ const svg=el('overlay');
+ if(!kind||measure||!ready){svg.replaceChildren();return}
+ const w=canvas.clientWidth,h=canvas.clientHeight,used=[],c=kind==='cut'?'#0065a0':'#994000';
+ let paths='',tags='';
+ (kind==='cut'?cuts:lighting).forEach((line,i)=>{
+  const n=i+1;if(num&&num!==n)return;
+  const ps=line.map(p=>p.clone().project(camera));if(ps.some(p=>p.z>1||p.z< -1))return;
+  const xy=ps.map(p=>[(p.x+1)*w/2,(1-p.y)*h/2]);
+  const coords=xy.map(p=>p.join(',')).join(' ');
+  paths+='<polyline points="'+coords+'" fill="none" stroke="white" stroke-width="4"/><polyline points="'+coords+'" fill="none" stroke="'+c+'" stroke-width="2" stroke-dasharray="'+(kind==='cut'?'6 3':'none')+'"/>';
+  const [x,y]=xy[0].map((s,k)=>(s+xy[line.length===2?1:2][k])/2);
+  if(!num&&(x<0||y<0||x>w||y>h))return;
+  let a=Math.min(w-21,Math.max(21,x)),b=Math.min(h-14,Math.max(14,y));
+  if(!num){
+   const slots=[];
+   for(let dx=-5;dx<=5;dx++)for(let dy=-7;dy<=7;dy++)slots.push([a+dx*39,b+dy*26]);
+   const best=slots.filter(([u,v])=>u>=20&&v>=13&&u<w-19&&v<h-12&&!used.some(([p,q])=>Math.abs(p-u)<38&&Math.abs(q-v)<25)).sort(([u,v],[p,q])=>Math.hypot(u-x,v-y)-Math.hypot(p-x,q-y))[0];
+   if(!best)return;[a,b]=best;used.push(best)
+  }
+  paths+='<line x1="'+x+'" y1="'+y+'" x2="'+a+'" y2="'+b+'" stroke="'+c+'" stroke-width="1.4"/>';
+  tags+='<g data-n="'+n+'" transform="translate('+a+' '+b+')"><rect x="-18" y="-12" width="36" height="24" rx="8" fill="'+c+'" stroke="white" stroke-width="1.4"/><text y="4">'+code(n)+'</text></g>'
+ });
+ svg.innerHTML=paths+tags
+}
+function go(type){
+ if(parent!==window)parent.postMessage({kind:type,num},location.origin);
+ else location.href='./#'+(type==='cut'?'S':type==='parts'?'parts':'L')+num
+}
+function initLinks(){
+ el('cuts').onclick=()=>activate('cut');el('lights').onclick=()=>activate('light');
+ el('off').onclick=()=>activate('');el('choose').onchange=e=>activate(kind,+e.target.value);
+ el('planGo').onclick=()=>go(kind);el('partGo').onclick=()=>go('parts');
+ el('overlay').onclick=e=>{const g=e.target.closest('g');if(g){const n=+g.dataset.n;if(n===num)go(kind);else activate(kind,n)}};
+ const match=id.match(/^([SL])(\d+)$/);
+ if(match&&+match[2]>0&&+match[2]<=(match[1]==='S'?48:23)){
+  let saved=false;try{saved=!!localStorage.getItem(store)}catch{}
+  activate(match[1]==='S'?'cut':'light',+match[2],!saved)
+ }else if(id==='light')activate('light',0,false);else if(id==='cuts')activate('cut')
+}
+
 init().catch(e=>{console.error(e);load.textContent=gl?'Modelldaten unvollständig. Bitte online neu öffnen.':'3D benötigt WebGL 2. Bitte Hardwarebeschleunigung im Browser prüfen.'})

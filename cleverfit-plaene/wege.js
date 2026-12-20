@@ -92,9 +92,17 @@ wayEl('cancelView').onclick=()=>box.close();
 const modelBox=wayEl('modelBox'),modelFrame=modelBox.querySelector('iframe');
 wayEl('local3d').onclick=()=>{
  modelBox.showModal();
- modelFrame.src='modell.html#'+(key==='uv'?'uv'+uvPage:key);
+ modelFrame.src='modell.html#'+(key==='uv'?'uv'+uvPage:key==='light'&&window.currentStrand()>=0?'L'+(window.currentStrand()+1):key);
 };
 modelBox.onclose=()=>modelFrame.src='about:blank';
 window.addEventListener('message',e=>{
  if(e.origin===location.origin&&e.source===modelFrame.contentWindow&&e.data==='cf-close')modelBox.close()
+});
+
+window.addEventListener('message',e=>{
+ if(e.origin!==location.origin||e.source!==modelFrame.contentWindow||!modelBox.open)return;
+ const {kind,num}=e.data||{};
+ if(!Number.isInteger(num)||num<1)return;
+ if(kind==='cut'&&num<=48){modelBox.close();openPlan('S'+num)}
+ if((kind==='light'||kind==='parts')&&num<=23){modelBox.close();window.openStrand(num-1,kind==='parts')}
 });

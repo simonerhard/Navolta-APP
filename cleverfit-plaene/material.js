@@ -3,18 +3,22 @@ function setupList(){
  const by=id=>document.getElementById(id), dlg=by('materials'), filter=by('strand'), q=by('article'), list=by('parts');
  const labels=strands.map(([room],i)=>i<21?'Strang '+(i+1)+' · '+room:room);
  labels.forEach((s,i)=>filter.add(new Option(s,i)));
- const areas=[
- [418,114,1009,129],[414,187,1013,202],[380,260,1003,276],[202,325,1012,342],[170,406,717,424],
- [359,478,617,497],[362,552,715,570],[297,634,714,652],[293,707,589,726],[257,780,586,799],
- [720,778,965,803],[721,727,965,746],[629,682,697,726],[333,511,349,577],[146,561,321,580],[141,510,322,528],
- [790,397,808,706],[827,609,997,702],[850,582,927,600],[827,396,997,492],[850,496,927,515],
- [718,661,783,715],[718,606,783,659]];
+ const areas=licht;
  const room=i=>[12,17,19,21,22].includes(i);
  const target=by('areaBox'),tag=by('areaLabel'),layer=by('lightPins');
  let selected=-1;
+ window.currentStrand=()=>selected;
+ window.openStrand=(i,parts=false)=>{
+  filter.value=String(i);q.value='';render();focusLight(i);
+  if(parts)by('lightList').click()
+ };
+ by('toModel').onclick=()=>{focusLight(Number(filter.value));by('local3d').click()};
+ 
  function focusLight(i){
   dlg.close();openPlan('light');history.replaceState({},'','#light');
   selected=i;
+  filter.value=String(i);q.value='';render();
+  if(i>=0)history.replaceState({},'','#L'+(i+1));
   if(i<0){z=1;cx=cy=.5;draw();return}
   const [l,t,r,b]=areas[i];
   const base=Math.min(view.clientWidth,view.clientHeight*10631/5906);
@@ -23,7 +27,7 @@ function setupList(){
   Object.assign(target.style,{left:l/16+'%',top:t/8.89+'%',width:(r-l)/16+'%',height:(b-t)/8.89+'%'});
   tag.textContent=(room(i)?'Raum · ':'')+labels[i];draw()
  }
- window.clearLights=()=>{selected=-1};
+ window.clearLights=()=>{selected=-1;filter.value='-1';render();history.replaceState({},'','#light')};
  window.drawLights=()=>{
   const active=key==='light';
   layer.hidden=!active||selected>=0;target.hidden=tag.hidden=!active||selected<0;
@@ -66,9 +70,15 @@ function setupList(){
  dlg.onclose=()=>{if(location.hash==='#stueckliste')history.replaceState({},'','#'+key)};
  by('exitList').onclick=()=>dlg.close();
  by('toLight').onclick=()=>focusLight(Number(filter.value));
+ function follow(){
+ const m=location.hash.match(/^#(L|parts)([0-9]+)$/);
+ if(!m||+m[2]<1||+m[2]>23)return false;
+ window.openStrand(+m[2]-1,m[1]==='parts');return true
+ }
  const prev=window.onpopstate;
- window.onpopstate=()=>{if(location.hash==='#stueckliste')show();else{dlg.close();prev()}};
+ window.onpopstate=()=>{if(follow())return;if(location.hash==='#stueckliste')show();else{dlg.close();prev()}};
  render();
+ if(follow())return;
  if(location.hash==='#stueckliste'){openPlan('light',false);show()}
 }
 setupList();
