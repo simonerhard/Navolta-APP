@@ -114,8 +114,42 @@ $('plus').onclick=()=>zoom(1.5);$('minus').onclick=()=>zoom(1/1.5);$('fit').oncl
 $('toggle').onclick=()=>{marks=!marks;pins.hidden=!marks;$('toggle').textContent=marks?'Punkte':'Punkte aus'};
 $('menu').onclick=()=>side.classList.add('show');$('closeSide').onclick=()=>side.classList.remove('show');
 $('full').onclick=async()=>{if(document.fullscreenElement)return document.exitFullscreen();if(document.body.classList.contains('focus'))return document.body.classList.remove('focus');try{await document.documentElement.requestFullscreen()}catch{document.body.classList.add('focus')}};
-$('help').onclick=()=>{guide.showModal();guide.scrollTop=0};$('done').onclick=()=>guide.close();
-$('install').onclick=()=>{guide.showModal();$('how').scrollIntoView()};
+
+const guideSearch=$('manualFilter'), chapters=[...guide.querySelectorAll('details')];
+function filterGuide(){
+ const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const query=fold(guideSearch.value.trim());
+ for(const item of chapters){
+  const content=fold(item.textContent);
+  item.hidden=!query.split(/\s+/).every(word=>content.includes(word));
+  item.open=!!query&&!item.hidden
+ }
+ $('noGuide').hidden=chapters.some(d=>!d.hidden);
+ guide.scrollTop=0
+}
+guideSearch.oninput=filterGuide;
+function showGuide(install){
+ guideSearch.value='';filterGuide();guide.showModal();guide.scrollTop=0;
+ if(install){$('how').open=true;$('how').scrollIntoView()}
+}
+$('help').onclick=()=>showGuide(false);
+$('install').onclick=()=>showGuide(true);
+$('done').onclick=()=>guide.close();
+guide.addEventListener('click',async e=>{
+ const action=e.target.closest('[data-go]')?.dataset.go;
+ if(!action)return;
+ guide.close();side.classList.remove('show');
+ const [kind,arg]=action.split(':');
+ if(kind==='book')return window.cfBook(+arg);
+ if(kind==='audio')return $('audioDocs').click();
+ if(kind==='list')return $('openList').click();
+ if(!arg)return openPlan(kind);
+ const {details}=await import('./details.js');
+ const target=arg==='technik'?'technik':'S'+details[+arg][0];
+ if(target!=='technik')openPlan(target);
+ modelFrame.src=(kind==='3d'?'modell':'rundgang')+'.html?plan=1'+(target==='technik'?'':'&detail='+arg)+'#'+target;
+ modelBox.showModal()
+});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();$('native').hidden=false;$('native').onclick=async()=>{await e.prompt();$('native').hidden=true}});
 if('serviceWorker' in navigator){
  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('state').textContent='Alle Pläne, die Stückliste, das Elektroschema und der FWLP sind offline verfügbar.'}).catch(()=>{$('state').textContent='Offline-Speicherung nicht verfügbar.'})
