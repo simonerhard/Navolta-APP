@@ -7,8 +7,23 @@ header>*,footer>*,button,select{pointer-events:auto}button,select,a,summary,.tag
 @media(max-width:740px),(max-height:500px){header,footer{padding:9px;gap:5px}header b{display:none}select{margin-right:auto}a,button,select{font-size:12px;padding:9px 7px}#map{width:116px}#stick{width:102px;height:102px}#hint{font-size:11px;max-width:220px}#hint small{font-size:10px}#panel{top:55px}#full{display:none}}
 </style>
 <canvas id="world"></canvas><span id="plus"></span>
+<style>
+#quick{position:absolute;top:68px;left:16px;display:flex;gap:5px}
+#quick button[aria-pressed=true]{background:#007fa2;border-color:#95e9ff}
+#measurement{position:absolute;top:118px;left:16px;display:flex;align-items:center;padding:6px 10px;gap:6px;background:#071a2bed;border-radius:12px;font-size:13px;max-width:calc(100% - 32px)}
+#measurement button{padding:7px}
+#detectors button{position:absolute;transform:translate(-50%,-100%);padding:4px 8px;border-radius:14px;font-size:11px;border:1px solid white;box-shadow:0 1px 6px #14233077}
+.bm{background:#b82618}.sg{background:#9e5605}
+#detectors button:after{content:"";position:absolute;background:white;width:5px;height:5px;border-radius:50%;bottom:-3px;left:calc(50% - 2px)}
+#fireList{width:100%;max-width:none}#panel a{display:inline-block}
+#openUV{left:auto;right:14px;transform:none}#toast{top:38%}
+@media(max-width:740px),(max-height:500px){#quick{top:53px;left:8px}#measurement{top:96px;left:8px;font-size:11px;max-width:calc(100% - 16px)}#openUV{right:7px;top:53px;max-width:44%;white-space:normal;font-size:11px;padding:5px}#quick button{font-size:11px;padding:8px 6px}}
+</style>
+<div id="detectors"></div>
+<div id="quick"><button id="meter" aria-pressed="false">Messen</button><button id="fire" aria-pressed="true">Brandmelder</button></div>
+<div id="measurement" hidden><strong id="reading" aria-live="polite"></strong><button id="resetPts">Neu</button><button id="endPts">Ende</button></div>
 <header><a href="modell.html" id="back">← 3D-Modell</a><b><small>NAVOLTA · RUNDGANG</small>Clever Fit Basel</b><select id="place" aria-label="Standort wählen"></select><button id="full">Vollbild</button><button id="settings">Optionen</button></header>
-<footer><div id="stick" aria-label="Zum Gehen ziehen"><div id="knob"></div></div><div id="hint">WASD oder Pfeiltasten · Ziehen zum Umsehen<small id="state">Geräte und Materialien beispielhaft</small></div><canvas id="map" width="432" height="368" title="Freie Stelle zum Versetzen antippen"></canvas></footer>
+<footer><div id="stick" aria-label="Zum Gehen ziehen"><div id="knob"></div></div><div id="hint">WASD oder Pfeiltasten · Ziehen zum Umsehen<small id="state">Basel · Geräte beispielhaft</small></div><canvas id="map" width="432" height="368" title="Freie Stelle zum Versetzen antippen"></canvas></footer>
 <style>
 #openUV{position:absolute;top:clamp(54px,10vh,82px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#056289}
 #dispo{padding:12px;border:none;background:#102438;color:white;width:min(1100px,98vw);height:96dvh;max-height:98dvh;max-width:99vw;border-radius:14px}
@@ -21,16 +36,23 @@ header>*,footer>*,button,select{pointer-events:auto}button,select,a,summary,.tag
 #info{user-select:text;font-size:13px}#dispo small{color:#c5dbea}#dispo a,#closeUV{background:#056289}
 @media(max-height:460px){#dispo small{display:none}#dispo{padding:4px;gap:2px}}
 </style>
-<button id="openUV" hidden>+SS.22.1 · Disposition öffnen</button>
+<style>#doorAction{position:absolute;left:50%;top:64%;transform:translate(-50%,-50%);border-radius:22px;background:#086653;max-width:94vw;width:max-content;padding:12px 19px;box-shadow:0 4px 14px #0004}#panel{z-index:3}#wait{z-index:4}@media(max-height:470px){#doorAction{top:59%;padding:8px 14px}}</style><button hidden id="doorAction"></button><button id="openUV" hidden>+SS.22.1 · Disposition öffnen</button>
 <dialog id="dispo"><div class="bar"><strong>+SS.22.1 · Technikraum</strong><a target="_blank" href="uv.pdf#page=11">Blatt 8</a><button id="closeUV">Zurück</button></div>
-<small>Hager AG · 1500 × 1400 × 205 mm · RAL 9010 · Planstand 15.12.2026</small>
+<small>Vor Ort abgeglichen · Hager AG · 1500 × 1400 × 205 mm · RAL 9010 · Planstand 15.12.2026</small>
 <div class="bar"><select id="devices" aria-label="Betriebsmittel"><option value="" disabled selected>Bauteil wählen</option></select><button id="smaller">−</button><button id="fit">Gesamt</button><button id="larger">+</button></div>
 <div id="viewport"><div id="sheet"><img src="dispo.png" width="2836" style="aspect-ratio:2836/2644" alt="Disposition der Verteilung"></div></div>
 <div class="bar"><span id="info">Gerät oder Klemme im Plan antippen.</span><a target="_blank" id="circuit" href="uv.pdf#page=11">Schema</a></div>
-<small>Quelle für Gerätedaten sind die Basler Stromlaufpläne. Die Legende auf PDF-Seiten 8–10 nennt ein anderes Projekt. Die 3D-Ansicht zeigt eine Annäherung an den Planstand.</small></dialog>
-<aside hidden id="panel"><b>Rundgang auf Augenhöhe</b><p>Ziehe im Bild, um dich umzusehen. Mit dem Kreis links gehst du auch seitwärts. Am PC funktionieren WASD und die Pfeiltasten. Mit Q und E drehst du dich.</p><p>Tippe in der Karte rechts unten auf eine freie Fläche, um dorthin zu springen. Wähle einen Raum in der Liste oder gehe durch die offenen Türen. In «09 Technikraum» öffnest du die Disposition am Schrank. Wähle ein Bauteil für den Link zum Schema.</p>
+<small>Quelle für Gerätedaten sind die Basler Stromlaufpläne. Die Legende auf PDF-Seiten 8–10 nennt ein anderes Projekt. </small></dialog>
+<style>
+#openUV{left:auto;right:14px;top:68px;transform:none}
+#detectors button{transform:translate(-50%,calc(-100% - 19px))}
+#detectors button:after{width:1px;height:18px;bottom:-19px}
+#toast{top:32%}
+@media(max-width:740px),(max-height:500px){#openUV{right:7px;top:53px;max-width:44%;font-size:11px;padding:5px;white-space:normal}#toast{top:26%}}
+@media(max-height:510px){#toast{top:20%;padding:5px}#measurement{top:89px}}
+</style><aside hidden id="panel"><b>Brandmelder und Signalisation</b><label><select id="fireList" aria-label="Melder ansehen"><option value="" disabled selected>Zum Gerät springen …</option></select></label><label>Helligkeit <input id="brightness" type="range" min=".75" max="2.8" step=".05" value="1.55"></label><p>Mit «Messen» zwei Flächen antippen. Die App zeigt die direkte Distanz, den horizontalen Abstand und den Höhenunterschied. Ein weiterer Tipp startet neu. Modellmasse sind Näherungen, besonders bei Beispielgeräten und Türen. Die roten BM-Markierungen zeigen Brandmelder, die orangen SG-Markierungen die Brandmeldesignalisation. Die Markierungen sind auch durch Bauteile sichtbar. Die Nummern dienen der Orientierung im Rundgang. Im Messmodus setzt ein Tipp darauf den Messpunkt ins Zentrum des Geräts.</p><a href="https://kuula.co/share/collection/7dq67?info=0&amp;thumbs=1&amp;inst=de" target="_blank" rel="noopener">Originalrundgang Zuchwil ansehen</a><p><b>Rundgang auf Augenhöhe</b></p><p>Ziehe im Bild, um dich umzusehen. Mit dem Kreis links gehst du auch seitwärts. Am PC funktionieren WASD und die Pfeiltasten. Mit Q und E drehst du dich.</p><p>Tippe in der Karte rechts unten auf eine freie Fläche, um dorthin zu springen. Tippe auf ein Türblatt oder wähle in der Nähe der Tür «Öffnen» oder «Schliessen». Am PC geht das auch mit F. Zum Schliessen muss der Durchgang frei sein. Auf der Karte sind offene Türen grün und geschlossene rot. Die Öffnungsrichtung ist schematisch. In «09 Technikraum» öffnest du die Disposition am Schrank. Wähle ein Bauteil für den Link zum Schema.</p>
 <label>Augenhöhe <output id="metres">1,68 m</output><br><input type="range" id="eye" min="1.2" max="2" step=".01" value="1.68"></label>
 <label><input type="checkbox" id="gear" checked> Beispielgeräte anzeigen</label><label><input type="checkbox" id="bob" checked> Leichte Schrittbewegung</label><label><input type="checkbox" id="slow"> Langsam gehen</label>
-<p>Die Raumgeometrie stammt aus dem vereinfachten Modell. Geräte, Oberflächen und Licht sind eine Visualisierung. Für Messungen öffne das 3D-Modell.</p><button id="done">Weitergehen</button></aside>
+<p>Die Raumgeometrie stammt aus dem vereinfachten Modell. Geräte, Oberflächen und Licht sind eine Visualisierung. Die Geometrie folgt dem Basler Modell. </p><button id="done">Weitergehen</button></aside>
 <div id="toast" class="tag"></div><div id="wait"><strong id="loading">Rundgang wird vorbereitet …</strong><progress max="13" value="0"></progress><a href="./">Zur Plan-App</a></div>
 <script type="module" src="rundgang.js"></script></html>

@@ -1,7 +1,7 @@
 // Schematische Ausstattung nach den CAD-Umrissen. Alle Abmessungen in Metern.
 export function equipment(T,scene){
  const group=new T.Group(),boxes=[],pieces=new Map(),z=.078;
- const steel=0x59616b,black=0x202428,red=0xad1e26,chrome=0xb2b7b9;
+ const steel=0x282632,black=0x17151d,red=0xd7182c,chrome=0xbcc0ce;
  let o,yaw;
  function start(x,y,a,w,d){
   yaw=a;o=new T.Vector3(x,y,z);boxes.push({x,y,c:Math.cos(a),s:Math.sin(a),w:w/2,h:d/2})
@@ -30,7 +30,29 @@ export function equipment(T,scene){
   part(0,.5,2.1,.94,.14,.12);part(0,.52,.94,.66,.18,1.7,black);part(0,.42,1.68,.54,.02,.08,red);
   for(let h=0;h<10;h++)part(0,.395,.22+h*.072,.43,.05,.059,steel);
   part(0,-.19,.3,.15,.22,.57);part(0,-.23,.57,.5,.5,.12,black);part(0,.11,1.02,.46,.13,.9,black,-.13);part(0,.08,1.41,.4,.14,.04,red,-.13);
-  part(0,-.22,1.68,1.15,.04,.04,chrome)
+  part(0,-.22,1.68,1.15,.04,.04,chrome);
+  const variant=Math.round(x*3+y*5)%3;
+  for(const k of [-1,1]){
+   part(k*.305,.51,1.1,.14,.23,1.88,chrome);
+   part(k*.253,.375,1.16,.023,.023,1.73,chrome,Math.PI/2,true);
+   part(k*.305,.389,1.98,.105,.016,.038,red);
+   part(k*.30,.36,1.97,.146,.055,.146,black,0,true);
+   part(k*.30,.324,1.97,.057,.018,.057,chrome,0,true);
+   part(k*.43,.49,.085,.145,.18,.14,black);
+   if(variant===0){
+    part(k*.46,.015,1.4,.055,.072,.77,steel,-.43);
+    part(k*.46,-.21,1.12,.092,.11,.32,black);
+   }else if(variant===1){
+    part(k*.31,-.015,1.29,.058,.83,.064,steel,.13);
+    part(k*.31,-.397,1.25,.04,.043,.305,black);
+   }else{
+    part(k*.156,-.55,.34,.235,.151,.151,black,0,true,Math.PI/2);
+    part(k*.29,-.55,.34,.035,.094,.094,red,0,true,Math.PI/2)
+   }
+  }
+  part(0,.635,1.13,.58,.035,1.79,chrome);
+  part(0,.657,1.77,.46,.02,.085,black);
+  part(0,.669,1.77,.23,.014,.025,red)
  }
  const half=Math.PI/2;
  for(let j=0;j<6;j++)treadmill([6.4,6.1,5.62,5.58,4.57,4.3][j],32-j*1.7,half);
@@ -47,6 +69,14 @@ export function equipment(T,scene){
  for(const k of [-1,1]){
   part(0,k*.35,.65,10.2,.39,.09);for(let i=-4;i<=4;i+=2)part(i,k*.35,.32,.12,.36,.64);
   for(let i=-15;i<=15;i++){part(i*.32,k*.35,.79,.044,.38,.044,chrome);for(const s of [-1,1])part(i*.32,k*.35+s*.14,.79,.21,.115,.21,black,0,true)}
+ }
+ // Adjustable benches facing the dumbbell rack.
+ for(const x of [15.9,18.6,21.4]){
+  start(x,8.75,.11,.68,1.91);
+  for(const k of [-1,1]){part(0,k*.62,.06,.63,.082,.09);part(0,k*.45,.21,.095,.088,.34,steel,-k*.42)}
+  part(0,0,.32,.105,1.56,.11);part(0,.47,.65,.39,1.14,.113,black,.44);
+  part(0,-.39,.41,.42,.48,.11,black,-.1);part(0,.44,.55,.14,1.04,.09,chrome,.44);
+  part(0,-.08,.38,.43,.07,.074,red,0,true,Math.PI/2)
  }
  for(const {cyl,col,ms}of pieces.values()){
   const mesh=new T.InstancedMesh(cyl?new T.CylinderGeometry(.5,.5,1,20):new T.BoxGeometry(),new T.MeshStandardMaterial({color:col,metalness:col===chrome?.48:.15,roughness:.55}),ms.length);
