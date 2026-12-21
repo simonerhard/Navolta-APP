@@ -18,7 +18,7 @@ const colors={BM:'#ba241f',SG:'#985710',HFM:'#d30024',FW:'#8834a6',SD:'#005d9e',
 const index=new Map();
 for(const d of items)for(const i of d.mesh||[])index.set(i,d);
 const fmt=n=>n.toFixed(3).replace('.',',');
-export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limit,visible}){
+export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limit,visible,switchAction,simulation}){
  const $=id=>document.getElementById(id),toggle=$('electric');
  let selected=null,cat=walk?'ALL':'BMA',enabled=!walk,shown=[],list=[];
  const kitchenPair=d=>d?.id==='PIR1'||d?.id==='SD35';
@@ -82,6 +82,15 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   stationMode(d.station||0);selected=d;info.replaceChildren();box.scrollTop=0;
   const add=(tag,text,href)=>{const a=document.createElement(tag);a.textContent=text;if(href){a.href=href;a.target='_blank';a.rel='noopener'}info.append(a);return a};
   add('h3',(d.pos?'Pos. '+d.pos:d.id)+' · '+d.title);add('strong',d.room);
+  if(simulation&&d.f&&simulation()?.feedback(d.f)){
+   const v=add('button','');v.append('SPS · Freigabe im Modell ');
+   const value=document.createElement('span');value.dataset.plcState=d.f;value.textContent=simulation().feedback(d.f);v.append(value);
+   v.onclick=()=>simulation().show(1)
+  }
+  if(switchAction&&/^S[1-6]$/.test(d.id)){
+   const b=add('button',d.id==='S1'?'SPS öffnen':'Simulation · Schalter betätigen');
+   b.onclick=()=>switchAction(d.id)
+  }
   if(kitchenPair(d))add('p','S25 · Im Modell überdeckt die Löschdecke PIR1 und SD35. Der rote Umriss zeigt ihre Lage. Montageorte vor Ort abgleichen.');
   const page=d.ref===7337?29:d.station?28:d.h===900?30:d.k==='RJ'?48:d.k==='SD'&&/T23/.test(d.title)?35:d.k==='PIR'?5:window.cfTopic(d.room+' '+d.title);
   if(page>2){const b=add('button','Elektrohandbuch · S. '+page);b.onclick=()=>window.cfBook(page)}
