@@ -1,3 +1,4 @@
+import {switchboard} from './sgk.js';
 import {equipment} from './geraete.js';
 import {ruler,emergency} from './messen.js';
 import {course} from './kurs.js';let courseInfo;const oldAV=[];
@@ -16,11 +17,12 @@ const names=['Elektrotrassen','Kernbohrungen','Bestand / UG','Einrichtung · CAD
 const colors=['#cd7029','#9249ac','#85939f','#334f63','#008cb2','#b3bec9','#835640','#95aabb','#ee8b14','#53748a','#c8b8a4','#819a8d','#087e76','#986e60','#7e63bd','#92a9ba'];
 const presets=[[0,1,3,4,5,6,7,8,9,10,11,12,13,14],[0,5,7,8],[0,1,4,5,7,8,12,14],[3,5,6,7,9,10,11,13],[0,3,5,7,8,9,10,11,13]];
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.035,700),groups=names.map(()=>new T.Group()),meshes=[],boxes=[];
+let boardOnly=false,boardGroup;
 let gl,controls,labels,ready=false,measure=false,pts=[],markers=new T.Group(),frame=0;
 const v=(...a)=>new T.Vector3(...a),cut=new T.Plane(v(0,0,-1),100);
-function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;reflectScene?.(gl,camera);gl.render(scene,camera);paintLinks();electro?.paint()})}
+function draw(){if(boardGroup)boardGroup.visible=boardOnly||groups[8].visible;if(!frame)frame=requestAnimationFrame(()=>{frame=0;reflectScene?.(gl,camera);gl.render(scene,camera);paintLinks();electro?.paint()})}
 function size(){let w=canvas.clientWidth,h=canvas.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();gl.setSize(w,h,false);draw()}
-function fit(top=false){if(ready){el('furniture').hidden=true;electro.close()}detailNav?.reset();if(ready){kitchenView(false);stationMode()};
+function fit(top=false){if(boardOnly){visibility(presets[0]);el("mode").selectedIndex=0}if(ready){el('furniture').hidden=true;electro.close()}detailNav?.reset();if(ready){kitchenView(false);stationMode()};
  const center=v(26,22,1.6),d=Math.max(31,34/Math.min(camera.aspect,1.5))/Math.tan(camera.fov*Math.PI/360);
  controls.target.copy(center);camera.position.copy(center).addScaledVector(top?v(0,-.0001,1):v(.28,-.76,1.1).normalize(),d);
  controls.update();draw()
@@ -40,6 +42,7 @@ function make(g,b){
    const shade=.69+.31*(rgba[0]+rgba[1]+rgba[2])/765;
    const base=new T.Color(colors[g]).multiplyScalar(shade);
    for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
+   if(g===8&&((ends.length>=3744&&ends.length<=3753)||(ends.length>=3761&&ends.length<=3765)||ends.length===3775))idx.fill(0,m-ni,m);
    if(g===11&&stationParts(ends.length))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
    if(g===10&&(ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);
@@ -58,7 +61,7 @@ function make(g,b){
 }
 const dim=ruler(markers,msg,camera,draw);
 function resetMeasure(){dim.reset(measure)}
-function visibility(ids){
+function visibility(ids){boardOnly=false;
  resetMeasure();groups.forEach((g,i)=>g.visible=boxes[i].checked=ids.includes(i));el('gym32').textContent=groups[3].visible&&groups[3].getObjectByName('gymCAD')?.visible?'Geräte ✓':'Geräte';draw()
 }
 function height(){
@@ -66,8 +69,9 @@ function height(){
 }
 function tap(e){
  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
- const hits=ray.intersectObjects(meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant);const hit=hits.find(h=>h.object.isSprite)||hits[0];
+ const hits=ray.intersectObjects(boardOnly?boardGroup.children:meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant);const hit=hits.find(h=>h.object.isSprite)||hits[0];
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
+ if(!measure&&hit.object.userData.sgk){window.showSGK();return}
  if(!measure&&(hit.object.userData.course||hit.object.userData.pendant)){courseInfo(hit);return}
  if(hit.object.userData.devices){
   const q=hit.object.userData.devices[hit.instanceId];
@@ -76,7 +80,7 @@ function tap(e){
  if(!measure&&hit.object.userData.station){detailNav.show(60+hit.object.userData.station);return}
  if(!measure&&hit.object.userData.audio){audioInfo(hit.object.userData.audio);return}
  if(!measure&&hit.object.userData.anchor){const a=hit.object.userData.anchor;msg.textContent=a.id+' · '+({NL:'Notleuchte',P:'Fluchtwegzeichen',W:'Exit-Würfel'}[a.type]);return}
- const {g,ends}=hit.object.userData,raw=hit.object.userData.station?'Getränkestation · Darstellung nach Handbuch':hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
+ const {g,ends}=hit.object.userData,raw=hit.object.userData.sgk?'Standverteiler und Kabelweg':hit.object.userData.station?'Getränkestation · Darstellung nach Handbuch':hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
  if(!measure&&hit.object.userData.mirror){window.cfBook(12);return}
  if(!measure&&g===8&&electro?.pick(hit.object.userData.appliance??ends.findIndex(i=>i>hit.faceIndex)))return;
  if(!measure&&g===8&&/^Stromschiene/i.test(raw)&&hit.point.z>2){
@@ -93,7 +97,7 @@ async function init(){
  size();new ResizeObserver(size).observe(canvas);fit();
  names.forEach((name,i)=>{
  const row=document.createElement('label');row.innerHTML='<input type="checkbox"><i style="background:'+colors[i]+'"></i>'+name;el('list').append(row);boxes.push(row.firstChild);
- row.firstChild.onchange=()=>{groups[i].visible=boxes[i].checked;if(i===3)el('gym32').textContent=groups[i].visible&&groups[i].getObjectByName('gymCAD')?.visible?'Geräte ✓':'Geräte';resetMeasure()}
+ row.firstChild.onchange=()=>{boardOnly=false;groups[i].visible=boxes[i].checked;if(i===3)el('gym32').textContent=groups[i].visible&&groups[i].getObjectByName('gymCAD')?.visible?'Geräte ✓':'Geräte';resetMeasure()}
  });
  for(const key of ['filter','close'])el(key).onclick=()=>el('layers').hidden=!el('layers').hidden;
  el('all').onclick=()=>visibility(names.map((_,i)=>i));el('none').onclick=()=>visibility([]);
@@ -146,6 +150,7 @@ async function init(){
  };
  stations(scene,groups,meshes,cut,draw);furnish(groups[11],cut,meshes);
  reflectScene=install(scene,groups,meshes,cut);
+ const sgk=await switchboard(scene,cut);boardGroup=sgk.group;meshes.push(...sgk.group.children);
  detailNav=navigation(el('vanity'),false,([x,y,z,u,w,h],title,s)=>{
   activate('');electro.close();el('mode').selectedIndex=4;visibility(s===3?[...presets[4],12]:[39,43,44,46,47].includes(s)?[...presets[4],6]:presets[4]);el('cut').value=6;height();
   stationMode(title.startsWith('Anschlüsse links')?1:title.startsWith('Anschlüsse rechts')?2:0);kitchenView(title.includes('ohne Fronten'));
@@ -165,6 +170,17 @@ async function init(){
   controls.target.set(u,w,h);camera.position.set(x,y,z);controls.update();el('status').textContent=view==='rail'?'Lichtseile · schematisch':'Kursraum · Audio';draw()
  }
  emergency(groups[8],meshes,cut,draw);courseInfo=course({scene,original:oldAV,meshes,cut,groups,move:visit,draw,stop:()=>{}});
+ function showBoard(){
+  activate('');detailNav.reset();electro.close();
+  visibility([]);boardOnly=true;el("mode").selectedIndex=5;el('cut').value=6;height();
+  controls.target.set(35.84,19.82,1.3);
+  camera.position.set(37.25,19.82+Math.max(4.55,3.7/camera.aspect),1.97);controls.update();
+  el('key').textContent='Technikraum · +SS.22.1';el('tour').href='rundgang.html?plan=1#technik';el('back').href='./#uv';
+  const info=document.createElement('button');info.textContent='Montagevorgabe · Planabgleich';info.id='boardInfo';info.onclick=window.showSGK;el('status').replaceChildren(info);
+ }
+ el('mode').add(new Option('Standschrank','sgk'));
+ el('mode').onchange=()=>{if(el('mode').value==='sgk')showBoard();else {const was=boardOnly;visibility(presets[el('mode').selectedIndex]);if(was)fit()}};
+ if(id==='technik'||/^uv[0-9]*$/.test(id))showBoard();
  if(id==='training'||id==='cardio'){
   visibility([3,5,7,10,11]);if(id==='cardio'){controls.target.set(7.9,27.7,.55);camera.position.set(14.4,17,8)}else{controls.target.set(32,32,1);camera.position.set(23,23,8.4)}controls.update();el('key').textContent='Trainingsgeräte · G-002';el('tour').href='rundgang.html?plan=1#'+id;draw()
  }

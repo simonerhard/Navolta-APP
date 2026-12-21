@@ -5,13 +5,13 @@ import {parts} from './dispo.js';
 import * as T from './three.js';
 const groups={
  '40F3':'Solarium 1','40F5':'Solarium 2','41F3':'Inotec NLA 22.1','41F7':'Massage · Steckdose T23',
- '42F1':'Snackautomat','42F3':'Getränkestationen','42F5':'Drehkreuze','42F7':'Steckdosen Empfang','43F1':'Putzsteckdosen EG · Gr. 2','43F5':'Handyladestation','43F7':'Rack EV.22.1 Technik',
- '44F1':'Rack EV.22.1 · Musikanlage / Subwoofer','44F3':'Rack EV.17.1 Kursraum','44F5':'Rack EV.17.1 · Musikanlage / Lautsprecher','44F7':'Beamer Kursraum',
- '45F1':'Küchensteckdose Personal','45F3':'TV-Geräte / Monitore','45F5':'Geschirrspüler Personal','45F7':'Waschmaschine / Tumbler / T23 Dyson',
+ '42F1':'Snackautomat','42F3':'Getränkestationen','42F5':'Drehkreuze','42F7':'Steckdosen Empfang','43F3':'Putzsteckdosen EG · Gr. 1','43F1':'Putzsteckdosen EG · Gr. 2','43F5':'Handyladestation','43F7':'Rack EV.22.1 Technik',
+ '44F1':'Rack EV.22.1 · Musikanlage / Subwoofer','44F3':'Rack EV.17.1 Kursraum','44F5':'Rack EV.17.1 · Musikanlage / Lautsprecher','44F7':'Beamer und Lautsprechersteckdosen Kursraum',
+ '45F1':'Küchensteckdose und Kühlschrank Personal','45F3':'TV-Geräte / Monitore','45F5':'Geschirrspüler Personal','45F7':'Waschmaschine / Tumbler / T23 Dyson',
  '46F1':'Föhntisch Herren','46F3':'Föhntisch Damen','46F5':'Wash & Dry Herren','46F7':'Wash & Dry Damen',
  '47F1':'Powerplate / Massagesessel','47F3':'Zirkel','47F5':'Laufbänder 1–3','47F7':'Laufbänder 4–5','48F1':'Laufbänder 6–8','48F3':'Velos / Stairmaster','48F5':'Crosstrainer',
- '50F1':'Licht Technik','50F3':'Licht und Steckdosen Büro / Zeiterfassung','50F5':'Licht Personal / Kühlschrank','50F7':'Licht Umkleide, Dusche, Personal-WC und IV',
- '51F1':'Licht Massage / Solarien','53F5':'Licht Kursraum','54F5':'Licht WC / Duschen / Putzraum / Spiegel'
+ '50F1':'Licht Technik','50F3':'Licht und Steckdosen Büro / Zeiterfassung','50F5':'Licht Personalraum','50F7':'Licht Putzraum, Lagerraum, WC Personal und IV',
+ '51F3':'Bilder / Spiegel Gr. 1 EG','51F1':'Licht Massage / Solarien','53F5':'Licht Kursraum','54F5':'Licht WC / Duschen / Putzraum / Spiegel'
 };
 const cats={CUT:'Schnittpläne · Apparate',OPEN:'BIM · ohne Schnitthöhe',IND:'Türindikatoren',BMA:'Brandmelder · BIM',HFM:'Handmelder · FWLP',FW:'Meldeplan · FWLP',DEV:'Trainingsgeräte · G-002',SD:'Steckdosen',S:'Schalter / Taster',PIR:'Bewegungsmelder',RJ:'RJ45 / UKV',A:'Weitere Anschlüsse',ALL:'Alle Punkte'};
 const colors={BM:'#ba241f',SG:'#985710',HFM:'#d30024',FW:'#8834a6',SD:'#005d9e',RJ:'#006552',PIR:'#6838a1',S:'#864407',DEV:'#6d345a',A:'#30586a'};

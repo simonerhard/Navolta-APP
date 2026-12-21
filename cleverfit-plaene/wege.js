@@ -157,7 +157,7 @@ function intoDetail(file){
  const i=choice.value||String(+key.slice(1)-1);
  modelFrame.src=file+'.html?plan=1&detail='+i+'#'+key;modelBox.showModal();return true
 }
-wayEl('tour').onclick=()=>{if(intoDetail('rundgang'))return;modelBox.showModal();modelFrame.src='rundgang.html?plan=1'+(key.startsWith('S')?'#'+key:key==='light'&&wayEl('audioBtn').getAttribute('aria-pressed')==='true'?'#audio':'')};
+wayEl('tour').onclick=()=>{if(intoDetail('rundgang'))return;modelBox.showModal();modelFrame.src='rundgang.html?plan=1'+(key==='uv'?'#technik':key.startsWith('S')?'#'+key:key==='light'&&wayEl('audioBtn').getAttribute('aria-pressed')==='true'?'#audio':'')};
 wayEl('local3d').onclick=()=>{if(intoDetail('modell'))return;
  modelBox.showModal();
  modelFrame.src='modell.html#'+(key==='light'&&wayEl('audioBtn').getAttribute('aria-pressed')==='true'?'audio':key==='uv'?'uv'+uvPage:key==='light'&&window.currentStrand()>=0?'L'+(window.currentStrand()+1):key);

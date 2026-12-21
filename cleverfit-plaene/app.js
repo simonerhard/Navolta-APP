@@ -20,7 +20,7 @@ for(const [k,label] of Object.entries(names)){
  if(k==='situation'||k==='bsp'){const sub=document.createElement('small');sub.textContent=(k==='bsp'?'Blatt 02 · 1:200':'Blatt 01 · 1:750')+' · 14.12.2026';b.append(sub)}
  if(k==='uv'||k==='fwlp'){
   const sub=document.createElement('small');
-  sub.textContent=k==='uv'?'+SS.22.1 · 37 Seiten · 15.12.2026':'White Plaza · 70118668 · Siemens';
+  sub.textContent=k==='uv'?'+SS.22.1 · 37 Seiten · 20.12.2026':'White Plaza · 70118668 · Siemens';
   b.append(sub)
  }
  if(k==='S17'){b.title='Massänderung 14.12.2026';b.style.borderColor='#c43722'}b.onclick=()=>openPlan(k);$(k.startsWith('S')?'grid':'tabs').append(b)
@@ -58,7 +58,7 @@ function openPlan(k,record=true){
  $('flag').textContent=k==='S17'?' · Änderung 14.12.2026':detail||map?'':' · Vorabzug';
  $('pdf').href=k+'.pdf';$('back').hidden=map;$('toggle').hidden=!map;
  prepareRoute(k);
- $('sheetbar').hidden=k!=='uv';
+ $('sheetbar').hidden=k!=='uv';$('sgkHint').hidden=k!=='uv';
  if(k==='uv'){
   $('chooseUV').value=uvPage;$('num').textContent=uvPage+' / 37';
   $('beforeUV').disabled=uvPage===1;$('afterUV').disabled=uvPage===37;

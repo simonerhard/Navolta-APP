@@ -157,32 +157,13 @@ function nearestDoor(){
   if(r>2.35||cos<.35&&r>.65)continue;
   const score=r+1.7*(1-cos);if(score<best&&visibleDoor(d)){best=score;activeDoor=d}
  }
- doorButton.hidden=!activeDoor;doorButton.style.top=x>34&&x<37.7&&y>21.95&&y<26.4?'82%':'';
+ doorButton.hidden=!activeDoor;doorButton.style.top=x>34&&x<37.7&&y>19.65&&y<21.92?'76%':x>34&&x<37.7&&y>21.95&&y<26.4?'82%':'';
  if(activeDoor)doorButton.textContent=activeDoor.name+' · '+(activeDoor.open?'Schliessen':'Öffnen')
 }
 
+import {switchboard} from './sgk.js';
 async function cabinet(){
- const tex=await new T.TextureLoader().loadAsync('dispo.png');tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
- const group=new T.Group();group.position.set(35.66,19.65,1.26);group.rotation.z=Math.PI;scene.add(group);
- let partIndex=-1;const blocks=[],unit=1.5/709;
- function box(x,z,w,h,offset,depth,color){blocks.push([new T.Matrix4().makeScale(w*unit,depth,h*unit).setPosition((x-354.5)*unit,-offset-depth/2,(330.5-z)*unit),new T.Color(color),partIndex])}
- box(354.5,330.5,709,661,0,.096,0xdddcd4);
- const face=new T.Mesh(new T.PlaneGeometry(1.5,1.4),new T.MeshBasicMaterial({map:tex,color:0xc8c8bd}));face.rotation.x=Math.PI/2;face.position.y=-.097;group.add(face);
- for(const x of [3,236,472,706])box(x,330,5,660,.098,.106,0xf2f1e8);
- for(const y of [6,655])box(354,y,708,11,.098,.107,0xf0efe6);
- for(const [name,x,y,w] of parts){
-  partIndex++;const terminal=name.includes('X'),nh=name.startsWith('-30F'),plc=name.startsWith('-30')&&!nh,ls=name.includes('F')&&!nh&&name!='-13F1',main=name=='-10Q1',h=terminal?30:nh?94:42;
-  box(x,y,w-.55,h,.098,.056,terminal?0x919797:plc?0x485960:name=='-13F1'?0x27292a:0xe3e1d8);
-  if(terminal){box(x,y,3,4,.154,.004,0x41464c);continue}
-  if(plc){box(x,y,w*.76,16,.154,.006,0x253434);box(x,y-4,w*.65,6,.16,.002,0x93b8ae);continue}
-  if(nh){box(x,y,18,72,.154,.02,0xb4b7b4);box(x,y,14,52,.174,.012,0x626665);continue}
-  box(x,y,w-.8,20,.154,.012,0xf6f4ed);
-  for(let a=4;a<w;a+=8.5)for(const j of [-16,16])box(x-w/2+a,y+j,2.6,2.8,.154,.002,0x4d5554);
-  if(ls||main){box(x,y-9,w-1,1.6,.166,.001,0x118b65);box(x,y+3,w*.74,6,.166,.019,main?0xc93824:0x33383b);if(name.includes('F')&&w>=16)box(x-w*.33,y-4,3,3,.166,.003,0x95999b)}
-  else box(x,y,w*.62,5,.166,.009,name==='-13F1'?0xc33121:0x52595f)
- }
- const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.58}),blocks.length);
- blocks.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});group.add(mesh);
+ const {mesh,face,blocks}=await switchboard(scene);
  const dlg=$('dispo'),panel=$('sheet'),view=$('viewport'),list=$('devices');
  let zoom=1,selected=null;
  function scale(v){zoom=Math.max(1,Math.min(6,v));panel.style.width=Math.min(view.clientWidth,view.clientHeight*709/661)*zoom+'px';if(selected)selected.scrollIntoView({block:'center',inline:'center'})}
@@ -199,6 +180,7 @@ async function cabinet(){
  parts.map((p,i)=>i).sort((a,b)=>parts[a][0].localeCompare(parts[b][0],'de',{numeric:true})).forEach(i=>list.add(new Option(parts[i][0],i)));
  list.onchange=()=>pick(+list.value);
  $('larger').onclick=()=>scale(zoom+1);$('smaller').onclick=()=>scale(zoom-1);$('fit').onclick=()=>scale(1);
+ const openBoard=$('openUV');$('quick').append(openBoard);openBoard.style.cssText='position:static;transform:none;max-width:none;white-space:nowrap;background:#056289';openBoard.textContent='SS.22.1 · Disposition öffnen';
  $('closeUV').onclick=()=>dlg.close();$('openUV').onclick=()=>{stop();dlg.showModal();scale(1)};
  addEventListener('resize',()=>{if(dlg.open)scale(zoom)});
  let press;world.addEventListener('pointerdown',e=>press=[e.clientX,e.clientY]);
@@ -209,7 +191,7 @@ async function cabinet(){
 import * as T from './three.js';
 import {equipment} from './geraete.js';
 const $=id=>document.getElementById(id),world=$('world'),map=$('map'),ctx=map.getContext('2d'),scene=new T.Scene(),cam=new T.PerspectiveCamera(68,1,.038,135);
-let detailX,detailY,inspectZ=0;const locations=[['Training',26,24.6,-.18],['01 Windfang',30.55,3.45,0],['02 Empfang',28.1,6.1,.26],['03 Lounge',39.41,5.96,2.09],['04 Studioleitung',49.5,5.25,-.35],['05 Solarium 1',37,10.25,-2.7],['06 Solarium 2',37,13.8,-2.65],['07 Massage',37,16.7,-1.81],['08 Lager',37,18.6,-1.65],['09 Technikraum',36.17,21.05,-2.74],['10 Personal / Küche',35.94,25.21,Math.PI],['11 Korridor',38.7,9.8,0],['12 Putzraum',40.3,18.7,1.8],['13 WC Damen',42.6,20.18,1.55],['14 Garderobe Damen',46.5,23.13,-1.55],['15 Dusche Damen',49.55,19.4,-2],['16 WC barrierefrei',40.27,15.73,.15],['17 WC Herren',42.8,14.1,1.35],['18 Garderobe Herren',46.4,11.2,-1.56],['19 Dusche Herren',49.55,15.2,-1.15],['Cardio · G-002',6.9,24.35,.24],['Freihanteln',17.55,10.6,-1.96],['Training hinten',39,38.4,-1.8],['Kursraum',5.5,17.63,1.5708]];
+let detailX,detailY,inspectZ=0;const locations=[['Training',26,24.6,-.18],['01 Windfang',30.55,3.45,0],['02 Empfang',28.1,6.1,.26],['03 Lounge',39.41,5.96,2.09],['04 Studioleitung',49.5,5.25,-.35],['05 Solarium 1',37,10.25,-2.7],['06 Solarium 2',37,13.8,-2.65],['07 Massage',37,16.7,-1.81],['08 Lager',37,18.6,-1.65],['09 Technikraum',36.23,21.63,-2.95],['10 Personal / Küche',35.94,25.21,Math.PI],['11 Korridor',38.7,9.8,0],['12 Putzraum',40.3,18.7,1.8],['13 WC Damen',42.6,20.18,1.55],['14 Garderobe Damen',46.5,23.13,-1.55],['15 Dusche Damen',49.55,19.4,-2],['16 WC barrierefrei',40.27,15.73,.15],['17 WC Herren',42.8,14.1,1.35],['18 Garderobe Herren',46.4,11.2,-1.56],['19 Dusche Herren',49.55,15.2,-1.15],['Cardio · G-002',6.9,24.35,.24],['Freihanteln',17.55,10.6,-1.96],['Training hinten',39,38.4,-1.8],['Kursraum',5.5,17.63,1.5708]];
 
 let gl,data,texture,labels,gear,shadow,mini,dirty=true,x,y,yaw,pitch,fx=0,fy=0,phase=0,joyX=0,joyY=0;
 const keys=new Set(),floorMap=document.createElement('canvas'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -217,11 +199,11 @@ $('bob').checked=!reduced;
 if(parent!==window&&new URLSearchParams(location.search).get('plan')==='1'){
  $('back').textContent='← Zum Plan';$('back').onclick=e=>{e.preventDefault();parent.postMessage('cf-close',location.origin)}
 }
-const back=location.hash.slice(1);if(/^(map|cardio|training|kursraum|power|light|S\d+|L\d+|bsp|situation|fwlp|uv\d*)$/.test(back))$('back').href='modell.html#'+back;
+const back=location.hash.slice(1);if(/^(map|technik|cardio|training|kursraum|power|light|S\d+|L\d+|bsp|situation|fwlp|uv\d*)$/.test(back))$('back').href='modell.html#'+back;
 let timer;
 function say(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2000)}
 locations.push(['Wandbild · Training',30.62,14.66,Math.PI/2],['Wandbild · Cardio',6.30,24.4,-2.46],['Wandbilder · Lounge',45.2,3.96,0]);
-function free(a,b){if(inLounge(a,b))return false;
+function free(a,b){if(a>34.74&&a<37.00&&b>=19.65&&b<20.07)return false;if(inLounge(a,b))return false;
  if(a<.1||a>=54||b<0||b>=46||data[4*(Math.floor(b*24)*1296+Math.floor(a*24))]<59)return false;
  if(entries.some(d=>(!d.open||d.amount<.8)&&atDoor(d,a,b)))return false;
  if(gear.group.visible)for(const q of gear.boxes){const dx=a-q.x,dy=b-q.y;if(Math.abs(dx*q.c+dy*q.s)<q.w+.22&&Math.abs(dy*q.c-dx*q.s)<q.h+.22)return false}
@@ -235,7 +217,7 @@ function spawn(i){if(detailNav)electro?.close();const [,a,b,d]=locations[i];let 
  if(!free(a,b))for(let j=-15;j<=15;j++)for(let k=-15;k<=15;k++){
  const r=j*j+k*k;if(r>=best)continue;
  if(free(a+j*.09,b+k*.09)){best=r;X=a+j*.09;Y=b+k*.09}}
- if(jump(X,Y,d)){$('place').value=i;if(i===23)pitch=.13;if(i===9)pitch=-.36;if(i===3)pitch=-.23;kitchenView(i===29);if(i>=27||i===10)pitch=-.17;if(i===20)pitch=-.24;if(i===30)pitch=-.14}}
+ if(jump(X,Y,d)){$('place').value=i;if(i===23)pitch=.13;if(i===9)pitch=-.14;if(i===3)pitch=-.23;kitchenView(i===29);if(i>=27||i===10)pitch=-.17;if(i===20)pitch=-.24;if(i===30)pitch=-.14}}
 function miniMap(){
  mini=document.createElement('canvas');mini.width=432;mini.height=368;const m=mini.getContext('2d'),im=m.createImageData(432,368);
  for(let j=0;j<368;j++)for(let i=0;i<432;i++){
@@ -296,7 +278,7 @@ function loop(now){
  
  const bob=$('bob').checked?Math.min(1,Math.hypot(fx,fy))*.014:0;
  if(inspectZ&&Math.hypot(x-detailX,y-detailY)>.35){inspectZ=0;stationMode();pitch=-.14}
- const zoom=inspectZ?Math.min(3.45,cam.aspect*3.6):1;if(cam.zoom!==zoom){cam.zoom=zoom;cam.updateProjectionMatrix()}
+ const zoom=inspectZ?Math.min(3.45,cam.aspect*3.6):x>34&&x<37.7&&y>=19.65&&y<21.92?Math.min(.74,cam.aspect*.92):1;if(cam.zoom!==zoom){cam.zoom=zoom;cam.updateProjectionMatrix()}
  cam.position.set(x+c*bob*Math.cos(phase),y-s*bob*Math.cos(phase),(inspectZ||.07+Number($('eye').value))+bob*Math.sin(phase*2));
  cam.lookAt(cam.position.x+s*Math.cos(pitch),cam.position.y+c*Math.cos(pitch),cam.position.z+Math.sin(pitch));
  $('openUV').hidden=!(x>33.8&&x<37.7&&y>19.65&&y<21.92);
