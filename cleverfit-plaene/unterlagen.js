@@ -1,0 +1,47 @@
+(()=>{
+ const btn=document.createElement('button');btn.id='docsOpen';btn.textContent='Allgemeine Unterlagen';
+ btn.style.cssText='background:#00678e;color:white;display:block;width:100%;text-align:left;margin:5px 0';
+ document.getElementById('tabs').before(btn);
+ const d=document.createElement('dialog');d.id='docsHub';d.setAttribute('aria-label','Allgemeine Unterlagen');
+ d.innerHTML=`<style>
+ #docsHub{width:700px;max-width:94vw;max-height:90dvh;padding:0;color:#10314a}
+ #docsHub .dh{position:sticky;top:0;background:#ecf6fb;padding:14px;z-index:1}
+ #docsHub input{width:100%;font:16px system-ui;padding:10px 12px;border:1px solid #b5cad6;border-radius:9px;margin:8px 0}
+ #docsHub form{display:flex;align-items:center;justify-content:space-between;gap:5px}
+ #docsHub .dr{padding:12px 16px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;border-bottom:1px solid #dae6ed;font-size:14px}
+ #docsHub .dr b{flex:1 1 230px}#docsHub a,#docsHub button{padding:10px 11px;font-size:14px;text-decoration:none}
+ #docsHub a[download],#docsHub .dh button[data-mode]{color:white;background:#00668e}
+ #docsHub h3{color:#00668e;margin:15px 16px 0;font-size:15px}
+ @media(max-width:540px){#docsHub .dr b{flex-basis:100%}#docsHub .dh{font-size:14px;padding:10px}#docsHub .dh button{font-size:13px}}
+ </style><div class="dh"><form method="dialog"><strong>Allgemeine Unterlagen</strong><button>Schliessen</button></form>
+ <input type="search" placeholder="Datei suchen, z. B. Kursraum oder S46" aria-label="Datei suchen">
+ <button data-mode="modell">Kursraum in 3D</button> <button data-mode="rundgang">Zum Rundgang</button></div><section></section>`;
+ document.body.append(d);
+ const files=[
+ ['Kursraum und Audio',[['Kursraum_Montageskizze','Kursraum · Montageskizze'],['LS-Standorte','Lautsprecherstandorte Basel'],['Audio-Referenz-Fribourg','Prinzipschema Fribourg · Referenz']]],
+ ['Pläne und Listen',[['map','Schnittübersicht'],['power','Apparateplan'],['light','Beleuchtungsplan'],['stueckliste','Stückliste Beleuchtung'],['uv','Elektroschema +SS.22.1'],['fwlp','FWLP Erdgeschoss'],['bsp','Brandschutz · Situation und Erdgeschoss']]],
+ ['Anleitungen',[['Anleitung','Bedienung der Plan-App'],['Elektrohandbuch-2026','Elektrohandbuch 2026']]],
+ ['Schnitte',Array.from({length:48},(_,i)=>['S'+(i+1),'Schnitt S'+(i+1)+([39,43,44,46,47].includes(i+1)?' · Kursraum':'')])]
+ ];
+ const input=d.querySelector('input'),out=d.querySelector('section');
+ function render(){
+  const q=input.value.trim().toLowerCase();out.replaceChildren();
+  for(const [title,rows] of files){
+   const result=rows.filter(([file,name])=>/^s\d+$/.test(q)?file.toLowerCase()===q:(file+' '+name+' '+title).toLowerCase().includes(q));
+   if(!result.length)continue;
+   const h=document.createElement('h3');h.textContent=title;out.append(h);
+   for(const [file,name] of result){
+    const row=document.createElement('div');row.className='dr';
+    row.innerHTML='<b>'+name+'</b><a href="'+file+'.pdf" target="_blank" rel="noopener">Öffnen</a><a download href="'+file+'.pdf">Herunterladen</a>';
+    for(const a of row.querySelectorAll('a'))a.setAttribute('aria-label',name+' '+a.textContent);
+    out.append(row)
+   }
+  }
+  if(!out.children.length)out.innerHTML='<p style="padding:16px">Keine Datei gefunden.</p>';
+  d.scrollTop=0
+ }
+ input.oninput=render;
+ btn.onclick=()=>{side.classList.remove('show');input.value='';render();d.showModal();d.scrollTop=0};
+ d.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{d.close();modelFrame.src=b.dataset.mode+'.html?plan=1#kursraum';modelBox.showModal()});
+ if(location.hash==='#unterlagen')btn.click()
+})();

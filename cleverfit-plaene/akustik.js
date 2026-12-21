@@ -19,7 +19,7 @@ const btn=document.getElementById('audioBtn'),dlg=document.createElement('dialog
 dlg.style.cssText='width:min(450px,92vw);max-height:84dvh;overflow:auto;margin:auto;background:white;color:#113149;padding:20px;border:none;border-radius:16px;box-shadow:0 16px 60px #03223866;font:15px/1.5 system-ui';
 dlg.innerHTML='<form method="dialog"><button style="float:right">Schliessen</button></form><b>Lautsprecher · Basel</b><h3></h3><p>17 Kugel-Lautsprecher · 5 Subwoofer · 4 graue Markierungen in den Garderoben</p><p>Positionen aus «LS Standorte» übertragen. Höhen schematisch. Die grauen Kreuze sind in der Legende nicht erklärt.</p>';
 document.body.append(dlg);
-for(const [file,title] of [['LS-Standorte.pdf','Standortplan Basel'],['Audio-Referenz-Fribourg.pdf','Prinzipschema Fribourg · nur Referenz']]){
+for(const [file,title] of [['Kursraum_Montageskizze.pdf','Kursraum · Montageskizze'],['LS-Standorte.pdf','Standortplan Basel'],['Audio-Referenz-Fribourg.pdf','Prinzipschema Fribourg · nur Referenz']]){
  const row=document.createElement('p');dlg.append(row);
  for(const label of [title,'Original herunterladen']){let a=document.createElement('a');a.href=file;a.target='_blank';a.rel='noopener';a.textContent=label;a.style.cssText='display:block;color:#006893;text-decoration:underline;padding:3px 0';if(label!==title)a.download=file;row.append(a)}
 }

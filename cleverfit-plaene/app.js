@@ -140,14 +140,15 @@ guide.addEventListener('click',async e=>{
  if(!action)return;
  guide.close();side.classList.remove('show');
  const [kind,arg]=action.split(':');
+ if(kind==='docs')return $('docsOpen').click();
  if(kind==='book')return window.cfBook(+arg);
  if(kind==='audio')return $('audioDocs').click();
  if(kind==='list')return $('openList').click();
  if(!arg)return openPlan(kind);
  const {details}=await import('./details.js');
- const target=arg==='technik'?'technik':'S'+details[+arg][0];
- if(target!=='technik')openPlan(target);
- modelFrame.src=(kind==='3d'?'modell':'rundgang')+'.html?plan=1'+(target==='technik'?'':'&detail='+arg)+'#'+target;
+ const target=['technik','kursraum'].includes(arg)?arg:'S'+details[+arg][0];
+ if(target.startsWith('S'))openPlan(target);
+ modelFrame.src=(kind==='3d'?'modell':'rundgang')+'.html?plan=1'+(!target.startsWith('S')?'':'&detail='+arg)+'#'+target;
  modelBox.showModal()
 });
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();$('native').hidden=false;$('native').onclick=async()=>{await e.prompt();$('native').hidden=true}});

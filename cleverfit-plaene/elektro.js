@@ -44,7 +44,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
  function refresh(){
   opts.value=cat;
   const q=search.value.trim().toLowerCase().replace(/^[-−]/,"");
-  list=items.filter(d=>(cat==='ALL'||cat==='CUT'&&d.section||cat==='IND'&&d.title==='Türindikator'||cat==='OPEN'&&d.mesh&&d.h==null||cat===d.k||cat==='BMA'&&['BM','SG'].includes(d.k))&&(/^s[0-9]+$/.test(q)?d.section===+q.slice(1):!q||[d.id,d.room,d.title,d.f,d.fw?.[2],...(d.f?d.f.split(' ').map(f=>groups[f]+' '+parts.find(p=>p[0]==='-'+f)?.[5]):[])].join(' ').toLowerCase().includes(q)));
+  list=items.filter(d=>(!walk||d.k!=="PIR"||cat==="PIR")&&(cat==='ALL'||cat==='CUT'&&d.section||cat==='IND'&&d.title==='Türindikator'||cat==='OPEN'&&d.mesh&&d.h==null||cat===d.k||cat==='BMA'&&['BM','SG'].includes(d.k))&&(/^s[0-9]+$/.test(q)?d.section===+q.slice(1):!q||[d.id,d.room,d.title,d.f,d.fw?.[2],...(d.f?d.f.split(' ').map(f=>groups[f]+' '+parts.find(p=>p[0]==='-'+f)?.[5]):[])].join(' ').toLowerCase().includes(q)));
   const set=new Set(list);shown=pins.filter(o=>set.has(o.d));
   for(const o of pins)o.btn.hidden=true;
   sel.replaceChildren(new Option(list.length+' Punkte · Auswählen',''));
@@ -67,7 +67,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   draw()
  }
  function hide(){box.hidden=true;toggle.textContent=enabled?'Elektro ✓':'Elektro';draw()}
- $('epClose').onclick=()=>{if(selected?.section===30)kitchenView(false);enabled=false;selected=null;hide()};
+ $('epClose').onclick=()=>{if(selected?.section===30)kitchenView(false);enabled=false;selected=null;if(walk&&cat==='PIR'){cat='ALL';search.value='';refresh()}hide()};
  toggle.onclick=()=>{
   if(!box.hidden){$('epClose').click();return}
   stop();enabled=true;box.hidden=false;toggle.textContent='Elektro ✓';refresh()

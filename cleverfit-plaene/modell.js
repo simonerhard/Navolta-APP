@@ -1,3 +1,4 @@
+import {course} from './kurs.js';let courseInfo;const oldAV=[];
 import {stations,stationMode,stationParts} from './getraenke.js';
 import {furnish,inLounge} from './lounge.js';
 import {navigation,detailIndex} from './details.js';let detailNav;
@@ -51,7 +52,7 @@ function make(g,b){
  if(k!==pos.length||m!==idx.length||ends.length!==labels[g].length)throw Error('Modellprüfung '+g);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(color,3,true));geo.setIndex(new T.BufferAttribute(idx,1));finishRoom(g,geo,ends,scene,groups[g],cut);
  const obj=new T.Mesh(geo,new T.MeshStandardMaterial({flatShading:true,side:T.DoubleSide,vertexColors:true,roughness:.85,clippingPlanes:[cut]}));
- obj.userData={g,ends};meshes.push(obj);groups[g].add(obj)
+ if(g===6)oldAV.push(obj);obj.userData={g,ends};meshes.push(obj);groups[g].add(obj)
 }
 function resetMeasure(){
  pts=[];msg.textContent='';for(const o of markers.children){o.geometry.dispose();o.material.dispose()}markers.clear();draw()
@@ -66,6 +67,7 @@ function tap(e){
  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
  const hits=ray.intersectObjects(meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant);const hit=hits.find(h=>h.object.isSprite)||hits[0];
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
+ if(!measure&&(hit.object.userData.course||hit.object.userData.pendant)){courseInfo();return}
  if(!measure&&hit.object.userData.station){detailNav.show(60+hit.object.userData.station);return}
  if(!measure&&hit.object.userData.audio){audioInfo(hit.object.userData.audio);return}
  const {g,ends}=hit.object.userData,raw=hit.object.userData.station?'Getränkestation · Darstellung nach Handbuch':hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
@@ -138,7 +140,7 @@ async function init(){
  stations(scene,groups,meshes,cut,draw);furnish(groups[11],cut,meshes);
  reflectScene=install(scene,groups,meshes,cut);
  detailNav=navigation(el('vanity'),false,([x,y,z,u,w,h],title,s)=>{
-  activate('');electro.close();el('mode').selectedIndex=4;visibility(s===3?[...presets[4],12]:presets[4]);el('cut').value=6;height();
+  activate('');electro.close();el('mode').selectedIndex=4;visibility(s===3?[...presets[4],12]:[39,43,44,46,47].includes(s)?[...presets[4],6]:presets[4]);el('cut').value=6;height();
   stationMode(title.startsWith('Anschlüsse links')?1:title.startsWith('Anschlüsse rechts')?2:0);kitchenView(title.includes('ohne Fronten'));
   controls.target.set(u,w,h);camera.position.set(x,y,z);if(s===3&&title.startsWith("Anschlüsse"))camera.position.lerp(controls.target,camera.aspect<1?.35:.59);controls.update();
   electro.section(s);
@@ -148,7 +150,16 @@ async function init(){
   furniture.onclick=()=>{groups[11].visible=boxes[11].checked=!groups[11].visible;furniture.textContent=groups[11].visible?'Möbel aus':'Möbel ein';draw()};
   el('status').textContent='S'+s+' · '+title+(s===47?' · Symbolzuordnung offen':'');draw()
  });
-  audioInfo=window.makeAudio(T,scene,meshes,cut,()=>{if(el('audioBtn').getAttribute('aria-pressed')==='true')electro.close();draw()});ready=true;load.hidden=true;initLinks();if(id==='fwlp')electro.fw();draw()
+  audioInfo=window.makeAudio(T,scene,meshes,cut,()=>{if(el('audioBtn').getAttribute('aria-pressed')==='true')electro.close();draw()});ready=true;load.hidden=true;initLinks();
+ function visit(view){
+  activate('');electro.close();detailNav.reset();stationMode();kitchenView(false);el('furniture').hidden=true;
+  el('mode').selectedIndex=4;visibility([...presets[4],6]);el('cut').value=6;height();
+  const [x,y,z,u,w,h]=view==='rear'?[8.8,17.63,1.72,2.54,17.63,2.53]:view==='rail'?[6.7,17.63,1.85,8.85,16.2,3.49]:[3.2,17.63,1.68,11.75,17.63,2.42];
+  controls.target.set(u,w,h);camera.position.set(x,y,z);controls.update();el('status').textContent=view==='rail'?'Lichtseile · schematisch':'Kursraum · Audio';draw()
+ }
+ courseInfo=course({scene,original:oldAV,meshes,cut,groups,move:visit,draw,stop:()=>{}});
+ if(id==='kursraum'){el('key').textContent='Kursraum';visit('front');el('tour').href='rundgang.html?plan=1#kursraum'}
+ if(id==='fwlp')electro.fw();draw()
 }
 let kind='',num=0;
 const cuts=Array.from({length:48},(_,i)=>points.filter(p=>p[0]===i+1).map(([,x,y])=>v(x/40-8.3,59.8-y/40,2.1)));
