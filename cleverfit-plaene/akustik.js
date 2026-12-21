@@ -29,7 +29,7 @@ let on=false;function state(v){on=v;btn.textContent=on?'Lautsprecher ✓':'Lauts
 if(document.getElementById('plan')){
  const layer=document.createElement('div');layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:4';document.getElementById("plan").append(layer);
  for(const d of items){const b=document.createElement('button');b.textContent=d.id;b.title=types[d.t];b.style.cssText='position:absolute;pointer-events:auto;transform:translate(-50%,-50%);padding:0;border:1.5px solid white;box-shadow:0 1px 4px #1237;width:27px;height:27px;font:bold 11px system-ui;color:white;left:'+d.u/10.8+'%;top:'+d.v/6+'%;background:'+color[d.t]+';border-radius:'+(d.t===1?'6px':'50%');b.onclick=()=>info(d);layer.append(b)}
- window.audioLayer=()=>{layer.hidden=!on||key!=='light'||!!routes.light.active;btn.hidden=key!=='light'};
+ window.audioLayer=()=>{layer.hidden=!on||key!=='light'||!!routes.light.active;btn.hidden=key!=='light'||!!routes.light.active};
  btn.onclick=()=>{state(!on);window.audioLayer()};
  document.getElementById('showAudio').onclick=()=>{openPlan('light');state(true);window.audioLayer()};
  document.getElementById('audioDocs').onclick=()=>info();window.audioLayer()

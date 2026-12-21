@@ -1,3 +1,4 @@
+import {ruler,emergency} from './messen.js';
 import {course} from './kurs.js';let courseInfo;const oldAV=[];
 import {stations,stationMode,stationParts} from './getraenke.js';
 import {furnish,inLounge} from './lounge.js';
@@ -14,25 +15,10 @@ let activeDoor,down;
 let measureOn=false,markersOn=false,maskPixels;
 const points=[],marks=new T.Group(),detectors=[],markerLayer=document.getElementById('detectors');
 function setMeasure(enabled){if(enabled)electro?.close();
- measureOn=enabled;$('meter').setAttribute('aria-pressed',enabled);$('measurement').hidden=!enabled;clearPoints()
+ measureOn=enabled;$('quick').hidden=enabled;markerLayer.hidden=enabled||!markersOn;$('meter').setAttribute('aria-pressed',enabled);$('measurement').hidden=!enabled;clearPoints()
 }
-function clearPoints(){
- for(const o of marks.children){o.geometry.dispose();o.material.dispose()}
- marks.clear();points.length=0;$('reading').textContent='Ersten Punkt antippen';dirty=true
-}
-function point(p){
- if(points.length===2)clearPoints();
- if(points.length&&points[0].distanceTo(p)<.001){say('Einen anderen Punkt wählen');return}
- points.push(p.clone());
- const dot=new T.Mesh(new T.SphereGeometry(.036,12,10),new T.MeshBasicMaterial({color:points.length===1?0xffcc30:0x30ebff,depthTest:false}));dot.position.copy(p);dot.renderOrder=21;marks.add(dot);
- $('reading').textContent='Zweiten Punkt antippen';
- if(points.length===2){
-  const [a,b]=points,delta=a.clone().sub(b),metres=v=>v.toFixed(2).replace('.',',')+' m';
-  const rod=new T.Mesh(new T.CylinderGeometry(.01,.01,delta.length(),8),new T.MeshBasicMaterial({color:0xffcd42,depthTest:false}));rod.position.lerpVectors(a,b,.5);rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.clone().normalize());rod.renderOrder=20;marks.add(rod);
-  $('reading').textContent='3D '+metres(delta.length())+' · Horizontal '+metres(Math.hypot(delta.x,delta.y))+' · Höhe '+metres(Math.abs(delta.z))
- }
- dirty=true
-}
+let dim;
+function clearPoints(){dim.reset(measureOn)}
 function readSurface(e){
  if(measureOn)e.stopImmediatePropagation();
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
@@ -42,11 +28,11 @@ function readSurface(e){
  if(!measureOn){
    if(!hit)return;
    const u=hit.object.userData;
-   if(u.course||u.pendant){courseInfo();e.stopImmediatePropagation()}else if(u.station){detailNav.show(60+u.station);e.stopImmediatePropagation()}else if(u.lounge){say(u.lounge[hit.instanceId]);e.stopImmediatePropagation()}else if(u.audio){audioInfo(u.audio);e.stopImmediatePropagation()}else if(u.mirror){window.cfBook(12);e.stopImmediatePropagation()}else if(u.appliance!==undefined&&electro.pick(u.appliance))e.stopImmediatePropagation();else if(u.elIndex&&pickLamp(u.elIndex[hit.face.a],labels[8][u.elIndex[hit.face.a]],hit.point))e.stopImmediatePropagation();else if(u.devices){electro.device(u.devices[hit.instanceId]);e.stopImmediatePropagation()}
+   if(u.anchor){say(u.anchor.id+' · '+({NL:'Notleuchte',P:'Fluchtwegzeichen',W:'Exit-Würfel'}[u.anchor.type]));e.stopImmediatePropagation()}else if(u.course||u.pendant){courseInfo(hit);e.stopImmediatePropagation()}else if(u.station){detailNav.show(60+u.station);e.stopImmediatePropagation()}else if(u.lounge){say(u.lounge[hit.instanceId]);e.stopImmediatePropagation()}else if(u.audio){audioInfo(u.audio);e.stopImmediatePropagation()}else if(u.mirror){window.cfBook(12);e.stopImmediatePropagation()}else if(u.appliance!==undefined&&electro.pick(u.appliance))e.stopImmediatePropagation();else if(u.elIndex&&pickLamp(u.elIndex[hit.face.a],labels[8][u.elIndex[hit.face.a]],hit.point))e.stopImmediatePropagation();else if(u.devices){electro.device(u.devices[hit.instanceId]);e.stopImmediatePropagation()}
    else if(u.elIndex&&electro.pick(u.elIndex[hit.face.a]))e.stopImmediatePropagation();
    return
  }
- if(hit)point(hit.point);else say('Bitte eine Modellfläche antippen')
+ if(hit){const u=hit.object.userData,i=u.elIndex?.[hit.face.a];dim.pick(hit,u.g,i,labels[u.g]?.[i])}else say('Bitte eine Modellfläche antippen')
 }
 function projectMarkers(){
  if(!markersOn)return;
@@ -81,7 +67,7 @@ function toolsInit(){
  scene.add(marks);let bm=0,sg=0;
  for(const [a,b,z,label] of [[35.936,24.528,3.838,'Personal'],[35.948,20.354,3.838,'Technikraum'],[49.559,5.757,4.023,'Studioleitung'],[7.203,17.641,3.838,'Kursraum West'],[13.113,17.468,3.838,'Kursraum Ost'],[35.93,18.832,3.838,'Lager'],[15.795,39.994,4.024,'Nordbereich'],[27.398,17.032,3.682],[39.14,17.648,3.608],[11.62,21.517,2.31],[37.656,6.406,3.782],[39.123,37.835,3.792]]){
   const id=label?'BM '+(++bm):'SG '+(++sg),btn=document.createElement('button'),pos=new T.Vector3(a,b,z),d={btn,pos};
-  btn.textContent=id;btn.title=(label?'Brandmelder · '+label:'Brandmeldesignalisation')+' · '+id;btn.className=label?'bm':'sg';btn.setAttribute('aria-label',btn.title);btn.onclick=()=>measureOn?point(pos):viewDetector(d);markerLayer.append(btn);
+  btn.textContent=id;btn.title=(label?'Brandmelder · '+label:'Brandmeldesignalisation')+' · '+id;btn.className=label?'bm':'sg';btn.setAttribute('aria-label',btn.title);btn.onclick=()=>measureOn?dim.pick({point:pos,object:{userData:{}}},8,-1,d.id):viewDetector(d);markerLayer.append(btn);
   $('fireList').add(new Option(id+(label?' · '+label:' · Signalisation'),detectors.length));detectors.push(d);
   const ring=new T.Mesh(new T.TorusGeometry(.095,.008,6,32),new T.MeshBasicMaterial({color:label?0xff4226:0xffbe32}));ring.position.copy(pos);ring.userData.decor=true;if(z<3)ring.rotation.x=Math.PI/2;scene.add(ring);d.ring=ring
  }
@@ -231,7 +217,7 @@ $('bob').checked=!reduced;
 if(parent!==window&&new URLSearchParams(location.search).get('plan')==='1'){
  $('back').textContent='← Zum Plan';$('back').onclick=e=>{e.preventDefault();parent.postMessage('cf-close',location.origin)}
 }
-const back=location.hash.slice(1);if(/^(map|kursraum|power|light|S\d+|L\d+|bsp|situation|fwlp|uv\d*)$/.test(back))$('back').href='modell.html#'+back;
+const back=location.hash.slice(1);if(/^(map|training|kursraum|power|light|S\d+|L\d+|bsp|situation|fwlp|uv\d*)$/.test(back))$('back').href='modell.html#'+back;
 let timer;
 function say(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2000)}
 locations.push(['Wandbild · Training',30.62,14.66,Math.PI/2],['Wandbild · Cardio',6.30,24.4,-2.46],['Wandbilder · Lounge',45.2,3.96,0]);
@@ -276,7 +262,7 @@ function input(){
  map.onclick=e=>{const r=map.getBoundingClientRect();if(jump(54*(e.clientX-r.left)/r.width,46-46*(e.clientY-r.top)/r.height,yaw))$('place').value=''};
  $('settings').onclick=$('done').onclick=()=>{stop();$('panel').hidden=!$('panel').hidden};
  $('eye').oninput=e=>{$('metres').textContent=Number(e.target.value).toFixed(2).replace('.',',')+' m';dirty=true};
- $('gear').onchange=e=>{gear.group.visible=e.target.checked;gl.shadowMap.needsUpdate=true;if(!free(x,y))spawn(0);miniMap();$('state').textContent=e.target.checked?'Basel · Geräte beispielhaft':'Beispielgeräte ausgeblendet';dirty=true};
+ $('gear').onchange=e=>{gear.group.visible=e.target.checked;gl.shadowMap.needsUpdate=true;if(!free(x,y))spawn(0);miniMap();$('state').textContent=e.target.checked?'Basel · Geräte nach CAD':'Trainingsgeräte ausgeblendet';dirty=true};
  $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{say('Vollbild in diesem Browser nicht verfügbar')}};
  if(!document.fullscreenEnabled)$('full').hidden=true;
  if(matchMedia('(pointer:coarse)').matches||innerWidth<700)$('hint').firstChild.textContent='Links gehen · Im Bild umsehen';
@@ -423,7 +409,7 @@ function make(g,b){
   const box=new T.Box3(),pt=new T.Vector3();
   for(const i of indices)box.expandByPoint(pt.fromArray(pos,i*3));
   tile.boundingSphere=box.getBoundingSphere(new T.Sphere());
-  const obj=new T.Mesh(tile,mat);if(g===6)oldAV.push(obj);obj.userData.bim=true;obj.userData.elIndex=elIndex;obj.receiveShadow=true;scene.add(obj)
+  const obj=new T.Mesh(tile,mat);if(g===6)oldAV.push(obj);obj.userData.g=g;obj.userData.bim=true;obj.userData.elIndex=elIndex;obj.receiveShadow=true;scene.add(obj)
  }
  if(glass.length){const panes=new T.BufferGeometry();panes.setAttribute('position',geo.attributes.position);panes.setIndex(glass);
  const glassMat=new T.MeshBasicMaterial({color:0x8cc4db,transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide});
@@ -477,7 +463,7 @@ async function init(){
   const [a,b,u,v,h]=view==='rear'?[7,17.63,2.54,17.63,2.66]:view==='rail'?[7,17.63,8.85,16.20,3.47]:[5.5,17.63,11.75,17.63,2.44];
   if(jump(a,b,Math.atan2(u-a,v-b))){pitch=Math.atan2(h-.07-Number($('eye').value),Math.hypot(u-a,v-b));$('place').value='';say(view==='rail'?'Lichtseile · schematisch':'Kursraum · Audio')}
  }
- courseInfo=course({scene,original:oldAV,move:visit,stop,draw:()=>{dirty=true}});
+ dim=ruler(marks,$('reading'),cam,()=>{dirty=true});emergency(scene,null,null,()=>{dirty=true});courseInfo=course({scene,original:oldAV,move:visit,stop,draw:()=>{dirty=true}});
  if(back==='kursraum')visit('front');
  if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
  $('wait').hidden=true;requestAnimationFrame(loop)

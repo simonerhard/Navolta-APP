@@ -96,6 +96,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
    const row=add('div','');row.className='epRow';
    for(const [txt,act] of [['Anzeigen',()=>{locate(d);hide()}],['Einklappen',hide]]){const b=add('button',txt);b.onclick=act;row.append(b)}
   }
+  if(d.k==='DEV')add('a','G-002 · Gerätelayout','technik/G-002.pdf');
   if(d.k==='DEV')add('small','Grundriss aus dem Gesamtmodell · Gerät vereinfacht. Kennung G ist keine Laufbandnummer.');
   if(d.fw){
    const [u,v,g]=d.fw;
@@ -177,6 +178,6 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
    selected=null;cat='CUT';search.value='S'+n;enabled=true;box.hidden=true;toggle.textContent='Elektro ✓';refresh()
   },fw:()=>{cat='FW';enabled=true;refresh()},close:()=>$('epClose').click(),pick:i=>open(index.get(i)),fire:()=>{open(items[0]);selected=null;refresh()},device:q=>{
   if(q.device)return open(q.device);const title=q.name,run=title==='Laufband',bike=title==='Velo';
-  return open({id:'Gerät',k:'DEV',title,room:'Beispielgerät · Position vereinfacht',xy:[q.x,q.y],f:run?'47F5 47F7 48F1':bike&&q.y>21?'48F3':'',note:run?'Gerätenummer im Modell offen. Abgänge nach Laufbandnummer gemäss Schema.':bike&&q.y>21?'Verbrauchergruppe laut Schema. Anschluss des einzelnen Velos offen.':'Kein einzelner elektrischer Anschluss für dieses Beispielgerät belegt.'})
+  return open({id:'Gerät',k:'DEV',title,room:'Trainingsgerät · CAD-Position, Form vereinfacht',xy:[q.x,q.y],f:run?'47F5 47F7 48F1':bike&&q.y>21?'48F3':'',note:run?'Gerätenummer im Modell offen. Abgänge nach Laufbandnummer gemäss Schema.':bike&&q.y>21?'Verbrauchergruppe laut Schema. Anschluss des einzelnen Velos offen.':'Kein einzelner elektrischer Anschluss für dieses Beispielgerät belegt.'})
  }}
 }

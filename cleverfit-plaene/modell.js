@@ -1,3 +1,5 @@
+import {equipment} from './geraete.js';
+import {ruler,emergency} from './messen.js';
 import {course} from './kurs.js';let courseInfo;const oldAV=[];
 import {stations,stationMode,stationParts} from './getraenke.js';
 import {furnish,inLounge} from './lounge.js';
@@ -54,11 +56,10 @@ function make(g,b){
  const obj=new T.Mesh(geo,new T.MeshStandardMaterial({flatShading:true,side:T.DoubleSide,vertexColors:true,roughness:.85,clippingPlanes:[cut]}));
  if(g===6)oldAV.push(obj);obj.userData={g,ends};meshes.push(obj);groups[g].add(obj)
 }
-function resetMeasure(){
- pts=[];msg.textContent='';for(const o of markers.children){o.geometry.dispose();o.material.dispose()}markers.clear();draw()
-}
+const dim=ruler(markers,msg,camera,draw);
+function resetMeasure(){dim.reset(measure)}
 function visibility(ids){
- resetMeasure();groups.forEach((g,i)=>g.visible=boxes[i].checked=ids.includes(i));draw()
+ resetMeasure();groups.forEach((g,i)=>g.visible=boxes[i].checked=ids.includes(i));el('gym32').textContent=groups[3].visible&&groups[3].getObjectByName('gymCAD')?.visible?'Geräte ✓':'Geräte';draw()
 }
 function height(){
  const n=Number(el('cut').value);cut.constant=n===6?100:n;el('level').textContent=n===6?'Alle':n.toFixed(2)+' m';resetMeasure()
@@ -67,9 +68,14 @@ function tap(e){
  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
  const hits=ray.intersectObjects(meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant);const hit=hits.find(h=>h.object.isSprite)||hits[0];
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
- if(!measure&&(hit.object.userData.course||hit.object.userData.pendant)){courseInfo();return}
+ if(!measure&&(hit.object.userData.course||hit.object.userData.pendant)){courseInfo(hit);return}
+ if(hit.object.userData.devices){
+  const q=hit.object.userData.devices[hit.instanceId];
+  if(measure)dim.pick(hit,3,-1,q.name);else electro.device(q);return
+ }
  if(!measure&&hit.object.userData.station){detailNav.show(60+hit.object.userData.station);return}
  if(!measure&&hit.object.userData.audio){audioInfo(hit.object.userData.audio);return}
+ if(!measure&&hit.object.userData.anchor){const a=hit.object.userData.anchor;msg.textContent=a.id+' · '+({NL:'Notleuchte',P:'Fluchtwegzeichen',W:'Exit-Würfel'}[a.type]);return}
  const {g,ends}=hit.object.userData,raw=hit.object.userData.station?'Getränkestation · Darstellung nach Handbuch':hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
  if(!measure&&hit.object.userData.mirror){window.cfBook(12);return}
  if(!measure&&g===8&&electro?.pick(hit.object.userData.appliance??ends.findIndex(i=>i>hit.faceIndex)))return;
@@ -78,14 +84,7 @@ function tap(e){
   if(area.d<.55){activate('light',area.n);return}
  }
  if(!measure){msg.textContent=(names[g]===part?'':names[g]+' · ')+part+' · Z '+hit.point.z.toFixed(2)+' m';return}
- if(pts.length===2)resetMeasure();
- const p=hit.point;pts.push(p);
- const dot=new T.Mesh(new T.SphereGeometry(Math.max(.009,camera.position.distanceTo(p)*.005),12,10),new T.MeshBasicMaterial({color:0xef2356,depthTest:false}));dot.position.copy(p);dot.renderOrder=5;markers.add(dot);
- if(pts.length===1)msg.textContent=part+' · Zielpunkt wählen';
- else{
- const l=new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineBasicMaterial({color:0xc70044,depthTest:false}));l.renderOrder=4;markers.add(l);
- const a=pts[0];msg.textContent='3D ≈ '+a.distanceTo(p).toFixed(2)+' m · Horizontal '+Math.hypot(p.x-a.x,p.y-a.y).toFixed(2)+' m · ΔZ '+(p.z-a.z).toFixed(2)+' m'
- }draw()
+ dim.pick(hit,g,ends.findIndex(i=>i>hit.faceIndex),part)
 }
 async function init(){
  gl=new T.WebGLRenderer({canvas,antialias:true,alpha:false});gl.setPixelRatio(Math.min(devicePixelRatio,1.6));gl.setClearColor(0xeaf0f5);gl.localClippingEnabled=true;
@@ -94,7 +93,7 @@ async function init(){
  size();new ResizeObserver(size).observe(canvas);fit();
  names.forEach((name,i)=>{
  const row=document.createElement('label');row.innerHTML='<input type="checkbox"><i style="background:'+colors[i]+'"></i>'+name;el('list').append(row);boxes.push(row.firstChild);
- row.firstChild.onchange=()=>{groups[i].visible=boxes[i].checked;resetMeasure()}
+ row.firstChild.onchange=()=>{groups[i].visible=boxes[i].checked;if(i===3)el('gym32').textContent=groups[i].visible&&groups[i].getObjectByName('gymCAD')?.visible?'Geräte ✓':'Geräte';resetMeasure()}
  });
  for(const key of ['filter','close'])el(key).onclick=()=>el('layers').hidden=!el('layers').hidden;
  el('all').onclick=()=>visibility(names.map((_,i)=>i));el('none').onclick=()=>visibility([]);
@@ -137,6 +136,14 @@ async function init(){
   group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
  electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&groups[8].visible,stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);const a=(d.normal??d.face?.[3])*Math.PI/2;camera.position.copy(p).add(Number.isFinite(a)&&d.face?.[3]!==4?v(1.28*Math.sin(a),-1.28*Math.cos(a),.32):d.ceiling?v(.5,-1,-1.25):v(.55,-1.05,2.65));controls.update();draw()}});
+ const gym=equipment(T,groups[3],cut);
+ meshes.push(...gym.group.children);
+ gym.group.name='gymCAD';const gymButton=el('gym32');gymButton.textContent=groups[3].visible?'Geräte ✓':'Geräte';
+ gymButton.onclick=()=>{
+  const on=!gym.group.visible||!groups[3].visible;
+  if(on)groups[3].visible=boxes[3].checked=true;
+  gym.group.visible=on;gymButton.textContent=on?'Geräte ✓':'Geräte';draw()
+ };
  stations(scene,groups,meshes,cut,draw);furnish(groups[11],cut,meshes);
  reflectScene=install(scene,groups,meshes,cut);
  detailNav=navigation(el('vanity'),false,([x,y,z,u,w,h],title,s)=>{
@@ -157,7 +164,10 @@ async function init(){
   const [x,y,z,u,w,h]=view==='rear'?[8.8,17.63,1.72,2.54,17.63,2.53]:view==='rail'?[6.7,17.63,1.85,8.85,16.2,3.49]:[3.2,17.63,1.68,11.75,17.63,2.42];
   controls.target.set(u,w,h);camera.position.set(x,y,z);controls.update();el('status').textContent=view==='rail'?'Lichtseile · schematisch':'Kursraum · Audio';draw()
  }
- courseInfo=course({scene,original:oldAV,meshes,cut,groups,move:visit,draw,stop:()=>{}});
+ emergency(groups[8],meshes,cut,draw);courseInfo=course({scene,original:oldAV,meshes,cut,groups,move:visit,draw,stop:()=>{}});
+ if(id==='training'){
+  visibility([3,5,7,10,11]);controls.target.set(31,30,1);camera.position.set(19,19,12);controls.update();el('key').textContent='Trainingsgeräte · CAD';el('tour').href='rundgang.html?plan=1#training';draw()
+ }
  if(id==='kursraum'){el('key').textContent='Kursraum';visit('front');el('tour').href='rundgang.html?plan=1#kursraum'}
  if(id==='fwlp')electro.fw();draw()
 }

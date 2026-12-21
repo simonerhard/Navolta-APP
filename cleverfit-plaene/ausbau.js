@@ -77,12 +77,7 @@ export function install(scene,groups,meshes,cut){
    block(8,x,y+.028,z,.291,.074,.174,rim,i);
    block(8,x,y+.067,z,.271,.008,.15,pearl,i)
   }
-  if(d.section===19){
-   const cv=document.createElement('canvas');cv.width=256;cv.height=128;const ctx=cv.getContext('2d');
-   ctx.fillStyle='#00704e';ctx.fillRect(0,0,256,128);ctx.fillStyle='white';ctx.font='bold 114px sans-serif';ctx.textAlign='center';ctx.fillText('↓',128,101);
-   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
-   face(add(8,new T.Mesh(new T.PlaneGeometry(.32,.156),new T.MeshBasicMaterial({map,clippingPlanes:clip})),i),x-.025,y,z,-Math.PI/2)
-  }
+
  }
  const skins=new Map();
  function skin(type){
