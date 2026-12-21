@@ -135,7 +135,7 @@ async function init(){
   }
   group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
- electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&groups[8].visible,stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);const a=(d.normal??d.face?.[3])*Math.PI/2;camera.position.copy(p).add(Number.isFinite(a)&&d.face?.[3]!==4?v(1.28*Math.sin(a),-1.28*Math.cos(a),.32):d.ceiling?v(.5,-1,-1.25):v(.55,-1.05,2.65));controls.update();draw()}});
+ electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&(groups[8].visible||groups[3].visible),stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);const a=(d.normal??d.face?.[3])*Math.PI/2;camera.position.copy(p).add(Number.isFinite(a)&&d.face?.[3]!==4?v(1.28*Math.sin(a),-1.28*Math.cos(a),.32):d.ceiling?v(.5,-1,-1.25):v(.55,-1.05,2.65));controls.update();draw()}});
  const gym=equipment(T,groups[3],cut);
  meshes.push(...gym.group.children);
  gym.group.name='gymCAD';const gymButton=el('gym32');gymButton.textContent=groups[3].visible?'Geräte ✓':'Geräte';
@@ -165,8 +165,8 @@ async function init(){
   controls.target.set(u,w,h);camera.position.set(x,y,z);controls.update();el('status').textContent=view==='rail'?'Lichtseile · schematisch':'Kursraum · Audio';draw()
  }
  emergency(groups[8],meshes,cut,draw);courseInfo=course({scene,original:oldAV,meshes,cut,groups,move:visit,draw,stop:()=>{}});
- if(id==='training'){
-  visibility([3,5,7,10,11]);controls.target.set(31,30,1);camera.position.set(19,19,12);controls.update();el('key').textContent='Trainingsgeräte · CAD';el('tour').href='rundgang.html?plan=1#training';draw()
+ if(id==='training'||id==='cardio'){
+  visibility([3,5,7,10,11]);if(id==='cardio'){controls.target.set(7.9,27.7,.55);camera.position.set(14.4,17,8)}else{controls.target.set(32,32,1);camera.position.set(23,23,8.4)}controls.update();el('key').textContent='Trainingsgeräte · G-002';el('tour').href='rundgang.html?plan=1#'+id;draw()
  }
  if(id==='kursraum'){el('key').textContent='Kursraum';visit('front');el('tour').href='rundgang.html?plan=1#kursraum'}
  if(id==='fwlp')electro.fw();draw()

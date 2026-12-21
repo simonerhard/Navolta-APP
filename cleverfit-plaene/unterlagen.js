@@ -15,7 +15,7 @@
  @media(max-width:540px){#docsHub .dr b{flex-basis:100%}#docsHub .dh{font-size:14px;padding:10px}#docsHub .dh button{font-size:13px}}
  </style><div class="dh"><form method="dialog"><strong>Allgemeine Unterlagen</strong><button>Schliessen</button></form>
  <input type="search" placeholder="Datei suchen, z. B. Kursraum oder S46" aria-label="Datei suchen">
- <button data-mode="modell">Kursraum in 3D</button> <button data-mode="rundgang">Zum Rundgang</button> <button data-mode="modell" data-room="training">Trainingsfläche 3D</button></div><section></section>`;
+ <button data-mode="modell">Kursraum in 3D</button> <button data-mode="rundgang">Zum Rundgang</button> <button data-mode="modell" data-room="training">Trainingsfläche 3D</button> <button data-mode="rundgang" data-room="cardio">Cardio · Rundgang</button></div><section></section>`;
  document.body.append(d);
  const files=[
  ['Kursraum und Audio',[['Kursraum_Montageskizze','Kursraum · Montageskizze'],['LS-Standorte','Lautsprecherstandorte Basel'],['Audio-Referenz-Fribourg','Prinzipschema Fribourg · Referenz']]],

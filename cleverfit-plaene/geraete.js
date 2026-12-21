@@ -1,5 +1,6 @@
+import {RoundedBoxGeometry} from './polster.js';
 import {items} from './elektropunkte.js';
-// Schematische Ausstattung nach den CAD-Umrissen. Alle Abmessungen in Metern.
+// Gerätetypen nach G-002, auf das Basler BIM-Stützenraster bezogen. Alle Abmessungen in Metern.
 export function equipment(T,scene,clip=null){
  const group=new T.Group(),boxes=[],pieces=new Map(),z=.078;
  const steel=0x282632,black=0x17151d,red=0xd7182c,chrome=0xbcc0ce;
@@ -26,58 +27,6 @@ export function equipment(T,scene,clip=null){
   for(const k of [-1,1]){part(k*.23,.33,1.2,.06,.38,.06,black,.34);part(k*.14,k*.12,.35,.14,.12,.05,black)}
   part(0,.23,.37,.58,.16,.58,black,0,true,Math.PI/2);part(0,.23,.37,.48,.17,.48,red,0,true,Math.PI/2)
  }
- function station(x,y,a){
-  start(x,y,a,1.05,1.43);for(const k of [-1,1]){part(k*.43,0,.054,.105,1.36,.11);part(k*.43,.49,1.08,.085,.12,2.12);part(k*.43,.19,1.84,.065,.74,.07,steel,.34);part(k*.43,-.16,1.67,.062,.28,.065,black)}
-  part(0,.5,2.1,.94,.14,.12);part(0,.52,.94,.66,.18,1.7,black);part(0,.42,1.68,.54,.02,.08,red);
-  for(let h=0;h<10;h++)part(0,.395,.22+h*.072,.43,.05,.059,steel);
-  part(0,-.19,.3,.15,.22,.57);part(0,-.23,.57,.5,.5,.12,black);part(0,.11,1.02,.46,.13,.9,black,-.13);part(0,.08,1.41,.4,.14,.04,red,-.13);
-  part(0,-.22,1.68,1.15,.04,.04,chrome);
-  const variant=Math.round(x*3+y*5)%3;
-  for(const k of [-1,1]){
-   part(k*.305,.51,1.1,.14,.23,1.88,chrome);
-   part(k*.253,.375,1.16,.023,.023,1.73,chrome,Math.PI/2,true);
-   part(k*.305,.389,1.98,.105,.016,.038,red);
-   part(k*.30,.36,1.97,.146,.055,.146,black,0,true);
-   part(k*.30,.324,1.97,.057,.018,.057,chrome,0,true);
-   part(k*.43,.49,.085,.145,.18,.14,black);
-   if(variant===0){
-    part(k*.46,.015,1.4,.055,.072,.77,steel,-.43);
-    part(k*.46,-.21,1.12,.092,.11,.32,black);
-   }else if(variant===1){
-    part(k*.31,-.015,1.29,.058,.83,.064,steel,.13);
-    part(k*.31,-.397,1.25,.04,.043,.305,black);
-   }else{
-    part(k*.156,-.55,.34,.235,.151,.151,black,0,true,Math.PI/2);
-    part(k*.29,-.55,.34,.035,.094,.094,red,0,true,Math.PI/2)
-   }
-  }
-  part(0,.635,1.13,.58,.035,1.79,chrome);
-  part(0,.657,1.77,.46,.02,.085,black);
-  part(0,.669,1.77,.23,.014,.025,red)
- }
- const half=Math.PI/2;
- for(const device of items.filter(d=>d.k==='DEV')){
-  const [x,y]=device.xyz;
-  if(device.title==='Laufband')treadmill(x,y,half);
-  else if(device.title==='Velo')bike(x,y,half);
-  else if(device.title==='Crosstrainer'){
-   start(x,y,-half,.76,1.78,'Crosstrainer');
-   part(0,0,.11,.68,1.72,.11,black);part(0,.52,.88,.10,.12,1.51,steel,-.15);
-   part(0,.56,1.6,.41,.075,.28,black,-.3);part(0,.514,1.6,.31,.01,.17,0x2c6178,-.3);
-   for(const k of [-1,1]){
-    part(k*.25,.29,.94,.048,.06,1.45,chrome,.19*k);part(k*.25,.19*k+.29,1.49,.07,.09,.37,black,.19*k);
-    part(k*.16,-.2+k*.13,.28,.16,.59,.08,black);
-    part(k*.16,-.09+k*.13,.20,.055,1.15,.055,steel);
-   }
-  }else{
-   start(x,y,0,.92,1.59,'Stairmaster');
-   for(let j=0;j<6;j++){part(0,.56-.21*j,.11+j*.155,.74,.23,.18,black);part(0,.665-.21*j,.195+j*.155,.72,.031,.02,chrome)}
-   for(const k of [-1,1]){part(k*.415,-.46,.9,.062,.062,1.75,steel);part(k*.415,.01,1.39,.07,1.32,.062,black,-.39)}
-   part(0,-.56,1.76,.48,.095,.28,black);part(0,-.5,1.76,.38,.034,.18,0x315b7e)
-  }
-  boxes.at(-1).device=device;
- }
- const cad={"bikes": [[2.15, 20.42], [4.07, 20.42], [6.0, 20.42], [7.93, 20.42], [2.15, 18.98], [4.07, 18.98], [6.0, 18.98], [7.93, 18.98], [10.3, 17.87], [2.15, 16.72], [4.07, 16.72], [6.0, 16.72], [7.93, 16.72], [2.15, 15.28], [4.07, 15.28], [6.0, 15.28], [7.93, 15.28]], "benches": [[47.83, 42.55], [47.83, 41.05], [47.83, 39.55], [47.83, 38.05], [47.83, 36.55], [47.83, 35.05], [47.83, 33.55], [47.83, 32.05]], "rowers": [[15.88, 19.12], [15.88, 18.0]], "stations": [[21.33, 39.77], [21.18, 38.55], [20.95, 37.25], [16.68, 35.68], [21.13, 34.98], [16.35, 33.87], [21.33, 33.33], [24.47, 32.07], [21.05, 31.5], [24.0, 30.37], [16.7, 30.03], [20.82, 29.63], [16.55, 28.42], [20.98, 27.47], [16.65, 27.12], [23.88, 27.07], [29.67, 26.77], [23.55, 25.33], [16.58, 25.52], [32.82, 25.15], [29.6, 25.12], [21.07, 24.67], [16.6, 23.93], [32.73, 23.48], [24.08, 23.22], [21.05, 22.83], [23.85, 21.48], [21.03, 20.43], [23.93, 20.1], [18.62, 13.3], [18.62, 11.73], [18.53, 10.0], [18.77, 7.57], [28.12, 35.82], [30.42, 35.53], [32.4, 35.17], [34.33, 35.17], [44.82, 35.1], [41.2, 35.07], [38.87, 32.93], [29.68, 32.8], [35.83, 32.83], [40.75, 32.83], [42.88, 32.73], [44.48, 32.67], [37.53, 32.58], [42.6, 28.35], [44.8, 28.27], [33.05, 27.68], [40.5, 28.12], [47.02, 28.0], [36.2, 27.93], [31.78, 32.82], [33.72, 32.83], [40.04, 35.32], [37.62, 35.7], [43.55, 35.48], [29.45, 28.45]], "circle": [[25.53, 17.85], [27.07, 17.23], [23.15, 17.23], [27.87, 15.87], [22.05, 15.73], [27.82, 13.07], [21.65, 13.13], [23.03, 11.78], [26.3, 11.55], [24.72, 11.17]], "pivots": [[24.58, 42.45], [26.78, 42.45], [28.98, 42.45], [31.18, 42.45]], "smith": [[22.15, 42.52], [19.45, 42.57]], "olympic": [[23.77, 39.55], [23.73, 36.88], [24.0, 34.22]], "ski": [[24.62, 7.55], [25.72, 7.55]], "compact": [[49.63, 29.93], [49.55, 28.22], [33.03, 18.45], [33.03, 17.25], [33.03, 16.05], [33.03, 14.85]]};
  function bench(x,y,a,label='Verstellbare Hantelbank'){
   start(x,y,a,.66,1.43,label);
   for(const k of [-1,1]){part(0,k*.52,.06,.59,.082,.09);part(0,k*.36,.21,.095,.088,.34,steel,-k*.42)}
@@ -110,31 +59,161 @@ export function equipment(T,scene,clip=null){
   part(0,0,2.2,l,.14,.12);part(0,-.14,1.4,l+.2,.04,.04,chrome);
   for(const k of [-1,1])ring(k*(l/2-.06),-.14,1.4,.37,.09,red)
  }
- // Mittelpunkte der Geräteumrisse aus der CAD-Ebene des Gesamtmodells.
- for(const [x,y] of cad.bikes)bike(x,y,half);
- for(const [x,y] of cad.benches)bench(x,y,-half);
- for(const [x,y] of cad.rowers)rower(x,y);
- for(const [x,y] of cad.stations){
-  const angle=x<18?half:x<22?-half:x<26?half:y>34?0:y>31?Math.PI:y>26?0:-half;
-  station(x,y,angle)
+ const half=Math.PI/2,leather=0x353842,rubber=0x101319,frame=0x454b54;
+ // Local Y points forwards, Z up. Rods are instanced along their two end points.
+ function rod(a,b,r,col=chrome){
+  const p=new T.Vector3(...a),q=new T.Vector3(...b),u=q.clone().sub(p);
+  const m=p.lerp(q,.5);part(m.x,m.y,m.z,r,u.length(),r,col,0,true);
+  const last=pieces.get(col+':true').ms.at(-1)[0],rot=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),u.normalize());
+  last.compose(new T.Vector3().setFromMatrixPosition(last),rot.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),yaw)),new T.Vector3(r,q.distanceTo(new T.Vector3(...a)),r))
  }
- for(const [x,y] of cad.circle)station(x,y,Math.atan2(x-24.8,14.5-y))
- for(const [x,y] of cad.pivots)rig(x,y,0,1.45,'Power Pivot')
- for(const [x,y] of cad.smith)rig(x,y,0,2.1,'Smith Machine')
- for(const [x,y] of cad.olympic){bench(x,y,-half,'Olympic Bank');for(const k of [-1,1]){part(k*.55,.41,.66,.08,.08,1.32);ring(k*.77,.41,1.28,.42,.083,black)}part(0,.41,1.28,1.83,.046,.046,chrome)}
- for(let j=0;j<4;j++)rig(32.92+3.74*j,39.77,0,3.7,'Kabelzugstation')
- for(const [x,y] of cad.ski){
-  start(x,y,0,.76,1.19,'Ski-Ergometer');part(0,0,.06,.73,1.18,.11);part(0,.39,1.14,.13,.1,2.14);
-  for(const k of [-1,1]){part(k*.155,.39,2.06,.37,.09,.08);part(k*.286,.36,1.67,.013,.013,.79,chrome);part(k*.286,.36,1.28,.155,.05,.05,red)}
+ function pad(y,h,w,d,t,angle=0){
+  part(0,y,h,w,d,t,leather,angle);
+  for(const k of [-1,1])part(k*(w/2-.017),y,h,.023,d+.003,t+.004,red,angle)
  }
- for(const [x,y] of cad.compact){
-  start(x,y,-half,.88,1.26,'Trainingsstation');part(0,0,.12,.82,1.21,.17);part(0,.39,.71,.74,.24,1.29,black);part(0,-.19,.45,.39,.4,.64);part(0,-.19,.79,.47,.4,.1,red);part(0,.21,1.18,.68,.07,.074,chrome)
+ function wheel(x,y,h,r){
+  ring(x,y,h,r,.074,rubber);ring(x,y,h,r*.73,.085,frame);ring(x,y,h,r*.48,.094,rubber);ring(x,y,h,.072,.13,chrome)
  }
- start(33.23,12.3,0,.85,1,'Power Plate');part(0,0,.13,.85,.96,.2,black);part(0,.4,.75,.16,.12,1.4);part(0,.34,1.38,.69,.19,.11,red)
- rig(13.8,9.75,0,3.28,'Kraftturm');rig(13.8,9.75,half,3.25,'Kraftturm');
- rack(14,5.55,0,10.4);rack(49.97,37.83,half,10.65);
+ function base(len=1.3,width=.86){
+  for(const k of [-1,1]){
+   part(k*width*.42,0,.09,.075,len,.095,frame);
+   for(const s of [-1,1])part(k*width*.42,s*(len*.5-.08),.044,.114,.16,.07,rubber)
+  }
+  part(0,len*.31,.1,width,.082,.08)
+ }
+ function stack(x,y,h){
+  part(x,y,h/2,.38,.24,h,steel);part(x,y-.124,h-.16,.31,.013,.087,red);
+  for(let j=0;j<11;j++)part(x,y-.132,.19+j*.054,.30,.04,.046,rubber);
+  for(const k of [-1,1])part(x+.122*k,y-.16,h*.5,.016,h-.17,.016,chrome,half,true);
+  part(x+.02,y-.16,.41,.035,.049,.035,0xffbd23,0,true);
+  part(x,y-.148,h-.36,.21,.01,.21,0xc2c9cb);
+  for(let j=0;j<3;j++)part(x,y-.156,h-.32-.043*j,.163,.01,.012,frame);
+  part(x,y,h+.02,.24,.12,.064,black)
+ }
+ function seat(h=.56){
+  part(0,-.21,h/2,.14,.18,h,steel);part(0,-.21,h-.16,.16,.19,.055,red);
+  pad(-.2,h,.41,.44,.098);pad(.087,h+.42,.398,.11,.78,-.14);
+  part(0,.152,h+.46,.096,.081,.8,chrome,-.14)
+ }
+ function recumbent(x,y,a){
+  start(x,y,a,.68,1.49);base(1.4,.59);part(0,0,.21,.14,1.22,.12,chrome);
+  part(0,-.33,.34,.18,.16,.32);pad(-.34,.53,.43,.44,.109);pad(-.59,.86,.41,.104,.63,.17);
+  ring(0,.32,.33,.45,.25,frame);wheel(0,.32,.33,.34);
+  rod([0,.55,.25],[0,.45,1.12],.09,steel);part(0,.44,1.13,.37,.084,.246,black,-.36);part(0,.394,1.14,.31,.02,.18,0x275273,-.36);
+  for(const k of [-1,1]){
+   part(k*.28,-.32,.64,.05,.42,.055,rubber);part(k*.16,.32,.33,.035,.03,.3,chrome,.6);part(k*.21,.32+k*.087,.33-k*.12,.16,.12,.045,black)
+  }
+ }
+ function strength(x,y,a,d){
+  const f=d.fit,compact=x>32&&x<34&&y<19,high=['lat','dip','glute'].includes(f);
+  start(x,y,a,compact?.91:1.06,compact?1.12:1.4);
+  base(compact?1.04:1.33,.92);const top=high?2.13:1.72;
+  stack(.27,compact?.39:.51,top);
+  for(const k of [-1,1])rod([k*.383,.39,.135],[k*.383,.315,top],.071,frame);
+  part(0,.32,top,.87,.12,.098,steel);
+  if(!['dip','squat','glute','calf','tbar'].includes(f))seat();
+  if(f==='lat'||f==='dip'){
+   for(const k of [-1,1]){
+    rod([k*.38,.32,top],[k*.38,-.39,top+.08],.072,frame);
+    part(k*.38,-.39,top+.07,.27,.05,.052,rubber);
+    if(f==='dip'){part(k*.31,-.13,1.07,.125,.56,.097,leather);rod([k*.31,.32,1.03],[k*.31,-.45,1.03],.054)}
+   }
+   if(f==='lat'){rod([0,.31,top],[0,-.21,top],.075);rod([0,-.21,top],[0,-.21,1.82],.014);part(0,-.21,1.82,1.06,.04,.04,chrome);part(0,-.43,.725,.16,.61,.16,rubber,0,true,half)}
+  }else if(['leg','curl','hip','calf','back','glute'].includes(f)){
+   for(const k of [-1,1]){
+    const side=f==='hip'?.37:.24;
+    rod([k*.34,.18,.34],[k*side,-.52,.3],.066,frame);
+    ring(k*side,-.53,f==='hip'?.68:.32,.17,.19,rubber);
+    if(f==='hip')part(k*.35,-.4,.64,.104,.27,.37,leather);
+    part(k*.29,-.15,.77,.05,.354,.055,rubber)
+   }
+   if(f==='curl')pad(-.375,1.015,.55,.26,.15,-.27);
+   if(f==='calf'||f==='glute')pad(-.12,1.12,.58,.44,.13,.3);
+   if(f==='back')ring(0,.02,1.25,.2,.68,black)
+  }else{
+   const fly=f==='fly',pull=f==='rowpress'||f==='tbar',squat=f==='squat';
+   for(const k of [-1,1]){
+    const w=fly?.59:.39,h=pull?1.08:squat?1.45:1.28;
+    rod([k*.39,.3,top-.11],[k*w,-.32,h],.068,frame);
+    rod([k*w,-.32,h],[k*w,-.45,h-.32],.048,rubber);
+    rod([k*.38,.26,.9],[k*w,-.32,h],.051,chrome);
+    if(fly)part(k*.54,-.28,1.14,.125,.13,.51,leather);
+    if(squat)part(k*.21,-.23,1.37,.19,.43,.135,leather);
+    if(y>31||pull)wheel(k*.48,.16,.83,.39)
+   }
+  }
+ }
+ function sled(x,y,a){
+  start(x,y,a,1.26,1.91);base(1.84,1.16);
+  for(const k of [-1,1]){
+   rod([k*.47,-.84,.18],[k*.47,.75,1.61],.093,frame);
+   rod([k*.36,-.84,.255],[k*.36,.75,1.68],.045);
+   rod([k*.47,.74,.10],[k*.47,.75,1.61],.085,steel);
+   wheel(k*.53,.28,1.25,.46);wheel(k*.60,.28,1.25,.44);wheel(k*.53,.66,.43,.39)
+  }
+  part(0,.43,1.37,.82,.13,.69,steel,-.76);
+  for(let j=0;j<6;j++)part(0,.31+.07*j,1.18+j*.067,.71,.029,.024,chrome);
+  pad(-.39,.42,.5,.53,.12,.25);pad(-.711,.75,.48,.13,.76,.57)
+ }
+ function guided(d){
+  const [x,y]=d.xyz,a=d.yaw,f=d.fit;
+  if(f==='run')treadmill(x,y,a);
+  else if(f==='recumbent')recumbent(x,y,a);
+  else if(f==='cycle'){
+   bike(x,y,a);rod([0,-.23,.29],[0,.255,.91],.082,red);wheel(0,.23,.37,.48)
+  }else if(f==='cross'){
+   start(x,y,a,.75,1.78);base(1.62,.62);ring(0,-.57,.48,.64,.32,frame);wheel(.18,-.57,.48,.51);
+   rod([0,.58,.12],[0,.41,1.63],.094,steel);
+   part(0,.44,1.62,.41,.075,.28,black,-.3);part(0,.398,1.63,.31,.016,.17,0x2c6178,-.3);
+   for(const k of [-1,1]){
+    rod([k*.24,.1,.28],[k*.26,.37+k*.21,1.62],.048);
+    part(k*.26,.37+k*.21,1.64,.066,.075,.36,rubber,-.13);
+    part(k*.16,-.16+k*.2,.32,.16,.51,.059,black);part(k*.16,-.09+k*.15,.216,.052,1.12,.062,frame)
+   }
+  }else if(f==='stairs'){
+   start(x,y,a,.92,1.52);
+   for(let j=0;j<6;j++){part(0,.53-.21*j,.095+j*.15,.74,.23,.18,rubber);part(0,.626-.21*j,.19+j*.15,.72,.026,.018,chrome)}
+   for(const k of [-1,1]){part(k*.42,0,.46,.11,1.55,.29,frame,.59);part(k*.409,-.46,.92,.069,.062,1.75,steel);rod([k*.413,.65,1.105],[k*.413,-.47,1.71],.066,rubber)}
+   part(0,-.56,1.76,.48,.095,.28,black,-.3);part(0,-.5,1.77,.38,.02,.18,0x315b7e,-.3)
+  }
+  else if(f==='sled'||f==='legpress')sled(x,y,a);
+  else if(f==='row')rower(x,y);
+  else if(f==='bench'||f==='olympic'){
+   bench(x,y,a);
+   if(f==='olympic'){
+    for(const k of [-1,1]){part(k*.55,.41,.66,.08,.08,1.32);wheel(k*.72,.41,1.28,.42)}
+    part(0,.41,1.28,1.83,.046,.046,chrome)
+   }
+  }else if(f==='ski'){
+   start(x,y,a,.76,1.19);part(0,0,.06,.73,1.18,.11);part(0,.39,1.14,.13,.1,2.14);
+   for(const k of [-1,1]){part(k*.155,.39,2.06,.37,.09,.08);part(k*.286,.36,1.67,.013,.013,.79,chrome);part(k*.286,.36,1.28,.155,.05,.05,red)}
+  }else if(f==='tower'||f==='storage'||f==='rack'){
+   if(f==='rack')rack(x,y,a,4.72);
+   else{start(x,y,a,.8,.65);base(.65,.72);for(let j=0;j<6;j++){part(0,0,.24+.19*j,.64,.39,.053,steel);for(const k of [-1,1])ring(k*.19,0,.34+.19*j,.135,.33,black)}part(0,.24,.675,.32,.083,1.3,frame)}
+  }else if(f==='roll'){
+   start(x,y,a,.95,.65);base(.62,.91);for(let j=0;j<10;j++)ring(0,.205*Math.sin(.628*j),.4+.205*Math.cos(.628*j),.105,.76,0xc7975f)
+  }else if(f==='plate'){
+   start(x,y,a,.84,.81);part(0,0,.13,.84,.81,.2,black);part(0,.32,.77,.16,.12,1.4);part(0,.29,1.38,.69,.19,.11,red)
+  }else if(f==='pivot'||f==='smith'||f==='cable'||f==='multi'){
+   const w=f==='pivot'?1.41:f==='smith'?2.1:f==='multi'?3:3.66;
+   rig(x,y,a,w,d.title);
+   if(f==='multi'||f==='cable'){
+    for(const k of [-1,1]){
+     stack(k*(w*.5-.27),0,2.01);
+     for(const s of [-1,1]){
+      rod([k*(w*.5-.28),0,2.18],[k*(w*.5-.28),s*.98,2.08],.065,frame);
+      rod([k*(w*.5-.28),s*.98,2.08],[k*(w*.5-.28),s*.98,1.61],.014);
+      part(k*(w*.5-.28),s*.98,1.61,.29,.043,.045,rubber)
+     }
+    }
+    if(f==='multi')for(let j=0;j<10;j++)part(-1.12+j*.25,0,2.22,.039,1.4,.04,chrome)
+   }
+  }else strength(x,y,a,d);
+  boxes.at(-1).device=d;boxes.at(-1).name=d.title
+ }
+ for(const d of items)if(d.fit)guided(d);
  for(const {cyl,col,ms}of pieces.values()){
-  const mesh=new T.InstancedMesh(cyl?new T.CylinderGeometry(.5,.5,1,20):new T.BoxGeometry(),new T.MeshStandardMaterial({color:col,metalness:col===chrome?.48:.15,roughness:.55,clippingPlanes:clip?[clip]:[]}),ms.length);
+  const mesh=new T.InstancedMesh(cyl?new T.CylinderGeometry(.5,.5,1,20):new RoundedBoxGeometry(T),new T.MeshStandardMaterial({color:col,metalness:col===chrome?.48:.15,roughness:.55,clippingPlanes:clip?[clip]:[]}),ms.length);
   mesh.userData.devices=ms.map(v=>v[1]);ms.forEach(([m],i)=>mesh.setMatrixAt(i,m));mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)
  }
  scene.add(group);return {group,boxes}

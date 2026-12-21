@@ -209,7 +209,7 @@ async function cabinet(){
 import * as T from './three.js';
 import {equipment} from './geraete.js';
 const $=id=>document.getElementById(id),world=$('world'),map=$('map'),ctx=map.getContext('2d'),scene=new T.Scene(),cam=new T.PerspectiveCamera(68,1,.038,135);
-let detailX,detailY,inspectZ=0;const locations=[['Training',26,24.6,-.18],['01 Windfang',30.55,3.45,0],['02 Empfang',28.1,6.1,.26],['03 Lounge',39.41,5.96,2.09],['04 Studioleitung',49.5,5.25,-.35],['05 Solarium 1',37,10.25,-2.7],['06 Solarium 2',37,13.8,-2.65],['07 Massage',37,16.7,-1.81],['08 Lager',37,18.6,-1.65],['09 Technikraum',36.17,21.05,-2.74],['10 Personal / Küche',35.94,25.21,Math.PI],['11 Korridor',38.7,9.8,0],['12 Putzraum',40.3,18.7,1.8],['13 WC Damen',42.6,20.18,1.55],['14 Garderobe Damen',46.5,23.13,-1.55],['15 Dusche Damen',49.55,19.4,-2],['16 WC barrierefrei',40.27,15.73,.15],['17 WC Herren',42.8,14.1,1.35],['18 Garderobe Herren',46.4,11.2,-1.56],['19 Dusche Herren',49.55,15.2,-1.15],['Cardio',8.6,24.3,-.06],['Freihanteln',19.6,10.6,-1.96],['Training hinten',39,38.4,-1.8],['Kursraum',5.5,17.63,1.5708]];
+let detailX,detailY,inspectZ=0;const locations=[['Training',26,24.6,-.18],['01 Windfang',30.55,3.45,0],['02 Empfang',28.1,6.1,.26],['03 Lounge',39.41,5.96,2.09],['04 Studioleitung',49.5,5.25,-.35],['05 Solarium 1',37,10.25,-2.7],['06 Solarium 2',37,13.8,-2.65],['07 Massage',37,16.7,-1.81],['08 Lager',37,18.6,-1.65],['09 Technikraum',36.17,21.05,-2.74],['10 Personal / Küche',35.94,25.21,Math.PI],['11 Korridor',38.7,9.8,0],['12 Putzraum',40.3,18.7,1.8],['13 WC Damen',42.6,20.18,1.55],['14 Garderobe Damen',46.5,23.13,-1.55],['15 Dusche Damen',49.55,19.4,-2],['16 WC barrierefrei',40.27,15.73,.15],['17 WC Herren',42.8,14.1,1.35],['18 Garderobe Herren',46.4,11.2,-1.56],['19 Dusche Herren',49.55,15.2,-1.15],['Cardio · G-002',6.9,24.35,.24],['Freihanteln',17.55,10.6,-1.96],['Training hinten',39,38.4,-1.8],['Kursraum',5.5,17.63,1.5708]];
 
 let gl,data,texture,labels,gear,shadow,mini,dirty=true,x,y,yaw,pitch,fx=0,fy=0,phase=0,joyX=0,joyY=0;
 const keys=new Set(),floorMap=document.createElement('canvas'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -217,7 +217,7 @@ $('bob').checked=!reduced;
 if(parent!==window&&new URLSearchParams(location.search).get('plan')==='1'){
  $('back').textContent='← Zum Plan';$('back').onclick=e=>{e.preventDefault();parent.postMessage('cf-close',location.origin)}
 }
-const back=location.hash.slice(1);if(/^(map|training|kursraum|power|light|S\d+|L\d+|bsp|situation|fwlp|uv\d*)$/.test(back))$('back').href='modell.html#'+back;
+const back=location.hash.slice(1);if(/^(map|cardio|training|kursraum|power|light|S\d+|L\d+|bsp|situation|fwlp|uv\d*)$/.test(back))$('back').href='modell.html#'+back;
 let timer;
 function say(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2000)}
 locations.push(['Wandbild · Training',30.62,14.66,Math.PI/2],['Wandbild · Cardio',6.30,24.4,-2.46],['Wandbilder · Lounge',45.2,3.96,0]);
@@ -231,7 +231,11 @@ function jump(a,b,dir){
  if(!free(a,b)){say('Bitte eine freie Bodenfläche wählen');return false}
  inspectZ=0;stationMode();detailNav?.reset();x=a;y=b;yaw=dir;pitch=-.065;fx=fy=phase=0;dirty=true;return true
 }
-function spawn(i){if(detailNav)electro?.close();const [,a,b,d]=locations[i];if(jump(a,b,d)){$('place').value=i;if(i===23)pitch=.13;if(i===9)pitch=-.36;if(i===3)pitch=-.23;kitchenView(i===29);if(i>=27||i===10)pitch=-.17}}
+function spawn(i){if(detailNav)electro?.close();const [,a,b,d]=locations[i];let best=Infinity,X=a,Y=b;
+ if(!free(a,b))for(let j=-15;j<=15;j++)for(let k=-15;k<=15;k++){
+ const r=j*j+k*k;if(r>=best)continue;
+ if(free(a+j*.09,b+k*.09)){best=r;X=a+j*.09;Y=b+k*.09}}
+ if(jump(X,Y,d)){$('place').value=i;if(i===23)pitch=.13;if(i===9)pitch=-.36;if(i===3)pitch=-.23;kitchenView(i===29);if(i>=27||i===10)pitch=-.17;if(i===20)pitch=-.24;if(i===30)pitch=-.14}}
 function miniMap(){
  mini=document.createElement('canvas');mini.width=432;mini.height=368;const m=mini.getContext('2d'),im=m.createImageData(432,368);
  for(let j=0;j<368;j++)for(let i=0;i<432;i++){
@@ -262,7 +266,7 @@ function input(){
  map.onclick=e=>{const r=map.getBoundingClientRect();if(jump(54*(e.clientX-r.left)/r.width,46-46*(e.clientY-r.top)/r.height,yaw))$('place').value=''};
  $('settings').onclick=$('done').onclick=()=>{stop();$('panel').hidden=!$('panel').hidden};
  $('eye').oninput=e=>{$('metres').textContent=Number(e.target.value).toFixed(2).replace('.',',')+' m';dirty=true};
- $('gear').onchange=e=>{gear.group.visible=e.target.checked;gl.shadowMap.needsUpdate=true;if(!free(x,y))spawn(0);miniMap();$('state').textContent=e.target.checked?'Basel · Geräte nach CAD':'Trainingsgeräte ausgeblendet';dirty=true};
+ $('gear').onchange=e=>{gear.group.visible=e.target.checked;gl.shadowMap.needsUpdate=true;if(!free(x,y))spawn(0);miniMap();$('state').textContent=e.target.checked?'Basel · Geräte G-002':'Trainingsgeräte ausgeblendet';dirty=true};
  $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{say('Vollbild in diesem Browser nicht verfügbar')}};
  if(!document.fullscreenEnabled)$('full').hidden=true;
  if(matchMedia('(pointer:coarse)').matches||innerWidth<700)$('hint').firstChild.textContent='Links gehen · Im Bild umsehen';
@@ -437,7 +441,7 @@ async function init(){
  window.addEventListener('bookopen',stop);audioInfo=window.makeAudio(T,scene,null,null,()=>{dirty=true});
  $('cross').onclick=()=>{stop();window.sectionList(x,y,back)};
  reflectScene=install(scene);pickLamp=lightingPanel($('lamps'),stop);
- locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2],['Küche · S30 ohne Fronten',35.94,25.21,Math.PI]);
+ locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2],['Küche · S30 ohne Fronten',35.94,25.21,Math.PI],['G-002 · Kraftgeräte',26.54,31.55,1.09],['G-002 · Zirkel',25.1,10.02,0],['G-002 · Hantelbänke',45.6,36.8,1.68],['G-002 · Ski-Ergometer',23.7,5.45,Math.PI]);
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;
  electro=electrical({scene,canvas:world,cam,walk:true,draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>{viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});if(d.station){stationMode(d.station);detailX=x;detailY=y;inspectZ=.49;pitch=Math.atan2(pos.z-inspectZ,Math.hypot(pos.x-x,pos.y-y))}}});
@@ -464,6 +468,7 @@ async function init(){
   if(jump(a,b,Math.atan2(u-a,v-b))){pitch=Math.atan2(h-.07-Number($('eye').value),Math.hypot(u-a,v-b));$('place').value='';say(view==='rail'?'Lichtseile · schematisch':'Kursraum · Audio')}
  }
  dim=ruler(marks,$('reading'),cam,()=>{dirty=true});emergency(scene,null,null,()=>{dirty=true});courseInfo=course({scene,original:oldAV,move:visit,stop,draw:()=>{dirty=true}});
+ if(back==='training')spawn(30);if(back==='cardio')spawn(20);
  if(back==='kursraum')visit('front');
  if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
  $('wait').hidden=true;requestAnimationFrame(loop)

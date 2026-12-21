@@ -13,7 +13,7 @@ const groups={
  '50F1':'Licht Technik','50F3':'Licht und Steckdosen Büro / Zeiterfassung','50F5':'Licht Personal / Kühlschrank','50F7':'Licht Umkleide, Dusche, Personal-WC und IV',
  '51F1':'Licht Massage / Solarien','53F5':'Licht Kursraum','54F5':'Licht WC / Duschen / Putzraum / Spiegel'
 };
-const cats={CUT:'Schnittpläne · Apparate',OPEN:'BIM · ohne Schnitthöhe',IND:'Türindikatoren',BMA:'Brandmelder · BIM',HFM:'Handmelder · FWLP',FW:'Meldeplan · FWLP',DEV:'Fitnessgeräte · CAD',SD:'Steckdosen',S:'Schalter / Taster',PIR:'Bewegungsmelder',RJ:'RJ45 / UKV',A:'Weitere Anschlüsse',ALL:'Alle Punkte'};
+const cats={CUT:'Schnittpläne · Apparate',OPEN:'BIM · ohne Schnitthöhe',IND:'Türindikatoren',BMA:'Brandmelder · BIM',HFM:'Handmelder · FWLP',FW:'Meldeplan · FWLP',DEV:'Trainingsgeräte · G-002',SD:'Steckdosen',S:'Schalter / Taster',PIR:'Bewegungsmelder',RJ:'RJ45 / UKV',A:'Weitere Anschlüsse',ALL:'Alle Punkte'};
 const colors={BM:'#ba241f',SG:'#985710',HFM:'#d30024',FW:'#8834a6',SD:'#005d9e',RJ:'#006552',PIR:'#6838a1',S:'#864407',DEV:'#6d345a',A:'#30586a'};
 const index=new Map();
 for(const d of items)for(const i of d.mesh||[])index.set(i,d);
@@ -29,7 +29,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
  for(const [key,title] of Object.entries(cats))opts.add(new Option(title,key));
  const pins=items.map(d=>{
   const btn=document.createElement('button');btn.className='epPin';btn.style.background=colors[d.k];
-  btn.title=d.id+' · '+d.title+' · '+d.room;btn.textContent=d.id;btn.onclick=()=>open(d);btn.hidden=true;host.append(btn);
+  btn.title=d.id+' · '+d.title+' · '+d.room;btn.textContent=d.pos?'Nr. '+d.pos:d.id;btn.onclick=()=>open(d);btn.hidden=true;host.append(btn);
   const p=new T.Vector3(...d.xyz);if(walk&&d.k==='DEV')p.z=1.2;
   let symbol;
   if(d.fw){
@@ -51,7 +51,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   list.forEach(d=>sel.add(new Option((d.section?"S"+d.section+" · ":"")+d.id+' · '+d.room+' · '+d.title,d.id)));
   sel.value=selected&&set.has(selected)?selected.id:'';
   if(!selected&&q==='s47')info.innerHTML='<p>S47 · Kursraum. Grünes Symbol auf 3800 mm, horizontal 4500 mm ab Bezugskante. Gerätetyp und Zuordnung im Modell offen.</p><a href="S47.pdf" target="_blank" rel="noopener">S47 · Original öffnen</a>';
-  else if(!selected)info.innerHTML='<p>Markierung antippen oder Bauteil auswählen. Die Gerätepositionen folgen der CAD-Einrichtung. Die Kennungen dienen der Navigation. Markierungen sind durch Wände sichtbar.</p><p>BIM zeigt modellierte Bauteile. FWLP zeigt separate Siemens-Plansymbole mit angenäherter Lage und ohne Höhenangaben. Überlappende Punkte sind über die Liste einzeln erreichbar.</p>';
+  else if(!selected)info.innerHTML='<p>Markierung antippen oder Bauteil auswählen. Die Trainingsgeräte folgen G-002 mit Anpassungen an die Raumgeometrie. Die Kennungen dienen der Navigation. Markierungen sind durch Wände sichtbar.</p><p>BIM zeigt modellierte Bauteile. FWLP zeigt separate Siemens-Plansymbole mit angenäherter Lage und ohne Höhenangaben. Überlappende Punkte sind über die Liste einzeln erreichbar.</p>';
   draw()
  }
  function change(){
@@ -80,7 +80,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
  function details(d){
   stationMode(d.station||0);selected=d;info.replaceChildren();box.scrollTop=0;
   const add=(tag,text,href)=>{const a=document.createElement(tag);a.textContent=text;if(href){a.href=href;a.target='_blank';a.rel='noopener'}info.append(a);return a};
-  add('h3',d.id+' · '+d.title);add('strong',d.room);
+  add('h3',(d.pos?'Pos. '+d.pos:d.id)+' · '+d.title);add('strong',d.room);
   const page=d.ref===7337?29:d.station?28:d.h===900?30:d.k==='RJ'?48:d.k==='SD'&&/T23/.test(d.title)?35:d.k==='PIR'?5:window.cfTopic(d.room+' '+d.title);
   if(page>2){const b=add('button','Elektrohandbuch · S. '+page);b.onclick=()=>window.cfBook(page)}
   if(d.station===1)add('p','Modellkonflikt links · Der Sanitärablauf überlappt die RJ45-Dose. Positionen vor Ort prüfen.');
@@ -97,7 +97,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
    for(const [txt,act] of [['Anzeigen',()=>{locate(d);hide()}],['Einklappen',hide]]){const b=add('button',txt);b.onclick=act;row.append(b)}
   }
   if(d.k==='DEV')add('a','G-002 · Gerätelayout','technik/G-002.pdf');
-  if(d.k==='DEV')add('small','Grundriss aus dem Gesamtmodell · Gerät vereinfacht. Kennung G ist keine Laufbandnummer.');
+  if(d.k==='DEV')add('small','G-002 · Modellierte Geräteform und angenäherter Standort. Die Positionsnummer ist keine Stromkreisnummer.');
   if(d.fw){
    const [u,v,g]=d.fw;
    add('p',/^\d+$/.test(g)?'Meldegruppe '+g+' · keine Sicherungsnummer':'Farbe '+g+' · Meldegruppe offen');

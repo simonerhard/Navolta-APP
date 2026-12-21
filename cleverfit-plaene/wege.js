@@ -39,11 +39,24 @@ const layer32=document.createElement('div');
 layer32.style.cssText='pointer-events:none;position:absolute;inset:0;z-index:4';
 wayEl('plan').append(layer32);
 let old32='';
+const nlPick=document.createElement('select'),compareNL=document.createElement('button');
+nlPick.id='nlPick';nlPick.setAttribute('aria-label','Notleuchte auswählen');
+nlPick.add(new Option('40 Standorte',''));
+const pairedNL=cfAnchors.filter(d=>d[0]==='NL');
+for(const d of pairedNL)nlPick.add(new Option(d[1],d[1]));
+compareNL.id='compareNL';compareNL.textContent='Plan wechseln';
+wayEl('note32').replaceChildren(nlPick,' ',compareNL,'  Legende 41 · ein Standort offen · P 13 Fluchtwegzeichen · E 2 Exit-Würfel');
+nlPick.onchange=()=>{
+ const d=pairedNL.find(d=>d[1]===nlPick.value);
+ [cx,cy]=d?coords32(d,key):[.5,.5];z=d?10:1;draw()
+};
+compareNL.onclick=()=>{openPlan(key==='light'?'power':'light');nlPick.onchange()};
+
 function paint32(k){
  const route=routes[k],active=route?.active,ok=layered32(k);
  wayEl('basis32').hidden=!ok||!active||!!snap32.value;
  direction32.hidden=!active;snap32.hidden=!(ok&&active);nl32.hidden=!ok;
- const cat=ok&&active?snap32.value:'',show=ok&&nl32.getAttribute('aria-pressed')==='true',sig=k+cat+show;
+ const cat=ok&&active?snap32.value:'',show=ok&&nl32.getAttribute('aria-pressed')==='true',sig=k+cat+show+nlPick.value+(z>=2.5);
  if(old32===sig)return;old32=sig;layer32.replaceChildren();
  if(!ok)return;
  for(const d of cfAnchors){
@@ -54,10 +67,14 @@ function paint32(k){
   o.style.background=n?'#007344':t==='SD'?'#0073af':'#bb5900';
   o.style.width=o.style.height=n&&show?(t==='NL'?'12px':'18px'):'7px';o.style.borderRadius=t==='P'||t==='W'?'3px':'100%';
   if(show&&n)o.textContent=t==='P'?'P':t==='W'?'E':'×';
+  if(show&&t==='NL'&&(z>=2.5||id===nlPick.value)){
+   o.textContent=id.slice(2);o.style.height=o.style.width='19px';
+   if(id===nlPick.value){o.style.outline='3px solid #ffae31';o.style.zIndex='1'}
+  }
   layer32.append(o)
  }
 }
-nl32.onclick=()=>{const on=nl32.getAttribute('aria-pressed')!=='true';nl32.setAttribute('aria-pressed',on);nl32.textContent=on?'Notlicht ✓':'Notlicht';wayEl('note32').hidden=!on;paint32(key)};
+nl32.onclick=()=>{const on=nl32.getAttribute('aria-pressed')!=='true';nl32.setAttribute('aria-pressed',on);nl32.textContent=on?'Notlicht ✓':'Notlicht';wayEl('note32').hidden=!on;draw()};
 wayEl('basis32').onchange=()=>drawRoute();direction32.onchange=()=>drawRoute();
 snap32.onchange=()=>{routes[key].points.length=0;drawRoute()};
 function placeWaypoint(e){
