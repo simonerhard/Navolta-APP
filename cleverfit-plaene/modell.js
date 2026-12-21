@@ -1,3 +1,4 @@
+import {stations,stationMode,stationParts} from './getraenke.js';
 import {furnish,inLounge} from './lounge.js';
 import {navigation,detailIndex} from './details.js';let detailNav;
 import {install,shifts,finishRoom,kitchenView} from './ausbau.js';let reflectScene,audioInfo;
@@ -16,7 +17,7 @@ let gl,controls,labels,ready=false,measure=false,pts=[],markers=new T.Group(),fr
 const v=(...a)=>new T.Vector3(...a),cut=new T.Plane(v(0,0,-1),100);
 function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;reflectScene?.(gl,camera);gl.render(scene,camera);paintLinks();electro?.paint()})}
 function size(){let w=canvas.clientWidth,h=canvas.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();gl.setSize(w,h,false);draw()}
-function fit(top=false){if(ready){el('furniture').hidden=true;electro.close()}detailNav?.reset();if(ready)kitchenView(false);
+function fit(top=false){if(ready){el('furniture').hidden=true;electro.close()}detailNav?.reset();if(ready){kitchenView(false);stationMode()};
  const center=v(26,22,1.6),d=Math.max(31,34/Math.min(camera.aspect,1.5))/Math.tan(camera.fov*Math.PI/360);
  controls.target.copy(center);camera.position.copy(center).addScaledVector(top?v(0,-.0001,1):v(.28,-.76,1.1).normalize(),d);
  controls.update();draw()
@@ -36,6 +37,7 @@ function make(g,b){
    const shade=.69+.31*(rgba[0]+rgba[1]+rgba[2])/765;
    const base=new T.Color(colors[g]).multiplyScalar(shade);
    for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
+   if(g===11&&stationParts(ends.length))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
    if(g===10&&(ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);
    const shift=g===8?shifts.get(ends.length):null,shelf=g===11&&[4172,4183].includes(ends.length),side=g===11&&[4159,4173].includes(ends.length);ends.push(m/3);
@@ -62,10 +64,11 @@ function height(){
 }
 function tap(e){
  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
- const hits=ray.intersectObjects(meshes.filter(o=>o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant);const hit=hits.find(h=>h.object.isSprite)||hits[0];
+ const hits=ray.intersectObjects(meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant);const hit=hits.find(h=>h.object.isSprite)||hits[0];
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
+ if(!measure&&hit.object.userData.station){detailNav.show(60+hit.object.userData.station);return}
  if(!measure&&hit.object.userData.audio){audioInfo(hit.object.userData.audio);return}
- const {g,ends}=hit.object.userData,raw=hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
+ const {g,ends}=hit.object.userData,raw=hit.object.userData.station?'Getränkestation · Darstellung nach Handbuch':hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
  if(!measure&&hit.object.userData.mirror){window.cfBook(12);return}
  if(!measure&&g===8&&electro?.pick(hit.object.userData.appliance??ends.findIndex(i=>i>hit.faceIndex)))return;
  if(!measure&&g===8&&/^Stromschiene/i.test(raw)&&hit.point.z>2){
@@ -132,12 +135,12 @@ async function init(){
   group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
  electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&groups[8].visible,stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);const a=(d.normal??d.face?.[3])*Math.PI/2;camera.position.copy(p).add(Number.isFinite(a)&&d.face?.[3]!==4?v(1.28*Math.sin(a),-1.28*Math.cos(a),.32):d.ceiling?v(.5,-1,-1.25):v(.55,-1.05,2.65));controls.update();draw()}});
- furnish(groups[11],cut,meshes);
+ stations(scene,groups,meshes,cut,draw);furnish(groups[11],cut,meshes);
  reflectScene=install(scene,groups,meshes,cut);
  detailNav=navigation(el('vanity'),false,([x,y,z,u,w,h],title,s)=>{
-  activate('');electro.close();el('mode').selectedIndex=4;visibility(presets[4]);el('cut').value=6;height();
-  kitchenView(title.includes('ohne Fronten'));
-  controls.target.set(u,w,h);camera.position.set(x,y,z);controls.update();
+  activate('');electro.close();el('mode').selectedIndex=4;visibility(s===3?[...presets[4],12]:presets[4]);el('cut').value=6;height();
+  stationMode(title.startsWith('Anschlüsse links')?1:title.startsWith('Anschlüsse rechts')?2:0);kitchenView(title.includes('ohne Fronten'));
+  controls.target.set(u,w,h);camera.position.set(x,y,z);if(s===3&&title.startsWith("Anschlüsse"))camera.position.lerp(controls.target,camera.aspect<1?.35:.59);controls.update();
   electro.section(s);
   const furniture=el('furniture');
   furniture.hidden=![3,4,5,10,26,28,32,38,40].includes(s);
@@ -157,7 +160,7 @@ const lighting=licht.map(([l,t,r,b],i)=>{
 });
 function code(i){return kind==='cut'?'S'+i:i>21?'Sol '+(i-21):'L'+i}
 function activate(type,n=0,focus=true){
- if(type){el("furniture").hidden=true;detailNav?.reset();electro?.close();kitchenView(false)}kind=type;num=n;resetMeasure();el('layers').hidden=true;
+ if(type){el("furniture").hidden=true;detailNav?.reset();electro?.close();kitchenView(false);stationMode()}kind=type;num=n;resetMeasure();el('layers').hidden=true;
  el('cuts').classList.toggle('active',kind==='cut');el('lights').classList.toggle('active',kind==='light');
  const sel=el('choose'),isCut=kind==='cut',lines=isCut?cuts:lighting;
  sel.hidden=el('off').hidden=!kind;

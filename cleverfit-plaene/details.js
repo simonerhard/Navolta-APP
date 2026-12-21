@@ -2,7 +2,7 @@
 const views=[
 ['Studioleitung · Arbeitsplätze',50.7,6.1,1.47,48.2,6.14,1.15],
 ['Studioleitung · Eingang',45.8,4.6,1.55,48,4.54,1.61],
-['Getränkestationen',43.6,3.74,1.49,43.5,8,.95],
+['Getränkestationen',45.22,4.53,1.46,45.23,7.57,1.06],
 ['Lounge · Anschluss',36.96,5.86,1.5,37,8,1.46],
 ['Empfang · Monitor',31.91,8.5,1.64,31.9,10,1.96],
 ['Empfang · Theke rechts',31.12,8.5,1.37,32.86,8.35,.99],
@@ -62,7 +62,9 @@ const extra=[
  [26,'Solarium 2 · Anschlüsse',36.61,13.55,1.45,34.24,13.49,.52],
  [26,'Massage · Anschlüsse',36.17,16.58,1.25,34.21,16.58,.61],
  [30,'Küche ohne Fronten',35.94,25.21,1.52,35.94,22.2,1.14],
- [46,'HDMI und RJ45',10.4,15,1.12,11.81,15,.47]
+ [46,'HDMI und RJ45',10.4,15,1.12,11.81,15,.47],
+ [3,'Anschlüsse links',44.53,6.64,.49,44.515,8,.325],
+ [3,'Anschlüsse rechts · T25',46.01,6.64,.49,46.005,8,.325]
 ];
 export const details=[...views.map((v,i)=>[i+1,...v]),...extra];
 export function detailIndex(n){

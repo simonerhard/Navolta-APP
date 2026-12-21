@@ -1,3 +1,4 @@
+import {stationMode} from './getraenke.js';
 import {kitchenView} from './ausbau.js';
 import {items} from './elektropunkte.js';
 import {parts} from './dispo.js';
@@ -77,12 +78,13 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   cat=['BM','SG'].includes(d.k)?'BMA':cats[d.k]?d.k:'ALL';selected=d;refresh();details(d);return true
  }
  function details(d){
-  selected=d;info.replaceChildren();box.scrollTop=0;
+  stationMode(d.station||0);selected=d;info.replaceChildren();box.scrollTop=0;
   const add=(tag,text,href)=>{const a=document.createElement(tag);a.textContent=text;if(href){a.href=href;a.target='_blank';a.rel='noopener'}info.append(a);return a};
   add('h3',d.id+' · '+d.title);add('strong',d.room);
-  const page=d.h===900?30:d.k==='RJ'?48:d.k==='SD'&&/T23/.test(d.title)?35:d.k==='PIR'?5:window.cfTopic(d.room+' '+d.title);
+  const page=d.ref===7337?29:d.station?28:d.h===900?30:d.k==='RJ'?48:d.k==='SD'&&/T23/.test(d.title)?35:d.k==='PIR'?5:window.cfTopic(d.room+' '+d.title);
   if(page>2){const b=add('button','Elektrohandbuch · S. '+page);b.onclick=()=>window.cfBook(page)}
-  if(d.h===900)add('p','Föhntisch · 2 × T13 und separater Föhnanschluss je Seite. Die Gruppenzuordnung der Föhne separat im Schema prüfen.');if(d.section){add('p',d.h!=null?d.h+' mm über Fertigboden':'Höhe aus BIM · keine bestätigte Schnitthöhe');if(d.datum)add('p',d.datum);
+  if(d.station===1)add('p','Modellkonflikt links · Der Sanitärablauf überlappt die RJ45-Dose. Positionen vor Ort prüfen.');
+  if(d.station)add('p','S3 · Je Station 3 × T13 und 1 × UKV doppelt. Separate T25 rechts für den Snackautomaten.');if(d.h===900)add('p','Föhntisch · 2 × T13 und separater Föhnanschluss je Seite. Die Gruppenzuordnung der Föhne separat im Schema prüfen.');if(d.section){add('p',d.h!=null?d.h+' mm über Fertigboden':'Höhe aus BIM · keine bestätigte Schnitthöhe');if(d.datum)add('p',d.datum);
   if(d.section===30&&d.room.includes('Küche')){const b=add('button','Küchenfronten umschalten');let hidden=d.h<500;b.onclick=()=>{kitchenView(hidden=!hidden);draw()}}
   const link=add('a','Schnitt S'+d.section+' in der App','./#S'+d.section);if(parent!==window)link.onclick=e=>{e.preventDefault();parent.postMessage({kind:'cut',num:d.section},location.origin)};add('a','S'+d.section+' · PDF','S'+d.section+'.pdf')}
   if(d.mate)add('p','Bodenanschluss · '+d.spacing+' mm Achsabstand zu '+d.mate+' (BIM). Bezugspunkt im Bodenaufbau.');
@@ -166,7 +168,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   a.sort((p,q)=>(q[0].d===selected)-(p[0].d===selected)||p[3]-q[3]);
   for(const [{btn,d},x,y] of a){
    if(used.some(([u,v])=>Math.abs(u-x)<42&&Math.abs(v-y)<25))continue;
-   used.push([x,y]);btn.hidden=false;btn.style.left=x+'px';btn.style.top=(y-(selected===d?22:0))+'px';btn.classList.toggle('epActive',d===selected)
+   used.push([x,y]);btn.hidden=false;btn.style.left=x+'px';btn.style.top=(y-(d.station?28:selected===d?22:0))+'px';btn.classList.toggle('epActive',d===selected)
   }
  }
  for(const d of items)d.xy=d.xyz;
