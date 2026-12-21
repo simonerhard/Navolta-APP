@@ -1,0 +1,13 @@
+#epPins{position:absolute;inset:0;pointer-events:none;overflow:hidden}#epPins[hidden],#epBox[hidden],.epPin[hidden]{display:none!important}
+#epPins .epPin{pointer-events:auto;position:absolute;transform:translate(-50%,-100%);color:white;font:bold 11px system-ui;padding:3px 6px;border:1px solid white;box-shadow:0 1px 3px #0007;border-radius:12px;cursor:pointer}
+.epPin:after{content:'';width:5px;height:5px;border-radius:50%;background:white;position:absolute;bottom:-3px;left:calc(50% - 2px)}
+.epActive{outline:3px solid #ffca3a}
+#epBox{position:fixed;left:12px;top:118px;z-index:9;max-height:calc(100dvh - 132px);width:min(352px,calc(100vw - 24px));font:14px/1.4 system-ui;background:#102438;color:white;padding:15px;border-radius:14px;border:1px solid #8091a4;overflow:auto;box-sizing:border-box;box-shadow:0 6px 25px #0004;user-select:text;overscroll-behavior:contain}
+#epBox select,#epBox input,#epBox button,#epBox a{padding:9px;margin:4px 0;display:block;font:600 13px/1.35 system-ui;border-radius:8px;background:#194362;border:1px solid #4b7695;color:white;cursor:pointer;max-width:100%;text-decoration:none}
+#epBox select,#epBox input{width:100%;box-sizing:border-box}
+#epBox input{background:white;color:#0a2a41;cursor:text;font-size:16px}
+#epBox h3{margin:12px 0 4px}#epBox small{display:block;margin:4px 0 12px;color:#c5e7fb}#epBox p{font-size:13px;margin:9px 0}
+.epRow{display:flex;align-items:center;justify-content:space-between;gap:6px}#epBox .epRow button{background:#076b81}
+.epPlan{height:138px;background:white url(fwlp.webp) no-repeat;background-size:1726.95px 1220.9px;position:relative;border-radius:8px}
+.epPlan:after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;border:2px solid #0062bd;box-shadow:0 0 0 1px white}
+@media(max-width:740px),(max-height:550px){#epBox{top:auto;bottom:6px;max-height:64dvh;left:6px;width:min(345px,calc(100vw - 12px));padding:11px}#quick button{padding:7px 5px}body #openUV{top:89px}#quick{max-width:98vw}body #measurement{top:132px}}

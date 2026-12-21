@@ -1,3 +1,4 @@
+import {electrical} from './elektro.js';let electro;
 import {wallArt} from './wandbilder.js';
 import {parts} from './dispo.js';
 let doors;
@@ -6,7 +7,7 @@ const doorButton=document.getElementById('doorAction'),entries=[],targets=[];
 let activeDoor,down;
 let measureOn=false,markersOn=true,maskPixels;
 const points=[],marks=new T.Group(),detectors=[],markerLayer=document.getElementById('detectors');
-function setMeasure(enabled){
+function setMeasure(enabled){if(enabled)electro?.close();
  measureOn=enabled;$('meter').setAttribute('aria-pressed',enabled);$('measurement').hidden=!enabled;clearPoints()
 }
 function clearPoints(){
@@ -27,12 +28,18 @@ function point(p){
  dirty=true
 }
 function readSurface(e){
- if(!measureOn)return;
- e.stopImmediatePropagation();
+ if(measureOn)e.stopImmediatePropagation();
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
  const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),cam);
  const hits=ray.intersectObjects(scene.children.filter(o=>o.visible&&o!==marks),true);
  const hit=hits.find(({object:o,point:p})=>!o.userData.decor&&!(o.userData.bim&&p.z>.1&&p.z<(p.y<2.4?2.64:p.x>51?2.78:2.15)&&maskPixels[4*(Math.floor(p.y*24)*1296+Math.floor(p.x*24))]>127));
+ if(!measureOn){
+   if(!hit)return;
+   const u=hit.object.userData;
+   if(u.devices){electro.device(u.devices[hit.instanceId]);e.stopImmediatePropagation()}
+   else if(u.elIndex&&electro.pick(u.elIndex[hit.face.a]))e.stopImmediatePropagation();
+   return
+ }
  if(hit)point(hit.point);else say('Bitte eine Modellfläche antippen')
 }
 function projectMarkers(){
@@ -53,6 +60,9 @@ function viewDetector(d){
   const cost=(clear?0:5)+Math.abs(r-1.55)+Math.hypot(u-x,v-y)*.02;
   if(cost<score){target=[u,v];score=cost}
  }
+ if(!target&&d.pos){
+ for(let r=2.2;r<10&&!target;r+=.25)for(let j=0;j<48;j++){const a=d.pos.x+Math.sin(j*.131)*r,b=d.pos.y+Math.cos(j*.131)*r;if(free(a,b)){target=[a,b];break}}
+ }
  if(!target){say('Kein freier Standort');return}
  const [u,v]=target;jump(u,v,Math.atan2(d.pos.x-u,d.pos.y-v));pitch=Math.atan2(d.pos.z-.07-Number($('eye').value),Math.hypot(u-d.pos.x,v-d.pos.y));$('place').value='';$('panel').hidden=true;showMarkers(true);say(d.btn.title)
 }
@@ -68,8 +78,8 @@ function toolsInit(){
   $('fireList').add(new Option(id+(label?' · '+label:' · Signalisation'),detectors.length));detectors.push(d);
   const ring=new T.Mesh(new T.TorusGeometry(.095,.008,6,32),new T.MeshBasicMaterial({color:label?0xff4226:0xffbe32}));ring.position.copy(pos);ring.userData.decor=true;if(z<3)ring.rotation.x=Math.PI/2;scene.add(ring);d.ring=ring
  }
- $('fireList').onchange=e=>{const d=detectors[+e.target.value];if(d)viewDetector(d);e.target.selectedIndex=0};
- $('fire').onclick=()=>showMarkers(!markersOn);
+ $('fireList').onchange=e=>{const d=detectors[+e.target.value];if(d){electro?.close();viewDetector(d)}e.target.selectedIndex=0};
+ $('fire').onclick=()=>{electro?.close();showMarkers(!markersOn)};
  $('meter').onclick=()=>setMeasure(!measureOn);$('resetPts').onclick=clearPoints;$('endPts').onclick=()=>setMeasure(false);
  $('brightness').oninput=e=>{gl.toneMappingExposure=+e.target.value;dirty=true};
  world.addEventListener('click',readSurface,true)
@@ -286,7 +296,7 @@ function loop(now){
  cam.lookAt(cam.position.x+s*Math.cos(pitch),cam.position.y+c*Math.cos(pitch),cam.position.z+Math.sin(pitch));
  $('openUV').hidden=!(x>33.8&&x<37.7&&y>19.65&&y<21.92);
  if($('place').value!==''&&Math.hypot(x-locations[$('place').value][1],y-locations[$('place').value][2])>1.8)$('place').value='';
- nearestDoor();gl.render(scene,cam);projectMarkers();drawMap()
+ nearestDoor();gl.render(scene,cam);projectMarkers();electro?.paint();drawMap()
 }
 async function read(file){
  const r=await fetch(file+'.bin');if(!r.ok)throw Error(file);
@@ -356,7 +366,7 @@ function material(){
 const mats=[];
 function make(g,b){
  const head=new Uint32Array(b,0,2),pos=new Float32Array(head[0]*3),idx=new Uint32Array(head[1]*3),color=new Uint8Array(pos.length),ends=[];
- let j=8,k=0,m=0;const types=new Float32Array(head[0]),glass=[];
+ let j=8,k=0,m=0;const types=new Float32Array(head[0]),glass=[],elIndex=g===8?new Uint16Array(head[0]):null;
  while(j<b.byteLength){
   const [n,ni,nc]=new Uint32Array(b,j,3),[x,y,z,s,t,u]=new Float32Array(b,j+12,6);j+=36;
   const q=new Uint16Array(b,j,n*3);j+=n*6;const ix=new Uint16Array(b,j,ni);j+=ni*2;if(j%4)j+=2;
@@ -366,7 +376,7 @@ function make(g,b){
    const name=labels[g][ends.length],base=new T.Color(finish(g,name)).multiplyScalar(shade);
    let type=/vinyl/i.test(name)?1:/brick/i.test(name)?2:/Belco Sport/i.test(name)?3:0;
    if(g===11&&(ends.length===1897||ends.length===1898))type=5;
-   const start=k/3;
+   const start=k/3;if(elIndex)elIndex.fill(ends.length,start,start+n);
    const id=ends.length;if(g===8&&((id>=3744&&id<=3753)||(id>=3761&&id<=3765)||id===3775)){m+=ni;k+=n*3;ends.push(0);continue}
    if(/^Glas$/.test(name)){for(let h=0;h<ni;h++)glass.push(ix[h]+start);m+=ni}else for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
    ends.push(m/3);
@@ -401,7 +411,7 @@ function make(g,b){
   const box=new T.Box3(),pt=new T.Vector3();
   for(const i of indices)box.expandByPoint(pt.fromArray(pos,i*3));
   tile.boundingSphere=box.getBoundingSphere(new T.Sphere());
-  const obj=new T.Mesh(tile,mat);obj.userData.bim=true;obj.receiveShadow=true;scene.add(obj)
+  const obj=new T.Mesh(tile,mat);obj.userData.bim=true;obj.userData.elIndex=elIndex;obj.receiveShadow=true;scene.add(obj)
  }
  if(glass.length){const panes=new T.BufferGeometry();panes.setAttribute('position',geo.attributes.position);panes.setIndex(glass);
  const glassMat=new T.MeshBasicMaterial({color:0x8cc4db,transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide});
@@ -428,7 +438,8 @@ async function init(){
  await Promise.all([0,4,5,6,7,8,9,10,11,12,13,14,15].map(async g=>{make(g,await read('cf'+g));document.querySelector('progress').value++}));
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;
- miniMap();spawn(back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:back==='wellness'?7:0);input();if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
+ electro=electrical({scene,canvas:world,cam,walk:true,draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>viewDetector({pos,btn:{title:d.id+' · '+d.title}})});
+ miniMap();spawn(back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:back==='wellness'?7:0);input();if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
  $('wait').hidden=true;requestAnimationFrame(loop)
 }
 init().catch(e=>{console.error(e);$('loading').textContent='Rundgang konnte nicht starten. Bitte WebGL 2 und Internetverbindung prüfen.'})

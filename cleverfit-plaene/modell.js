@@ -1,3 +1,4 @@
+import {electrical} from './elektro.js';let electro;
 import * as T from './three.js';
 import {OrbitControls} from './orbit.js';
 const el=id=>document.getElementById(id),canvas=el('scene'),msg=el('result'),load=el('load'),id=location.hash.slice(1)||'map',store='cf3d-v1-'+id;
@@ -10,7 +11,7 @@ const presets=[[0,1,3,4,5,6,7,8,9,10,11,12,13,14],[0,5,7,8],[0,1,4,5,7,8,12,14],
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.035,700),groups=names.map(()=>new T.Group()),meshes=[],boxes=[];
 let gl,controls,labels,ready=false,measure=false,pts=[],markers=new T.Group(),frame=0;
 const v=(...a)=>new T.Vector3(...a),cut=new T.Plane(v(0,0,-1),100);
-function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;gl.render(scene,camera);paintLinks()})}
+function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;gl.render(scene,camera);paintLinks();electro?.paint()})}
 function size(){let w=canvas.clientWidth,h=canvas.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();gl.setSize(w,h,false);draw()}
 function fit(top=false){
  const center=v(26,22,1.6),d=Math.max(31,34/Math.min(camera.aspect,1.5))/Math.tan(camera.fov*Math.PI/360);
@@ -59,6 +60,7 @@ function tap(e){
  const hit=ray.intersectObjects(meshes.filter(o=>o.parent.visible),false).find(h=>h.point.z<=cut.constant);
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
  const {g,ends}=hit.object.userData,raw=labels[g][ends.findIndex(i=>i>hit.faceIndex)],part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
+ if(!measure&&g===8&&electro?.pick(ends.findIndex(i=>i>hit.faceIndex)))return;
  if(!measure&&g===8&&/^Stromschiene/i.test(raw)&&hit.point.z>2){
   const area=lighting.map((path,i)=>({n:i+1,d:new T.Box3().setFromPoints(path).distanceToPoint(hit.point)})).sort((a,b)=>a.d-b.d)[0];
   if(area.d<.55){activate('light',area.n);return}
@@ -86,7 +88,7 @@ async function init(){
  el('all').onclick=()=>visibility(names.map((_,i)=>i));el('none').onclick=()=>visibility([]);
  el('mode').onchange=()=>visibility(presets[el('mode').selectedIndex]);
  el('cut').oninput=height;el('reset').onclick=()=>fit();el('topView').onclick=()=>fit(true);
- el('measure').onclick=()=>{measure=!measure;el('links').hidden=measure;el('measure').classList.toggle('active',measure);el('clear').hidden=!measure;resetMeasure();el('measure').textContent=measure?'Beenden':'Messen';el('status').textContent=measure?'Zwei Punkte auf Bauteilflächen antippen · Für genaue Auswahl heranzoomen':'Drehen · Zoomen · Bauteil antippen'};
+ el('measure').onclick=()=>{electro?.close();measure=!measure;el('links').hidden=measure;el('measure').classList.toggle('active',measure);el('clear').hidden=!measure;resetMeasure();el('measure').textContent=measure?'Beenden':'Messen';el('status').textContent=measure?'Zwei Punkte auf Bauteilflächen antippen · Für genaue Auswahl heranzoomen':'Drehen · Zoomen · Bauteil antippen'};
  el('clear').onclick=resetMeasure;
  let start;canvas.addEventListener('pointerdown',e=>{start=e.isPrimary&&e.button===0?[e.clientX,e.clientY]:null});
  canvas.addEventListener('pointermove',e=>{if(start&&Math.hypot(start[0]-e.clientX,start[1]-e.clientY)>5)start=null});
@@ -115,7 +117,8 @@ async function init(){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
  group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
- ready=true;load.hidden=true;initLinks();draw()
+ electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&groups[8].visible,stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);camera.position.copy(p).add(v(.55,-1.05,2.65));controls.update();draw()}});
+ ready=true;load.hidden=true;initLinks();if(id==='fwlp')electro.fw();draw()
 }
 let kind='',num=0;
 const cuts=Array.from({length:48},(_,i)=>points.filter(p=>p[0]===i+1).map(([,x,y])=>v(x/40-8.3,59.8-y/40,2.1)));

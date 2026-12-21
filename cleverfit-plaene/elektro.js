@@ -1,0 +1,137 @@
+import {items} from './elektropunkte.js';
+import {parts} from './dispo.js';
+import * as T from './three.js';
+const groups={
+ '40F3':'Solarium 1','40F5':'Solarium 2','41F3':'Inotec NLA 22.1','41F7':'Massage · Steckdose T23',
+ '42F1':'Snackautomat','42F3':'Getränkestationen','42F5':'Drehkreuze','42F7':'Steckdosen Empfang','43F1':'Putzsteckdosen EG · Gr. 2','43F5':'Handyladestation','43F7':'Rack EV.22.1 Technik',
+ '44F1':'Rack EV.22.1 · Musikanlage / Subwoofer','44F3':'Rack EV.17.1 Kursraum','44F5':'Rack EV.17.1 · Musikanlage / Lautsprecher','44F7':'Beamer Kursraum',
+ '45F1':'Küchensteckdose Personal','45F3':'TV-Geräte / Monitore','45F5':'Geschirrspüler Personal','45F7':'Waschmaschine / Tumbler / T23 Dyson',
+ '46F1':'Föhntisch Herren','46F3':'Föhntisch Damen','46F5':'Wash & Dry Herren','46F7':'Wash & Dry Damen',
+ '47F1':'Powerplate / Massagesessel','47F3':'Zirkel','47F5':'Laufbänder 1–3','47F7':'Laufbänder 4–5','48F1':'Laufbänder 6–8','48F3':'Velos / Stairmaster','48F5':'Crosstrainer',
+ '50F1':'Licht Technik','50F3':'Licht und Steckdosen Büro / Zeiterfassung','50F5':'Licht Personal / Kühlschrank','50F7':'Licht Umkleide, Dusche, Personal-WC und IV',
+ '51F1':'Licht Massage / Solarien','53F5':'Licht Kursraum','54F5':'Licht WC / Duschen / Putzraum / Spiegel'
+};
+const cats={BMA:'Brandmelder · BIM',HFM:'Handmelder · FWLP',FW:'Meldeplan · FWLP',DEV:'Fitnessgeräte · CAD',SD:'Steckdosen',S:'Schalter / Taster',PIR:'Bewegungsmelder',RJ:'RJ45 / UKV',A:'Weitere Anschlüsse',ALL:'Alle Punkte'};
+const colors={BM:'#ba241f',SG:'#985710',HFM:'#d30024',FW:'#8834a6',SD:'#005d9e',RJ:'#006552',PIR:'#6838a1',S:'#864407',DEV:'#6d345a',A:'#30586a'};
+const index=new Map();
+for(const d of items)for(const i of d.mesh||[])index.set(i,d);
+const fmt=n=>n.toFixed(2).replace('.',',');
+export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limit,visible}){
+ const $=id=>document.getElementById(id),toggle=$('electric');
+ let selected=null,cat=walk?'ALL':'BMA',enabled=!walk,shown=[],list=[];
+ const host=document.createElement('div');host.id='epPins';canvas.after(host);
+ const box=document.createElement('section');box.id='epBox';box.hidden=true;
+ box.innerHTML='<div class="epRow"><strong>Elektro · Basel</strong><button id="epClose">Schliessen</button></div><select id="epCat" aria-label="Kategorie"></select><input id="epSearch" type="search" placeholder="Raum, Kennung oder Gruppe" aria-label="Suchen"><select id="epList" aria-label="Bauteil wählen"></select><div id="epDetail"></div>';
+ document.body.append(box);
+ const opts=$('epCat'),search=$('epSearch'),sel=$('epList'),info=$('epDetail');
+ for(const [key,title] of Object.entries(cats))opts.add(new Option(title,key));
+ const pins=items.map(d=>{
+  const btn=document.createElement('button');btn.className='epPin';btn.style.background=colors[d.k];
+  btn.title=d.id+' · '+d.title+' · '+d.room;btn.textContent=d.id;btn.onclick=()=>open(d);btn.hidden=true;host.append(btn);
+  const p=new T.Vector3(...d.xyz);if(walk&&d.k==='DEV')p.z=1.2;
+  let symbol;
+  if(d.fw){
+   const manual=d.k==='HFM',code=d.fw[2],color=({'601':0xffe400,'602':0x00e6f2,'1906':0xad00ee,'1904':0x999999,'1905':0x9c9611,'1400':0x980000,'1600':0xc1ff83,'Grün':0x43c734,'Rot':0xc52121})[code]||0xef1031;
+   const mesh=new T.Mesh(manual?new T.BoxGeometry(.14,.14,.14):new T.SphereGeometry(.086,12,10),new T.MeshBasicMaterial({color}));
+   mesh.position.copy(p);mesh.visible=false;mesh.userData.decor=true;scene.add(mesh);symbol=mesh;
+   btn.style.borderBottom='3px solid #'+new T.Color(color).getHexString();
+   if(!manual)btn.textContent=/^\d+$/.test(code)?'Gr. '+code:d.id;
+  }
+  return {d,btn,p,symbol}
+ });
+ function refresh(){
+  opts.value=cat;
+  const q=search.value.trim().toLowerCase().replace(/^[-−]/,"");
+  list=items.filter(d=>(cat==='ALL'||cat===d.k||cat==='BMA'&&['BM','SG'].includes(d.k))&&(!q||[d.id,d.room,d.title,d.f,d.fw?.[2],...(d.f?d.f.split(' ').map(f=>groups[f]+' '+parts.find(p=>p[0]==='-'+f)?.[5]):[])].join(' ').toLowerCase().includes(q)));
+  const set=new Set(list);shown=pins.filter(o=>set.has(o.d));
+  for(const o of pins)o.btn.hidden=true;
+  sel.replaceChildren(new Option(list.length+' Punkte · Auswählen',''));
+  list.forEach(d=>sel.add(new Option(d.id+' · '+d.room+' · '+d.title,d.id)));
+  sel.value=selected&&set.has(selected)?selected.id:'';
+  if(!selected)info.innerHTML='<p>Markierung antippen oder Bauteil auswählen. Die Gerätepositionen folgen der CAD-Einrichtung. Die Kennungen dienen der Navigation. Markierungen sind durch Wände sichtbar.</p><p>BIM zeigt modellierte Bauteile. FWLP zeigt separate Siemens-Plansymbole mit angenäherter Lage und ohne Höhenangaben. Überlappende Punkte sind über die Liste einzeln erreichbar.</p>';
+  draw()
+ }
+ function change(){
+  if(!walk)focus(null);selected=null;cat=opts.value;refresh()
+ }
+ opts.onchange=()=>{search.value='';change()};search.oninput=change;
+ sel.onchange=()=>{const d=list.find(i=>i.id===sel.value);if(d){details(d);locate(d)}};
+ function locate(d){
+  if(!d.xyz)return;
+  const p=new T.Vector3(...d.xyz);if(walk&&d.k==='DEV')p.z=1.2;focus(p,d);
+  
+  draw()
+ }
+ function hide(){box.hidden=true;toggle.textContent=enabled?'Elektro ✓':'Elektro';draw()}
+ $('epClose').onclick=()=>{enabled=false;selected=null;hide()};
+ toggle.onclick=()=>{
+  if(!box.hidden){$('epClose').click();return}
+  stop();enabled=true;box.hidden=false;toggle.textContent='Elektro ✓';refresh()
+ };
+ function open(d){
+  if(!d||measuring())return false;
+  stop();enabled=true;box.hidden=false;toggle.textContent='Elektro ✓';search.value='';
+  cat=['BM','SG'].includes(d.k)?'BMA':cats[d.k]?d.k:'ALL';selected=d;refresh();details(d);return true
+ }
+ function details(d){
+  selected=d;info.replaceChildren();box.scrollTop=0;
+  const add=(tag,text,href)=>{const a=document.createElement(tag);a.textContent=text;if(href){a.href=href;a.target='_blank';a.rel='noopener'}info.append(a);return a};
+  add('h3',d.id+' · '+d.title);add('strong',d.room);
+  if(d.xyz){
+   const [x,y,z]=d.xyz;
+   add('p',(d.fw?'FWLP · ca. ':d.k==='DEV'?'Layout · ca. ':'BIM · ')+'X '+fmt(x)+' / Y '+fmt(y)+(d.fw?' m · Höhe offen':d.k==='DEV'?' m · Layout, Höhe schematisch':' / Z '+fmt(z)+' m'));
+   const row=add('div','');row.className='epRow';
+   for(const [txt,act] of [['Anzeigen',()=>{locate(d);hide()}],['Einklappen',hide]]){const b=add('button',txt);b.onclick=act;row.append(b)}
+  }
+  if(d.k==='DEV')add('small','Grundriss aus dem Gesamtmodell · Gerät vereinfacht. Kennung G ist keine Laufbandnummer.');
+  if(d.fw){
+   const [u,v,g]=d.fw;
+   add('p',/^\d+$/.test(g)?'Meldegruppe '+g+' · keine Sicherungsnummer':'Farbe '+g+' · Meldegruppe offen');
+   add('p','Symbolposition aus Siemens 70118668, auf das Stützenraster übertragen. Darstellungshöhe schematisch. Der Plan verlangt eine Anpassung der Gruppeneinteilung.');
+   const preview=add('div','');preview.className='epPlan';preview.style.backgroundPosition='calc(50% + '+(863.475-u)+'px) calc(50% + '+(610.45-v)+'px)';
+   add('a','Original FWLP öffnen','fwlp.pdf')
+  }else if(['BM','SG'].includes(d.k)){
+   add('p','Brandmeldeanlage · Gruppenbezug im BIM offen. Im FWLP separat prüfen.');add('a','Siemens 70118668','fwlp.pdf')
+  }else if(d.k==='RJ'){
+   add('p','Datenanschluss · Kein eigener Sicherungsabgang aus dem Plan ersichtlich. Patchport und Endgerät sind nicht ausgewiesen.')
+  }else if(d.f){
+   add('p',d.note||'Schema nach Funktion und Bereich · Einzelzuordnung offen.');
+   for(const f of d.f.split(' ')){
+    const p=parts.find(p=>p[0]==='-'+f);if(!p)continue;
+    add('a','+SS.22.1 / −'+f+' · '+groups[f]+'','uv.pdf#page='+p[4]);add('small',p[5])
+   }
+  }else add('p',d.note||'Sicherungsgruppe offen · keine eindeutige Zuordnung im Modell.');
+  if(!d.fw){add('a','Apparateplan · Vorabzug','power.pdf');add('a','Verteilung +SS.22.1','uv.pdf#page=11')}
+  if(d.k==='DEV'||d.title.includes('FLF')){
+   const near=items.filter(p=>['RJ','SD'].includes(p.k)&&p!==d).map(p=>[p,Math.hypot(p.xyz[0]-d.xy[0],p.xyz[1]-d.xy[1])]).filter(([p,r])=>r<2.6&&p.xyz[2]<.2).sort((a,b)=>a[1]-b[1]);
+   if(!near.length)add('p','Kein modellierter Bodenanschluss innerhalb von 2,60 m.');if(near.length){add('p','Bodenanschlüsse in der Nähe · Verbindung offen');for(const type of ['RJ','SD'])for(const [p,r]of near.filter(([p])=>p.k===type).slice(0,2)){const b=add('button',p.id+' · '+p.title+' · '+fmt(r)+' m');b.onclick=()=>open(p)}}
+  }
+  draw()
+ }
+ function paint(){
+  const on=enabled&&!measuring()&&visible();host.hidden=!on;
+  if(walk){$('detectors').style.visibility=on?'hidden':''}
+  for(const o of pins)if(o.symbol)o.symbol.visible=false;
+  if(!on)return;
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  const used=[],a=[];
+  for(const o of shown){
+   const {p,btn,d}=o;btn.hidden=true;
+   const r=p.distanceTo(cam.position),s=p.clone().project(cam);
+   if(o.symbol)o.symbol.visible=walk?r<12||d===selected:p.z<=limit();
+   if(s.z>1||s.z< -1||Math.abs(s.x)>.996||Math.abs(s.y)>.99||walk&&r>12&&selected!==d||!walk&&p.z>limit())continue;
+   a.push([o,(1+s.x)*w/2,(1-s.y)*h/2,r])
+  }
+  a.sort((p,q)=>(q[0].d===selected)-(p[0].d===selected)||p[3]-q[3]);
+  for(const [{btn,d},x,y] of a){
+   if(used.some(([u,v])=>Math.abs(u-x)<42&&Math.abs(v-y)<25))continue;
+   used.push([x,y]);btn.hidden=false;btn.style.left=x+'px';btn.style.top=y+'px';btn.classList.toggle('epActive',d===selected)
+  }
+ }
+ for(const d of items)d.xy=d.xyz;
+ refresh();
+ return {paint,open,fw:()=>{cat='FW';enabled=true;refresh()},close:()=>$('epClose').click(),pick:i=>open(index.get(i)),fire:()=>{open(items[0]);selected=null;refresh()},device:q=>{
+  if(q.device)return open(q.device);const title=q.name,run=title==='Laufband',bike=title==='Velo';
+  return open({id:'Gerät',k:'DEV',title,room:'Beispielgerät · Position vereinfacht',xy:[q.x,q.y],f:run?'47F5 47F7 48F1':bike&&q.y>21?'48F3':'',note:run?'Gerätenummer im Modell offen. Abgänge nach Laufbandnummer gemäss Schema.':bike&&q.y>21?'Verbrauchergruppe laut Schema. Anschluss des einzelnen Velos offen.':'Kein einzelner elektrischer Anschluss für dieses Beispielgerät belegt.'})
+ }}
+}
