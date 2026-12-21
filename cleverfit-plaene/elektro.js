@@ -21,6 +21,7 @@ const fmt=n=>n.toFixed(3).replace('.',',');
 export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limit,visible}){
  const $=id=>document.getElementById(id),toggle=$('electric');
  let selected=null,cat=walk?'ALL':'BMA',enabled=!walk,shown=[],list=[];
+ const kitchenPair=d=>d?.id==='PIR1'||d?.id==='SD35';
  const host=document.createElement('div');host.id='epPins';canvas.after(host);
  const box=document.createElement('section');box.id='epBox';box.hidden=true;
  box.innerHTML='<div class="epRow"><strong>Elektro · Basel</strong><button id="epClose">Schliessen</button></div><select id="epCat" aria-label="Kategorie"></select><input id="epSearch" type="search" placeholder="Schnitt (S30), Raum, Gruppe" aria-label="Suchen"><select id="epList" aria-label="Bauteil wählen"></select><div id="epDetail"></div>';
@@ -81,6 +82,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   stationMode(d.station||0);selected=d;info.replaceChildren();box.scrollTop=0;
   const add=(tag,text,href)=>{const a=document.createElement(tag);a.textContent=text;if(href){a.href=href;a.target='_blank';a.rel='noopener'}info.append(a);return a};
   add('h3',(d.pos?'Pos. '+d.pos:d.id)+' · '+d.title);add('strong',d.room);
+  if(kitchenPair(d))add('p','S25 · Im Modell überdeckt die Löschdecke PIR1 und SD35. Der rote Umriss zeigt ihre Lage. Montageorte vor Ort abgleichen.');
   const page=d.ref===7337?29:d.station?28:d.h===900?30:d.k==='RJ'?48:d.k==='SD'&&/T23/.test(d.title)?35:d.k==='PIR'?5:window.cfTopic(d.room+' '+d.title);
   if(page>2){const b=add('button','Elektrohandbuch · S. '+page);b.onclick=()=>window.cfBook(page)}
   if(d.station===1)add('p','Modellkonflikt links · Der Sanitärablauf überlappt die RJ45-Dose. Positionen vor Ort prüfen.');
@@ -136,7 +138,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   if(Math.abs(p.z)>1||Math.abs(p.x)>1||Math.abs(p.y)>1)return;
   const x=(1+p.x)*w/2,y=(1-p.y)*h/2,u=(1+q.x)*w/2,v=(1-q.y)*h/2;
   pen.font='bold 13px system-ui';const b=pen.measureText(label).width+20;
-  const left=x+b+48>w?-1:1,dx=left*32;
+  const left=x+b+48>w?-1:1,dx=left*(kitchenPair(d)?56:32);
   if(d.section===30&&d.room.includes('Küche')){
    const edge=new T.Vector3(37.658,d.xyz[1],d.xyz[2]).project(cam),ex=(1+edge.x)*w/2,ey=(1-edge.y)*h/2;
    if(Math.abs(edge.z)<1&&ex>8&&ex<w-8&&Math.abs(x-ex)>108){
@@ -145,7 +147,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
     pen.fillStyle='#06354e';pen.fillRect((x+ex)/2-38,(ey+y)/2-68,76,23);pen.fillStyle='white';pen.fillText(Math.round((37.658-d.xyz[0])*1000)+' mm',(x+ex)/2-29,(ey+y)/2-52)
    }
   }
-  pen.beginPath();pen.moveTo(x,y);pen.lineTo(x+dx,y);
+  pen.beginPath();pen.moveTo(x+(kitchenPair(d)?left*42:0),y);pen.lineTo(x+dx,y);
   if((d.mate||d.h!=null)&&Math.abs(q.z)<=1){pen.lineTo(u+dx,v);pen.lineTo(u,v);
    for(const [a,c] of [[x+dx,y],[u+dx,v]]){pen.moveTo(a-5,c+5);pen.lineTo(a+5,c-5)}}
   pen.strokeStyle='#0a324a';pen.lineWidth=4;pen.stroke();pen.strokeStyle='#66f4ff';pen.lineWidth=2;pen.stroke();
@@ -153,6 +155,9 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   pen.fillStyle='#06354e';pen.fillRect(tx,ty,b,25);pen.fillStyle='white';pen.fillText(label,tx+10,ty+17)
  }
  function paint(){
+  const compact=kitchenPair(selected)&&innerWidth<810;
+  if(compact)box.style.cssText='top:auto;bottom:6px;max-height:24dvh;box-sizing:border-box';
+  else if(box.style.maxHeight)box.style.cssText='';
   const on=enabled&&!measuring()&&visible();host.hidden=!on;
   if(walk){$('detectors').style.visibility=on?'hidden':''}
   for(const o of pins)if(o.symbol)o.symbol.visible=false;
@@ -169,12 +174,12 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   a.sort((p,q)=>(q[0].d===selected)-(p[0].d===selected)||p[3]-q[3]);
   for(const [{btn,d},x,y] of a){
    if(used.some(([u,v])=>Math.abs(u-x)<42&&Math.abs(v-y)<25))continue;
-   used.push([x,y]);btn.hidden=false;btn.style.left=x+'px';btn.style.top=(y-(d.station?28:selected===d?22:0))+'px';btn.classList.toggle('epActive',d===selected)
+   used.push([x,y]);btn.hidden=false;btn.style.left=x+'px';btn.style.top=(y-(kitchenPair(d)?(d.id==="PIR1"?60:-52):d.station?28:selected===d?22:0))+'px';btn.classList.toggle('epActive',d===selected)
   }
  }
  for(const d of items)d.xy=d.xyz;
  refresh();
- return {paint,open,section:n=>{
+ return {paint,open,kitchenPIR:()=>{const d=items.find(i=>i.id==='PIR1');if(d&&open(d))locate(d)},section:n=>{
    selected=null;cat='CUT';search.value='S'+n;enabled=true;box.hidden=true;toggle.textContent='Elektro ✓';refresh()
   },fw:()=>{cat='FW';enabled=true;refresh()},close:()=>$('epClose').click(),pick:i=>open(index.get(i)),fire:()=>{open(items[0]);selected=null;refresh()},device:q=>{
   if(q.device)return open(q.device);const title=q.name,run=title==='Laufband',bike=title==='Velo';
