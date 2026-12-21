@@ -1,4 +1,5 @@
-import {navigation} from './details.js';let detailNav;
+import {furnish,inLounge} from './lounge.js';
+import {navigation,detailIndex} from './details.js';let detailNav;
 import {install,shifts,finishRoom,kitchenView} from './ausbau.js';let reflectScene,audioInfo;
 import {electrical} from './elektro.js';let electro;
 import * as T from './three.js';
@@ -35,6 +36,8 @@ function make(g,b){
    const shade=.69+.31*(rgba[0]+rgba[1]+rgba[2])/765;
    const base=new T.Color(colors[g]).multiplyScalar(shade);
    for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
+   // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
+   if(g===10&&(ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);
    const shift=g===8?shifts.get(ends.length):null,shelf=g===11&&[4172,4183].includes(ends.length),side=g===11&&[4159,4173].includes(ends.length);ends.push(m/3);
    for(let h=0;h<n*3;h+=3){
     const X=q[h]*s+x,Y=q[h+1]*t+y,Z=q[h+2]*u+z;
@@ -62,7 +65,7 @@ function tap(e){
  const hits=ray.intersectObjects(meshes.filter(o=>o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant);const hit=hits.find(h=>h.object.isSprite)||hits[0];
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
  if(!measure&&hit.object.userData.audio){audioInfo(hit.object.userData.audio);return}
- const {g,ends}=hit.object.userData,raw=hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)],part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
+ const {g,ends}=hit.object.userData,raw=hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
  if(!measure&&hit.object.userData.mirror){window.cfBook(12);return}
  if(!measure&&g===8&&electro?.pick(hit.object.userData.appliance??ends.findIndex(i=>i>hit.faceIndex)))return;
  if(!measure&&g===8&&/^Stromschiene/i.test(raw)&&hit.point.z>2){
@@ -119,9 +122,17 @@ async function init(){
  const n=new Uint32Array(buf,j,1)[0];j+=4;if(!n)continue;
  const pos=Float32Array.from(new Int32Array(buf,j,n*3),x=>x/1000);j+=n*12;
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
- group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
+ if(group===groups[3]){
+   const keep=[];for(let i=0;i<pos.length;i+=6){
+    if(pos[i]>40.34&&pos[i]<47.82&&pos[i+1]>2.21&&pos[i+1]<5.82)continue;
+    for(let j=0;j<6;j++)keep.push(pos[i+j])
+   }
+   geo.setAttribute('position',new T.Float32BufferAttribute(keep,3))
+  }
+  group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
  electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&groups[8].visible,stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);const a=(d.normal??d.face?.[3])*Math.PI/2;camera.position.copy(p).add(Number.isFinite(a)&&d.face?.[3]!==4?v(1.28*Math.sin(a),-1.28*Math.cos(a),.32):d.ceiling?v(.5,-1,-1.25):v(.55,-1.05,2.65));controls.update();draw()}});
+ furnish(groups[11],cut,meshes);
  reflectScene=install(scene,groups,meshes,cut);
  detailNav=navigation(el('vanity'),false,([x,y,z,u,w,h],title,s)=>{
   activate('');electro.close();el('mode').selectedIndex=4;visibility(presets[4]);el('cut').value=6;height();
@@ -208,7 +219,7 @@ function initLinks(){
  const match=id.match(/^([SL])(\d+)$/);
  if(match&&+match[2]>0&&+match[2]<=(match[1]==='S'?48:23)){
   let saved=false;try{saved=!!localStorage.getItem(store)}catch{}
-  if(match[1]==='S'&&!saved)detailNav.show(+match[2]-1);else activate(match[1]==='S'?'cut':'light',+match[2],!saved)
+  if(match[1]==='S'&&(!saved||new URLSearchParams(location.search).has('detail')))detailNav.show(detailIndex(+match[2]));else activate(match[1]==='S'?'cut':'light',+match[2],!saved)
  }else if(id==='light')activate('light',0,false);else if(id==='cuts')activate('cut')
 }
 

@@ -50,6 +50,7 @@ const views=[
 ['Training · Türgruppe',15.33,41.25,1.48,16.53,40.3,1.24]
 ];
 const extra=[
+ [3,'Lounge · Tische und Stühle',39.41,5.96,1.68,43.14,3.84,.74],
  [21,'Personal · Indikator',39.23,24.29,1.59,37.8,24.29,2.24],
  [21,'Lager · Indikator',39.22,18.2,1.59,37.8,18.2,2.24],
  [22,'Solarium 1 · Leser',39.3,9.8,1.52,37.77,9.8,1.18],
@@ -64,6 +65,10 @@ const extra=[
  [46,'HDMI und RJ45',10.4,15,1.12,11.81,15,.47]
 ];
 export const details=[...views.map((v,i)=>[i+1,...v]),...extra];
+export function detailIndex(n){
+ const i=Number(new URLSearchParams(location.search).get('detail')??-1);
+ return Number.isInteger(i)&&details[i]?.[0]===n?i:n-1
+}
 export function navigation(select,walk,visit){
  const group=document.createElement('optgroup'),more=document.createElement('optgroup');
  group.label='Detailansichten · S1 bis S48';more.label='Weitere Blickwinkel';
@@ -81,7 +86,7 @@ export function navigation(select,walk,visit){
   const [s,title,...coords]=details[i];
   if(visit(coords,title,s)===false){reset();select.value='';return}
   active=i;select.value='D'+i;bar.hidden=false;open.textContent='S'+s+' öffnen';
-  (walk?document.getElementById('back'):document.getElementById('tour')).href=(walk?'modell':'rundgang')+'.html#S'+s;
+  (walk?document.getElementById('back'):document.getElementById('tour')).href=(walk?'modell':'rundgang')+'.html?detail='+i+'#S'+s;
   select.blur()
  }
  prev.onclick=()=>show((details[active][0]+46)%48);

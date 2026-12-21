@@ -5,7 +5,19 @@ const routes={
 };
 for(const [k,width,height] of [['map',75,65],['light',45,25],['bsp',84,59.4],['situation',315,222.75],...Array.from({length:48},(_,i)=>['S'+(i+1),10.5,7.425])])routes[k]={width,height,points:[],active:false};
 const wayEl=id=>document.getElementById(id);
-function prepareRoute(k){window.audioLayer?.();
+const choice=wayEl('detailChoice');
+let views=[];
+function setDetail(k){
+ const active=/^S([1-9]|[1-3]\d|4[0-8])$/.test(k);
+ wayEl('local3d').textContent=active?k+' · 3D-Detail':'3D-Modell';
+ wayEl('tour').textContent=active?k+' · Rundgang':'Rundgang';
+ if(choice.dataset.key===k&&choice.options.length)return;
+ choice.dataset.key=k;choice.replaceChildren();
+ if(active)views.forEach(([n,title],i)=>{if(k==='S'+n)choice.add(new Option(title,i))});
+ choice.hidden=choice.options.length<2;
+}
+import('./details.js').then(m=>{views=m.details;setDetail(key)});
+function prepareRoute(k){setDetail(k);window.audioLayer?.();
  const route=routes[k];
  updateModel(k);
  wayEl('ratio').textContent=route?(k==='fwlp'?'≈ 1:200':'1:'+({map:100,power:50,light:50,bsp:200,situation:750}[k]||25)):'';
@@ -90,8 +102,13 @@ wayEl('forgetView').onclick=()=>saveLink('');
 wayEl('cancelView').onclick=()=>box.close();
 
 const modelBox=wayEl('modelBox'),modelFrame=modelBox.querySelector('iframe');
-wayEl('tour').onclick=()=>{modelBox.showModal();modelFrame.src='rundgang.html?plan=1'+(key.startsWith('S')?'#'+key:key==='light'&&wayEl('audioBtn').getAttribute('aria-pressed')==='true'?'#audio':'')};
-wayEl('local3d').onclick=()=>{
+function intoDetail(file){
+ if(!key.startsWith('S'))return false;
+ const i=choice.value||String(+key.slice(1)-1);
+ modelFrame.src=file+'.html?plan=1&detail='+i+'#'+key;modelBox.showModal();return true
+}
+wayEl('tour').onclick=()=>{if(intoDetail('rundgang'))return;modelBox.showModal();modelFrame.src='rundgang.html?plan=1'+(key.startsWith('S')?'#'+key:key==='light'&&wayEl('audioBtn').getAttribute('aria-pressed')==='true'?'#audio':'')};
+wayEl('local3d').onclick=()=>{if(intoDetail('modell'))return;
  modelBox.showModal();
  modelFrame.src='modell.html#'+(key==='light'&&wayEl('audioBtn').getAttribute('aria-pressed')==='true'?'audio':key==='uv'?'uv'+uvPage:key==='light'&&window.currentStrand()>=0?'L'+(window.currentStrand()+1):key);
 };
