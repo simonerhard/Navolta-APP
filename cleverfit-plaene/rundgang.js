@@ -1,3 +1,4 @@
+import {wallArt} from './wandbilder.js';
 import {parts} from './dispo.js';
 let doors;
 const portals=[[37.67, 10.49, 0.42, 0.98, "Solarium 1"], [37.67, 13.86, 0.42, 0.98, "Solarium 2"], [37.67, 16.79, 0.42, 0.98, "Massage"], [37.67, 18.2, 0.42, 0.98, "Lager"], [37.67, 20.28, 0.42, 0.98, "Technikraum"], [37.67, 24.29, 0.42, 0.98, "Personal und Küche"], [39.68, 15.84, 0.41, 0.97, "WC barrierefrei"], [39.68, 18.79, 0.41, 0.97, "Putzraum"], [41.71, 13.63, 0.42, 0.96, "WC Herren"], [41.71, 20.26, 0.42, 0.96, "WC Damen"], [48.04, 4.29, 0.41, 0.98, "Studioleitung"], [10.74, 21.66, 0.98, 0.42, "Kursraum"], [30.67, 5.08, 1.71, 0.42, "Windfang"], [16.53, 41.14, 0.4, 0.94, "Nebentür 1"], [16.53, 42.15, 0.4, 0.94, "Nebentür 2"], [43.88, 19.11, 0.6, 0.22, "WC Damen 1"], [44.81, 19.11, 0.6, 0.22, "WC Damen 2"], [45.74, 19.11, 0.6, 0.22, "WC Damen 3"], [44.81, 15.44, 0.63, 0.26, "WC Herren 1"], [45.74, 15.44, 0.63, 0.26, "WC Herren 2"], [15.97, 42.69, 1.02, 0.32, "Nebentür 3"], [30.16, 19.2, 1.22, 0.36, "Tür 1"], [32.75, 19.2, 1.22, 0.36, "Tür 2"], [37.26, 21.48, 0.52, 0.23, "Revision"], [12.1, 33.09, 0.92, 0.36, "Treppenhaus 3"], [9.64, 10.19, 0.36, 0.9, "Treppenhaus 5/11"], [51.21, 20.7, 0.32, 1.13, "Garderobe Damen"], [30.6, 2.12, 2.3, 0.38, "Haupteingang 1"], [33, 2.06, 2.3, 0.38, "Haupteingang 2"]];
@@ -205,7 +206,7 @@ async function cabinet(){
 import * as T from './three.js';
 import {equipment} from './geraete.js';
 const $=id=>document.getElementById(id),world=$('world'),map=$('map'),ctx=map.getContext('2d'),scene=new T.Scene(),cam=new T.PerspectiveCamera(68,1,.038,135);
-const locations=[['Training',26,24.6,-.18],['01 Windfang',30.55,3.45,0],['02 Empfang',28.1,6.1,.26],['03 Lounge',40.7,5.5,1.5],['04 Studioleitung',49.5,5.25,-.35],['05 Solarium 1',37,10.25,-2.7],['06 Solarium 2',37,13.8,-2.65],['07 Massage',37,16.7,-2.35],['08 Lager',37,18.6,-1.65],['09 Technikraum',36.17,21.05,-2.74],['10 Personal / Küche',36.9,25.2,-2.4],['11 Korridor',38.7,9.8,0],['12 Putzraum',40.3,18.7,1.8],['13 WC Damen',42.6,20.18,1.55],['14 Garderobe Damen',46.5,23.13,-1.55],['15 Dusche Damen',49.55,19.4,-2],['16 WC barrierefrei',40.27,15.73,.15],['17 WC Herren',42.8,14.1,1.35],['18 Garderobe Herren',46.4,11.2,-1.56],['19 Dusche Herren',49.55,15.2,-1.15],['Cardio',8.6,24.3,-.06],['Freihanteln',19.6,10.6,-1.96],['Training hinten',39,38.4,-1.8],['Kursraum',10.4,17.6,-1.57]];
+const locations=[['Training',26,24.6,-.18],['01 Windfang',30.55,3.45,0],['02 Empfang',28.1,6.1,.26],['03 Lounge',40.7,5.5,1.5],['04 Studioleitung',49.5,5.25,-.35],['05 Solarium 1',37,10.25,-2.7],['06 Solarium 2',37,13.8,-2.65],['07 Massage',37,16.7,-1.81],['08 Lager',37,18.6,-1.65],['09 Technikraum',36.17,21.05,-2.74],['10 Personal / Küche',36.9,25.2,-2.4],['11 Korridor',38.7,9.8,0],['12 Putzraum',40.3,18.7,1.8],['13 WC Damen',42.6,20.18,1.55],['14 Garderobe Damen',46.5,23.13,-1.55],['15 Dusche Damen',49.55,19.4,-2],['16 WC barrierefrei',40.27,15.73,.15],['17 WC Herren',42.8,14.1,1.35],['18 Garderobe Herren',46.4,11.2,-1.56],['19 Dusche Herren',49.55,15.2,-1.15],['Cardio',8.6,24.3,-.06],['Freihanteln',19.6,10.6,-1.96],['Training hinten',39,38.4,-1.8],['Kursraum',10.4,17.6,-1.57]];
 
 let gl,data,texture,labels,gear,shadow,mini,dirty=true,x,y,yaw,pitch,fx=0,fy=0,phase=0,joyX=0,joyY=0;
 const keys=new Set(),floorMap=document.createElement('canvas'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -216,6 +217,7 @@ if(parent!==window&&location.search==='?plan=1'){
 const back=location.hash.slice(1);if(/^(map|power|light|S\d+|L\d+|bsp|situation|fwlp|uv\d*)$/.test(back))$('back').href='modell.html#'+back;
 let timer;
 function say(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2000)}
+locations.push(['Wandbild · Training',30.62,14.66,Math.PI/2],['Wandbild · Cardio',6.30,24.4,-2.46],['Wandbilder · Lounge',45.2,3.96,0]);
 function free(a,b){
  if(a<.1||a>=54||b<0||b>=46||data[4*(Math.floor(b*24)*1296+Math.floor(a*24))]<59)return false;
  if(entries.some(d=>(!d.open||d.amount<.8)&&atDoor(d,a,b)))return false;
@@ -418,11 +420,15 @@ async function init(){
  shadow=new T.CanvasTexture(sh);shadow.flipY=false;
  doors=await new T.TextureLoader().loadAsync('tueren.png');doors.flipY=false;doors.magFilter=doors.minFilter=T.NearestFilter;doors.generateMipmaps=false;
  toolsInit();buildDoors();await cabinet();
+ try{
+  const art=await wallArt(T,scene,gl);
+  $('murals').onchange=e=>{art.visible=e.target.checked;dirty=true}
+ }catch(e){console.warn(e);$('murals').disabled=true;say('Wandbilder konnten nicht geladen werden')}
  labels=JSON.parse(new TextDecoder().decode(await read('labels')));
  await Promise.all([0,4,5,6,7,8,9,10,11,12,13,14,15].map(async g=>{make(g,await read('cf'+g));document.querySelector('progress').value++}));
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;
- miniMap();spawn(back==='technik'?9:back==='eingang'?1:0);input();if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
+ miniMap();spawn(back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:back==='wellness'?7:0);input();if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
  $('wait').hidden=true;requestAnimationFrame(loop)
 }
 init().catch(e=>{console.error(e);$('loading').textContent='Rundgang konnte nicht starten. Bitte WebGL 2 und Internetverbindung prüfen.'})
