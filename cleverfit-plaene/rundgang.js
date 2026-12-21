@@ -1,3 +1,5 @@
+import {lightingPanel} from './lichtwahl.js';let pickLamp;
+import {install,shifts} from './ausbau.js';let reflectScene;
 import {electrical} from './elektro.js';let electro;
 import {wallArt} from './wandbilder.js';
 import {parts} from './dispo.js';
@@ -36,7 +38,7 @@ function readSurface(e){
  if(!measureOn){
    if(!hit)return;
    const u=hit.object.userData;
-   if(u.devices){electro.device(u.devices[hit.instanceId]);e.stopImmediatePropagation()}
+   if(u.appliance!==undefined&&electro.pick(u.appliance))e.stopImmediatePropagation();else if(u.elIndex&&pickLamp(u.elIndex[hit.face.a],labels[8][u.elIndex[hit.face.a]],hit.point))e.stopImmediatePropagation();else if(u.devices){electro.device(u.devices[hit.instanceId]);e.stopImmediatePropagation()}
    else if(u.elIndex&&electro.pick(u.elIndex[hit.face.a]))e.stopImmediatePropagation();
    return
  }
@@ -238,7 +240,7 @@ function jump(a,b,dir){
  if(!free(a,b)){say('Bitte eine freie Bodenfläche wählen');return false}
  x=a;y=b;yaw=dir;pitch=-.065;fx=fy=phase=0;dirty=true;return true
 }
-function spawn(i){const [,a,b,d]=locations[i];if(jump(a,b,d)){$('place').value=i;if(i===9)pitch=-.36}}
+function spawn(i){const [,a,b,d]=locations[i];if(jump(a,b,d)){$('place').value=i;if(i===9)pitch=-.36;if(i>=27)pitch=-.17}}
 function miniMap(){
  mini=document.createElement('canvas');mini.width=432;mini.height=368;const m=mini.getContext('2d'),im=m.createImageData(432,368);
  for(let j=0;j<368;j++)for(let i=0;i<432;i++){
@@ -296,7 +298,7 @@ function loop(now){
  cam.lookAt(cam.position.x+s*Math.cos(pitch),cam.position.y+c*Math.cos(pitch),cam.position.z+Math.sin(pitch));
  $('openUV').hidden=!(x>33.8&&x<37.7&&y>19.65&&y<21.92);
  if($('place').value!==''&&Math.hypot(x-locations[$('place').value][1],y-locations[$('place').value][2])>1.8)$('place').value='';
- nearestDoor();gl.render(scene,cam);projectMarkers();electro?.paint();drawMap()
+ nearestDoor();reflectScene?.(gl,cam);gl.render(scene,cam);projectMarkers();electro?.paint();drawMap()
 }
 async function read(file){
  const r=await fetch(file+'.bin');if(!r.ok)throw Error(file);
@@ -379,11 +381,11 @@ function make(g,b){
    const start=k/3;if(elIndex)elIndex.fill(ends.length,start,start+n);
    const id=ends.length;if(g===8&&((id>=3744&&id<=3753)||(id>=3761&&id<=3765)||id===3775)){m+=ni;k+=n*3;ends.push(0);continue}
    if(/^Glas$/.test(name)){for(let h=0;h<ni;h++)glass.push(ix[h]+start);m+=ni}else for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
-   ends.push(m/3);
+   const shift=g===8?shifts.get(ends.length):null,shelf=g===11&&[4172,4183].includes(ends.length),side=g===11&&[4159,4173].includes(ends.length);ends.push(m/3);
    for(let h=0;h<n*3;h+=3){
     const X=q[h]*s+x,Y=q[h+1]*t+y,Z=q[h+2]*u+z;
     for(let l=0;l<12;l+=4)pos[k++]=a[l]*X+a[l+1]*Y+a[l+2]*Z+a[l+3];
-    color[k-3]=base.r*255;color[k-2]=base.g*255;color[k-1]=base.b*255
+    if(shift){pos[k-3]+=shift[0];pos[k-1]+=shift[2]}if(shelf)pos[k-1]-=.05;if(side)pos[k-1]=.312+(pos[k-1]-.312)*(.572/.622);color[k-3]=base.r*255;color[k-2]=base.g*255;color[k-1]=base.b*255
    }
    if(g===8&&name==='Teil'){
     let lo=Infinity,hi=-Infinity;for(let t=start;t<k/3;t++){lo=Math.min(lo,pos[3*t+2]);hi=Math.max(hi,pos[3*t+2])}
@@ -436,6 +438,8 @@ async function init(){
  }catch(e){console.warn(e);$('murals').disabled=true;say('Wandbilder konnten nicht geladen werden')}
  labels=JSON.parse(new TextDecoder().decode(await read('labels')));
  await Promise.all([0,4,5,6,7,8,9,10,11,12,13,14,15].map(async g=>{make(g,await read('cf'+g));document.querySelector('progress').value++}));
+ reflectScene=install(scene);pickLamp=lightingPanel($('lamps'),stop);
+ locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2]);
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;
  electro=electrical({scene,canvas:world,cam,walk:true,draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>viewDetector({pos,btn:{title:d.id+' · '+d.title}})});

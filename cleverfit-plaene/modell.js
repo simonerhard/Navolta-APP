@@ -1,3 +1,4 @@
+import {install,shifts} from './ausbau.js';let reflectScene;
 import {electrical} from './elektro.js';let electro;
 import * as T from './three.js';
 import {OrbitControls} from './orbit.js';
@@ -11,7 +12,7 @@ const presets=[[0,1,3,4,5,6,7,8,9,10,11,12,13,14],[0,5,7,8],[0,1,4,5,7,8,12,14],
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.035,700),groups=names.map(()=>new T.Group()),meshes=[],boxes=[];
 let gl,controls,labels,ready=false,measure=false,pts=[],markers=new T.Group(),frame=0;
 const v=(...a)=>new T.Vector3(...a),cut=new T.Plane(v(0,0,-1),100);
-function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;gl.render(scene,camera);paintLinks();electro?.paint()})}
+function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;reflectScene?.(gl,camera);gl.render(scene,camera);paintLinks();electro?.paint()})}
 function size(){let w=canvas.clientWidth,h=canvas.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();gl.setSize(w,h,false);draw()}
 function fit(top=false){
  const center=v(26,22,1.6),d=Math.max(31,34/Math.min(camera.aspect,1.5))/Math.tan(camera.fov*Math.PI/360);
@@ -33,11 +34,11 @@ function make(g,b){
    const shade=.69+.31*(rgba[0]+rgba[1]+rgba[2])/765;
    const base=new T.Color(colors[g]).multiplyScalar(shade);
    for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
-   ends.push(m/3);
+   const shift=g===8?shifts.get(ends.length):null,shelf=g===11&&[4172,4183].includes(ends.length),side=g===11&&[4159,4173].includes(ends.length);ends.push(m/3);
    for(let h=0;h<n*3;h+=3){
     const X=q[h]*s+x,Y=q[h+1]*t+y,Z=q[h+2]*u+z;
     for(let l=0;l<12;l+=4)pos[k++]=a[l]*X+a[l+1]*Y+a[l+2]*Z+a[l+3];
-    color[k-3]=base.r*255;color[k-2]=base.g*255;color[k-1]=base.b*255
+    if(shift){pos[k-3]+=shift[0];pos[k-1]+=shift[2]}if(shelf)pos[k-1]-=.05;if(side)pos[k-1]=.312+(pos[k-1]-.312)*(.572/.622);color[k-3]=base.r*255;color[k-2]=base.g*255;color[k-1]=base.b*255
    }
   }
  }
@@ -59,8 +60,8 @@ function tap(e){
  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
  const hit=ray.intersectObjects(meshes.filter(o=>o.parent.visible),false).find(h=>h.point.z<=cut.constant);
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
- const {g,ends}=hit.object.userData,raw=labels[g][ends.findIndex(i=>i>hit.faceIndex)],part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
- if(!measure&&g===8&&electro?.pick(ends.findIndex(i=>i>hit.faceIndex)))return;
+ const {g,ends}=hit.object.userData,raw=hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)],part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
+ if(!measure&&g===8&&electro?.pick(hit.object.userData.appliance??ends.findIndex(i=>i>hit.faceIndex)))return;
  if(!measure&&g===8&&/^Stromschiene/i.test(raw)&&hit.point.z>2){
   const area=lighting.map((path,i)=>({n:i+1,d:new T.Box3().setFromPoints(path).distanceToPoint(hit.point)})).sort((a,b)=>a.d-b.d)[0];
   if(area.d<.55){activate('light',area.n);return}
@@ -118,6 +119,13 @@ async function init(){
  group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
  electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&groups[8].visible,stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);camera.position.copy(p).add(v(.55,-1.05,2.65));controls.update();draw()}});
+ reflectScene=install(scene,groups,meshes,cut);
+ el('vanity').onchange=e=>{
+ const side=+e.target.value;if(!side)return;
+ e.target.value='0';activate('');electro.close();el('mode').selectedIndex=4;visibility(presets[4]);el('cut').value=6;height();
+ const y=side===1?12.738:21.891;
+ controls.target.set(42.918,y,1.43);camera.position.set(42.56,y-1.63*side,1.57);controls.update();draw()
+ };
  ready=true;load.hidden=true;initLinks();if(id==='fwlp')electro.fw();draw()
 }
 let kind='',num=0;

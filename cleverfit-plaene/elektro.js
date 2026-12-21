@@ -76,10 +76,10 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
  function details(d){
   selected=d;info.replaceChildren();box.scrollTop=0;
   const add=(tag,text,href)=>{const a=document.createElement(tag);a.textContent=text;if(href){a.href=href;a.target='_blank';a.rel='noopener'}info.append(a);return a};
-  add('h3',d.id+' · '+d.title);add('strong',d.room);
+  add('h3',d.id+' · '+d.title);add('strong',d.room);if(d.section){add('p',d.h+' mm über Fertigboden'+(d.h===900?' · 1500 mm Achsabstand':''));add('a','Schnitt S'+d.section+' öffnen','S'+d.section+'.pdf')}
   if(d.xyz){
    const [x,y,z]=d.xyz;
-   add('p',(d.fw?'FWLP · ca. ':d.k==='DEV'?'Layout · ca. ':'BIM · ')+'X '+fmt(x)+' / Y '+fmt(y)+(d.fw?' m · Höhe offen':d.k==='DEV'?' m · Layout, Höhe schematisch':' / Z '+fmt(z)+' m'));
+   add('p',(d.fw?'FWLP · ca. ':d.k==='DEV'?'Layout · ca. ':d.section?'Schnitt / Modell · ':'BIM · ')+'X '+fmt(x)+' / Y '+fmt(y)+(d.fw?' m · Höhe offen':d.k==='DEV'?' m · Layout, Höhe schematisch':' / Z '+fmt(z)+' m'));
    const row=add('div','');row.className='epRow';
    for(const [txt,act] of [['Anzeigen',()=>{locate(d);hide()}],['Einklappen',hide]]){const b=add('button',txt);b.onclick=act;row.append(b)}
   }
