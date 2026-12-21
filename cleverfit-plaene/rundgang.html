@@ -20,7 +20,7 @@ header>*,footer>*,button,select{pointer-events:auto}button,select,a,summary,.tag
 @media(max-width:740px),(max-height:500px){#quick{top:53px;left:8px}#measurement{top:96px;left:8px;font-size:11px;max-width:calc(100% - 16px)}#openUV{right:7px;top:53px;max-width:44%;white-space:normal;font-size:11px;padding:5px}#quick button{font-size:11px;padding:8px 6px}}
 </style>
 <div id="detectors"></div>
-<div id="quick"><button id="electric">Elektro</button><button id="lamps">Licht</button><button id="meter" aria-pressed="false">Messen</button><button id="fire" aria-pressed="true">Brandmelder</button><button id="openManual">Handbuch</button></div>
+<div id="quick"><button id="electric">Elektro</button><button id="lamps">Licht</button><button id="meter" aria-pressed="false">Messen</button><button id="fire" aria-pressed="true">Brandmelder</button><button id="audioBtn">Lautsprecher</button><button id="openManual">Handbuch</button><button id="cross">Schnitte</button></div>
 <div id="measurement" hidden><strong id="reading" aria-live="polite"></strong><button id="resetPts">Neu</button><button id="endPts">Ende</button></div>
 <header><a href="modell.html" id="back">← 3D-Modell</a><b><small>NAVOLTA · RUNDGANG</small>Clever Fit Basel</b><select id="place" aria-label="Standort wählen"></select><button id="full">Vollbild</button><button id="settings">Optionen</button></header>
 <footer><div id="stick" aria-label="Zum Gehen ziehen"><div id="knob"></div></div><div id="hint">WASD oder Pfeiltasten · Ziehen zum Umsehen<small id="state">Basel · Geräte beispielhaft</small></div><canvas id="map" width="432" height="368" title="Freie Stelle zum Versetzen antippen"></canvas></footer>
@@ -55,4 +55,4 @@ header>*,footer>*,button,select{pointer-events:auto}button,select,a,summary,.tag
 <label><input type="checkbox" id="murals" checked> Wandbilder nach Vorbild Zuchwil</label><label><input type="checkbox" id="gear" checked> Beispielgeräte anzeigen</label><label><input type="checkbox" id="bob" checked> Leichte Schrittbewegung</label><label><input type="checkbox" id="slow"> Langsam gehen</label>
 <p>Die Raumgeometrie stammt aus dem vereinfachten Modell. Geräte, Oberflächen und Licht sind eine Visualisierung. Die Geometrie folgt dem Basler Modell. </p><button id="done">Weitergehen</button></aside>
 <div id="toast" class="tag"></div><div id="wait"><strong id="loading">Rundgang wird vorbereitet …</strong><progress max="13" value="0"></progress><a href="./">Zur Plan-App</a></div>
-<script type="module" src="rundgang.js"></script><script src="handbuch.js"></script></html>
+<script type="module" src="rundgang.js"></script><script src="handbuch.js"></script><script src="points.js"></script><script src="akustik.js"></script><style>@media(max-width:580px){#measurement{top:137px}#quick{max-width:97vw}#openUV{top:142px}}</style></html>

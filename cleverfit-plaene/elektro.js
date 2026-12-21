@@ -79,7 +79,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   add('h3',d.id+' · '+d.title);add('strong',d.room);
   const page=d.h===900?30:d.k==='RJ'?48:d.k==='SD'&&/T23/.test(d.title)?35:d.k==='PIR'?5:window.cfTopic(d.room+' '+d.title);
   if(page>2){const b=add('button','Elektrohandbuch · S. '+page);b.onclick=()=>window.cfBook(page)}
-  if(d.h===900)add('p','Föhntisch · 2 × T13 und separater Föhnanschluss je Seite. Die Gruppenzuordnung der Föhne separat im Schema prüfen.');if(d.section){add('p',d.h+' mm über Fertigboden'+(d.h===900?' · 1500 mm Achsabstand':''));add('a','Schnitt S'+d.section+' öffnen','S'+d.section+'.pdf')}
+  if(d.h===900)add('p','Föhntisch · 2 × T13 und separater Föhnanschluss je Seite. Die Gruppenzuordnung der Föhne separat im Schema prüfen.');if(d.section){add('p',d.h+' mm über Fertigboden'+(d.h===900?' · 1500 mm Achsabstand':''));const link=add('a','Schnitt S'+d.section+' in der App','./#S'+d.section);if(parent!==window)link.onclick=e=>{e.preventDefault();parent.postMessage({kind:'cut',num:d.section},location.origin)};add('a','S'+d.section+' · PDF','S'+d.section+'.pdf')}
   if(d.xyz){
    const [x,y,z]=d.xyz;
    add('p',(d.fw?'FWLP · ca. ':d.k==='DEV'?'Layout · ca. ':d.section?'Schnitt / Modell · ':'BIM · ')+'X '+fmt(x)+' / Y '+fmt(y)+(d.fw?' m · Höhe offen':d.k==='DEV'?' m · Layout, Höhe schematisch':' / Z '+fmt(z)+' m'));

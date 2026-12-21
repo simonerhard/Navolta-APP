@@ -5,7 +5,7 @@ const routes={
 };
 for(const [k,width,height] of [['map',75,65],['light',45,25],['bsp',84,59.4],['situation',315,222.75],...Array.from({length:48},(_,i)=>['S'+(i+1),10.5,7.425])])routes[k]={width,height,points:[],active:false};
 const wayEl=id=>document.getElementById(id);
-function prepareRoute(k){
+function prepareRoute(k){window.audioLayer?.();
  const route=routes[k];
  updateModel(k);
  wayEl('ratio').textContent=route?(k==='fwlp'?'≈ 1:200':'1:'+({map:100,power:50,light:50,bsp:200,situation:750}[k]||25)):'';
@@ -90,10 +90,10 @@ wayEl('forgetView').onclick=()=>saveLink('');
 wayEl('cancelView').onclick=()=>box.close();
 
 const modelBox=wayEl('modelBox'),modelFrame=modelBox.querySelector('iframe');
-wayEl('tour').onclick=()=>{modelBox.showModal();modelFrame.src='rundgang.html?plan=1'};
+wayEl('tour').onclick=()=>{modelBox.showModal();modelFrame.src='rundgang.html?plan=1'+(key.startsWith('S')?'#'+key:key==='light'&&wayEl('audioBtn').getAttribute('aria-pressed')==='true'?'#audio':'')};
 wayEl('local3d').onclick=()=>{
  modelBox.showModal();
- modelFrame.src='modell.html#'+(key==='uv'?'uv'+uvPage:key==='light'&&window.currentStrand()>=0?'L'+(window.currentStrand()+1):key);
+ modelFrame.src='modell.html#'+(key==='light'&&wayEl('audioBtn').getAttribute('aria-pressed')==='true'?'audio':key==='uv'?'uv'+uvPage:key==='light'&&window.currentStrand()>=0?'L'+(window.currentStrand()+1):key);
 };
 modelBox.onclose=()=>modelFrame.src='about:blank';
 window.addEventListener('message',e=>{

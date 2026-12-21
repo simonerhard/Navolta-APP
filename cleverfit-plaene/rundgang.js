@@ -1,5 +1,5 @@
 import {lightingPanel} from './lichtwahl.js';let pickLamp;
-import {install,shifts} from './ausbau.js';let reflectScene;
+import {install,shifts} from './ausbau.js';let reflectScene,audioInfo;
 import {electrical} from './elektro.js';let electro;
 import {wallArt} from './wandbilder.js';
 import {parts} from './dispo.js';
@@ -38,7 +38,7 @@ function readSurface(e){
  if(!measureOn){
    if(!hit)return;
    const u=hit.object.userData;
-   if(u.mirror){window.cfBook(12);e.stopImmediatePropagation()}else if(u.appliance!==undefined&&electro.pick(u.appliance))e.stopImmediatePropagation();else if(u.elIndex&&pickLamp(u.elIndex[hit.face.a],labels[8][u.elIndex[hit.face.a]],hit.point))e.stopImmediatePropagation();else if(u.devices){electro.device(u.devices[hit.instanceId]);e.stopImmediatePropagation()}
+   if(u.audio){audioInfo(u.audio);e.stopImmediatePropagation()}else if(u.mirror){window.cfBook(12);e.stopImmediatePropagation()}else if(u.appliance!==undefined&&electro.pick(u.appliance))e.stopImmediatePropagation();else if(u.elIndex&&pickLamp(u.elIndex[hit.face.a],labels[8][u.elIndex[hit.face.a]],hit.point))e.stopImmediatePropagation();else if(u.devices){electro.device(u.devices[hit.instanceId]);e.stopImmediatePropagation()}
    else if(u.elIndex&&electro.pick(u.elIndex[hit.face.a]))e.stopImmediatePropagation();
    return
  }
@@ -385,7 +385,7 @@ function make(g,b){
    for(let h=0;h<n*3;h+=3){
     const X=q[h]*s+x,Y=q[h+1]*t+y,Z=q[h+2]*u+z;
     for(let l=0;l<12;l+=4)pos[k++]=a[l]*X+a[l+1]*Y+a[l+2]*Z+a[l+3];
-    if(shift){pos[k-3]+=shift[0];pos[k-1]+=shift[2]}if(shelf)pos[k-1]-=.05;if(side)pos[k-1]=.312+(pos[k-1]-.312)*(.572/.622);color[k-3]=base.r*255;color[k-2]=base.g*255;color[k-1]=base.b*255
+    if(shift){pos[k-3]+=shift[0];pos[k-2]+=shift[1];pos[k-1]+=shift[2]}if(shelf)pos[k-1]-=.05;if(side)pos[k-1]=.312+(pos[k-1]-.312)*(.572/.622);color[k-3]=base.r*255;color[k-2]=base.g*255;color[k-1]=base.b*255
    }
    if(g===8&&name==='Teil'){
     let lo=Infinity,hi=-Infinity;for(let t=start;t<k/3;t++){lo=Math.min(lo,pos[3*t+2]);hi=Math.max(hi,pos[3*t+2])}
@@ -438,12 +438,15 @@ async function init(){
  }catch(e){console.warn(e);$('murals').disabled=true;say('Wandbilder konnten nicht geladen werden')}
  labels=JSON.parse(new TextDecoder().decode(await read('labels')));
  await Promise.all([0,4,5,6,7,8,9,10,11,12,13,14,15].map(async g=>{make(g,await read('cf'+g));document.querySelector('progress').value++}));
- window.addEventListener('bookopen',stop);reflectScene=install(scene);pickLamp=lightingPanel($('lamps'),stop);
+ window.addEventListener('bookopen',stop);audioInfo=window.makeAudio(T,scene,null,null,()=>{dirty=true});
+ $('cross').onclick=()=>{stop();window.sectionList(x,y,back)};
+ reflectScene=install(scene);pickLamp=lightingPanel($('lamps'),stop);
  locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2]);
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;
  electro=electrical({scene,canvas:world,cam,walk:true,draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>viewDetector({pos,btn:{title:d.id+' · '+d.title}})});
- miniMap();spawn(back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:back==='wellness'?7:0);input();if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
+ const cutRoom=[0,4,4,3,3,2,2,2,2,2,18,27,17,17,16,12,13,28,15,14,22,11,11,5,11,11,6,6,9,10,10,0,0,22,22,22,22,0,20,20,23,21,21,23,23,23,23,23,22];
+ miniMap();spawn(/^S([1-9]|[1-3]\d|4[0-8])$/.test(back)?cutRoom[+back.slice(1)]:back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:back==='wellness'?7:0);input();if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
  $('wait').hidden=true;requestAnimationFrame(loop)
 }
 init().catch(e=>{console.error(e);$('loading').textContent='Rundgang konnte nicht starten. Bitte WebGL 2 und Internetverbindung prüfen.'})

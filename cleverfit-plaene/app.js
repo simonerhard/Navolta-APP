@@ -35,7 +35,7 @@ function draw(){
  cx=clamp(cx,a,1-a);cy=clamp(cy,b,1-b);
  Object.assign(plan.style,{width:w+'px',height:h+'px',left:(W/2-cx*w)+'px',top:(H/2-cy*h)+'px'});
  $('level').textContent=Math.round(z*100)+'%';
- drawRoute();
+ drawRoute();window.audioLayer?.();
  if(window.drawLights)window.drawLights();
  if(key==='map'){
  let size=clamp(w/77,8,37);

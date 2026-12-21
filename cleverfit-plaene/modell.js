@@ -1,4 +1,4 @@
-import {install,shifts} from './ausbau.js';let reflectScene;
+import {install,shifts} from './ausbau.js';let reflectScene,audioInfo;
 import {electrical} from './elektro.js';let electro;
 import * as T from './three.js';
 import {OrbitControls} from './orbit.js';
@@ -38,7 +38,7 @@ function make(g,b){
    for(let h=0;h<n*3;h+=3){
     const X=q[h]*s+x,Y=q[h+1]*t+y,Z=q[h+2]*u+z;
     for(let l=0;l<12;l+=4)pos[k++]=a[l]*X+a[l+1]*Y+a[l+2]*Z+a[l+3];
-    if(shift){pos[k-3]+=shift[0];pos[k-1]+=shift[2]}if(shelf)pos[k-1]-=.05;if(side)pos[k-1]=.312+(pos[k-1]-.312)*(.572/.622);color[k-3]=base.r*255;color[k-2]=base.g*255;color[k-1]=base.b*255
+    if(shift){pos[k-3]+=shift[0];pos[k-2]+=shift[1];pos[k-1]+=shift[2]}if(shelf)pos[k-1]-=.05;if(side)pos[k-1]=.312+(pos[k-1]-.312)*(.572/.622);color[k-3]=base.r*255;color[k-2]=base.g*255;color[k-1]=base.b*255
    }
   }
  }
@@ -58,8 +58,9 @@ function height(){
 }
 function tap(e){
  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
- const hit=ray.intersectObjects(meshes.filter(o=>o.parent.visible),false).find(h=>h.point.z<=cut.constant);
+ const hits=ray.intersectObjects(meshes.filter(o=>o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant);const hit=hits.find(h=>h.object.isSprite)||hits[0];
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
+ if(!measure&&hit.object.userData.audio){audioInfo(hit.object.userData.audio);return}
  const {g,ends}=hit.object.userData,raw=hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)],part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
  if(!measure&&hit.object.userData.mirror){window.cfBook(12);return}
  if(!measure&&g===8&&electro?.pick(hit.object.userData.appliance??ends.findIndex(i=>i>hit.faceIndex)))return;
@@ -127,7 +128,7 @@ async function init(){
  const y=side===1?12.738:21.891;
  controls.target.set(42.918,y,1.43);camera.position.set(42.56,y-1.63*side,1.57);controls.update();draw()
  };
- ready=true;load.hidden=true;initLinks();if(id==='fwlp')electro.fw();draw()
+ audioInfo=window.makeAudio(T,scene,meshes,cut,()=>{if(el('audioBtn').getAttribute('aria-pressed')==='true')electro.close();draw()});ready=true;load.hidden=true;initLinks();if(id==='fwlp')electro.fw();draw()
 }
 let kind='',num=0;
 const cuts=Array.from({length:48},(_,i)=>points.filter(p=>p[0]===i+1).map(([,x,y])=>v(x/40-8.3,59.8-y/40,2.1)));

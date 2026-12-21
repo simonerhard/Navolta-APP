@@ -14,13 +14,14 @@ pre{font:inherit;line-height:1.62;white-space:pre-wrap;overflow-wrap:anywhere}
 h2{font-size:21px;margin:5px 0 12px}small{color:#42687d}footer{justify-content:space-between;background:#e1edf4;color:#15374b}footer button{font-size:14px}
 </style><dialog aria-label="Elektrohandbuch"><header><strong>Elektrohandbuch · Clever Fit 2026</strong><button id="close">Schliessen</button></header>
 <nav><input type="search" placeholder="Suche, z. B. Föhntisch" aria-label="Handbuch durchsuchen"><select aria-label="Kapitel"></select></nav>
-<article><small id="page"></small><h2></h2><pre></pre><small>PEZAG · Druckdatum 24.02.2026 · Textauszug ohne Abbildungen und Schaltbilder. Tabellen wurden für die App umformatiert. Projektspezifische Angaben im Basler Plan prüfen.</small></article>
+<article><small id="page"></small><h2></h2><a id="illustrated" target="_blank" rel="noopener">PDF mit Abbildungen</a> · <a href="Elektrohandbuch-2026.pdf" download>App-PDF herunterladen</a><pre></pre><small>PEZAG · Druckdatum 24.02.2026 · Textauszug ohne Abbildungen und Schaltbilder. Tabellen wurden für die App umformatiert. Projektspezifische Angaben im Basler Plan prüfen.</small></article>
 <footer><button id="prev">← Zurück</button><span></span><button id="next">Weiter →</button></footer></dialog>`;
 const q=s=>root.querySelector(s),d=q('dialog'),sel=q('select'),input=q('input'),norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
 function show(){
  let i=sel.selectedIndex,k=Number(sel.value),r=i<0?null:pages[k];
  q('#prev').disabled=i<=0;q('#next').disabled=i<0||i>=sel.length-1;
  q('span').textContent=sel.length+' '+(input.value?'Treffer':'Seiten');
+ q('#illustrated').href='Elektrohandbuch-2026.pdf#page='+(r?k+1:1);
  q('#page').textContent=r?'SEITE '+(k+1)+'  /  53':'';
  q('h2').textContent=r?r[0]:'Keine Treffer';q('pre').textContent=r?r[1]:'Suchbegriff ändern oder löschen.';
  q('article').scrollTop=0
