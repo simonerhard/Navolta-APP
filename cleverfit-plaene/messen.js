@@ -2,6 +2,9 @@ import * as T from './three.js';
 import {items} from './elektropunkte.js';
 const all=window.cfAnchors.map(([type,id,x,y,z,i])=>({id,type,i,p:new T.Vector3(x,y,z)})),index=new Map(all.map(d=>[d.i,d]));
 for(const d of items)if(d.k==='SD'&&d.mesh)for(const i of d.mesh)index.set(i,index.get(d.mesh[0]));
+const electricalCenters=new Map();
+for(const d of items)if(d.xyz&&['PIR','S','RJ','HFM','BM','SG','A'].includes(d.k))
+ for(const i of d.mesh||[])electricalCenters.set(i,d);
 const fmt=n=>n.toFixed(2).replace('.',',')+' m ('+Math.round(n*100)+' cm)';
 const mode=document.createElement('select');
 mode.innerHTML='<option value="auto">Auto</option><option value="h">Horizontal</option><option value="v">Vertikal</option>';
@@ -12,6 +15,10 @@ else{document.getElementById('clear').before(mode);mode.hidden=true}
 function target(hit,g,i,name){
  const p=hit.point.clone(),u=hit.object.userData;
  let a=u.anchor||((g===8||u.appliance!==undefined)&&index.get(u.appliance??i));
+ if(walk&&(g===8||u.appliance!==undefined)){
+  const device=electricalCenters.get(u.appliance??i);
+  if(device)return {p:new T.Vector3(...device.xyz),name:device.id}
+ }
  if(!a&&(g===8||u.appliance!==undefined)){
   let r=.21;for(const d of all){const t=d.p.distanceTo(p);if(t<r){r=t;a=d}}
  }

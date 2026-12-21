@@ -23,7 +23,10 @@ function readSurface(e){
  if(measureOn)e.stopImmediatePropagation();
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
  const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),cam);
- const hits=ray.intersectObjects(scene.children.filter(o=>o.visible&&o!==marks),true);
+ // Three.js also raycasts hidden descendants. Only pass visible surfaces.
+ const surfaces=[];
+ scene.traverseVisible(o=>{if(o.isMesh&&o.parent!==marks&&!o.userData.decor)surfaces.push(o)});
+ const hits=ray.intersectObjects(surfaces,false);
  const hit=hits.find(({object:o,point:p})=>!o.userData.decor&&!(o.userData.bim&&p.z>.1&&p.z<(p.y<2.4?2.64:p.x>51?2.78:2.15)&&maskPixels[4*(Math.floor(p.y*24)*1296+Math.floor(p.x*24))]>127));
  if(!measureOn){
    if(!hit)return;
@@ -203,7 +206,7 @@ const back=location.hash.slice(1);if(/^(map|technik|cardio|training|kursraum|pow
 let timer;
 function say(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2000)}
 locations.push(['Wandbild · Training',30.62,14.66,Math.PI/2],['Wandbild · Cardio',6.30,24.4,-2.46],['Wandbilder · Lounge',45.2,3.96,0]);
-function free(a,b){if(a>34.74&&a<37.00&&b>=19.65&&b<20.07)return false;if(inLounge(a,b))return false;
+function free(a,b){if(a>34.74&&a<37.00&&b>=19.65&&b<20.07)return false;if(gear.group.visible&&inLounge(a,b))return false;
  if(a<.1||a>=54||b<0||b>=46||data[4*(Math.floor(b*24)*1296+Math.floor(a*24))]<59)return false;
  if(entries.some(d=>(!d.open||d.amount<.8)&&atDoor(d,a,b)))return false;
  if(gear.group.visible)for(const q of gear.boxes){const dx=a-q.x,dy=b-q.y;if(Math.abs(dx*q.c+dy*q.s)<q.w+.22&&Math.abs(dy*q.c-dx*q.s)<q.h+.22)return false}
@@ -254,7 +257,32 @@ function input(){
  map.onclick=e=>{const r=map.getBoundingClientRect();if(jump(54*(e.clientX-r.left)/r.width,46-46*(e.clientY-r.top)/r.height,yaw))$('place').value=''};
  $('settings').onclick=$('done').onclick=()=>{stop();$('panel').hidden=!$('panel').hidden};
  $('eye').oninput=e=>{$('metres').textContent=Number(e.target.value).toFixed(2).replace('.',',')+' m';dirty=true};
- $('gear').onchange=e=>{gear.group.visible=e.target.checked;gl.shadowMap.needsUpdate=true;if(!free(x,y))spawn(0);miniMap();$('state').textContent=e.target.checked?'Basel · Geräte G-002':'Trainingsgeräte ausgeblendet';dirty=true};
+ const switches=document.querySelectorAll('.toggleEquipment');
+ function showEquipment(on){
+  gear.group.visible=equipmentLayer.visible=$('gear').checked=on;
+  for(const button of switches){
+   button.setAttribute('aria-pressed',String(on));
+   button.textContent=on?'Geräte ✓':'Geräte aus';
+   button.title='Geräte und Möbel '+(on?'ausblenden':'einblenden');
+   button.setAttribute('aria-label',button.title)
+  }
+  for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+on;
+  if(on&&!free(x,y)){
+   // When standing inside a hidden machine, step to the nearest free position.
+   let moved=false;
+   for(let r=.08;r<=4&&!moved;r+=.08)for(let j=0;j<64;j++){
+    const a=x+r*Math.cos(j*Math.PI/32),b=y+r*Math.sin(j*Math.PI/32);
+    if(free(a,b)){x=a;y=b;moved=true;break}
+   }
+   if(!moved)spawn(0)
+  }
+  gl.shadowMap.needsUpdate=true;miniMap();
+  $('state').textContent=on?'Basel · Geräte und Möbel':'Geräte und Möbel ausgeblendet';
+  dirty=true
+ }
+ for(const button of switches)button.onclick=()=>showEquipment(!gear.group.visible);
+ $('gear').onchange=e=>showEquipment(e.target.checked);
+ showEquipment(true);
  $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{say('Vollbild in diesem Browser nicht verfügbar')}};
  if(!document.fullscreenEnabled)$('full').hidden=true;
  if(matchMedia('(pointer:coarse)').matches||innerWidth<700)$('hint').firstChild.textContent='Links gehen · Im Bild umsehen';
@@ -312,7 +340,7 @@ function finish(g,name){
 function material(){
  const m=new T.MeshStandardMaterial({flatShading:true,vertexColors:true,roughness:.68,side:T.DoubleSide});
  m.onBeforeCompile=s=>{
- s.uniforms.doors={value:doors};s.uniforms.lightWalk={value:texture};s.uniforms.furn={value:shadow};s.uniforms.showGear={value:1};m.userData.shader=s;
+ s.uniforms.doors={value:doors};s.uniforms.lightWalk={value:texture};s.uniforms.furn={value:shadow};s.uniforms.showGear={value:+gear.group.visible};m.userData.shader=s;
  s.vertexShader='attribute float kind; varying float k; varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=position;k=kind;');
  s.fragmentShader=`varying float k; varying vec3 wp; uniform sampler2D doors; uniform sampler2D lightWalk; uniform sampler2D furn; uniform float showGear;
  float grain(vec2 p){vec3 t=fract(vec3(p.xyx)*.1031);t+=dot(t,t.yzx+33.33);return fract((t.x+t.y)*t.z);}
@@ -350,7 +378,7 @@ function material(){
  };
  return m
 }
-const mats=[];
+const mats=[],equipmentLayer=new T.Group();
 function make(g,b){
  const head=new Uint32Array(b,0,2),pos=new Float32Array(head[0]*3),idx=new Uint32Array(head[1]*3),color=new Uint8Array(pos.length),ends=[];
  let j=8,k=0,m=0;const types=new Float32Array(head[0]),glass=[],elIndex=g===8?new Uint16Array(head[0]):null;
@@ -383,30 +411,31 @@ function make(g,b){
   }
  }
  if(k!==pos.length||m!==idx.length||ends.length!==labels[g].length)throw Error('Modellprüfung '+g);
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(color,3,true));geo.setIndex(new T.BufferAttribute(idx,1));finishRoom(g,geo,ends,scene,null,null);
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(color,3,true));geo.setIndex(new T.BufferAttribute(idx,1));finishRoom(g,geo,ends,scene,g===11?equipmentLayer:null,null);
 
  geo.setAttribute('kind',new T.BufferAttribute(types,1));
  const mat=material();if(g===10){mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-3}mats.push(mat);// Give the camera smaller batches to cull behind the visitor.
  const tiles=new Map();
  for(let a=0;a<idx.length;a+=3){
   const ii=idx[a]*3;
-  const cell=idx.length<40000?0:Math.floor(pos[ii]/8)+100*Math.floor(pos[ii+1]/8);
+  // Keep electrical inserts from the furniture model pickable.
+  const cell=g===11&&a>=ends[4048]*3&&a<ends[4049]*3&&labels[g][4049].includes('Janus')?'socket':idx.length<40000?0:Math.floor(pos[ii]/8)+100*Math.floor(pos[ii+1]/8);
   if(!tiles.has(cell))tiles.set(cell,[]);
   tiles.get(cell).push(idx[a],idx[a+1],idx[a+2])
  }
- for(const indices of tiles.values()){
+ for(const [key,indices] of tiles){
   const tile=new T.BufferGeometry();
   for(const [name,attr] of Object.entries(geo.attributes))tile.setAttribute(name,attr);
   tile.setIndex(indices);
   const box=new T.Box3(),pt=new T.Vector3();
   for(const i of indices)box.expandByPoint(pt.fromArray(pos,i*3));
   tile.boundingSphere=box.getBoundingSphere(new T.Sphere());
-  const obj=new T.Mesh(tile,mat);if(g===6)oldAV.push(obj);obj.userData.g=g;obj.userData.bim=true;obj.userData.elIndex=elIndex;obj.receiveShadow=true;scene.add(obj)
+  const obj=new T.Mesh(tile,mat);if(g===6)oldAV.push(obj);obj.userData.g=g;obj.userData.bim=true;obj.userData.elIndex=elIndex;obj.receiveShadow=true;(g===11&&key!=="socket"?equipmentLayer:scene).add(obj)
  }
  if(glass.length){const panes=new T.BufferGeometry();panes.setAttribute('position',geo.attributes.position);panes.setIndex(glass);
  const glassMat=new T.MeshBasicMaterial({color:0x8cc4db,transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide});
  glassMat.onBeforeCompile=s=>{s.uniforms.doors={value:doors};s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=position;');s.fragmentShader='varying vec3 wp;uniform sampler2D doors;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(wp.z>.10&&wp.z<(wp.y<2.4?2.64:wp.x>51.0?2.78:2.15)&&texture2D(doors,wp.xy/vec2(54.,46.)).r>.5)discard;')};
- const glassObj=new T.Mesh(panes,glassMat);glassObj.userData.bim=true;scene.add(glassObj)}
+ const glassObj=new T.Mesh(panes,glassMat);glassObj.userData.bim=true;(g===11?equipmentLayer:scene).add(glassObj)}
 }
 async function init(){
  gl=new T.WebGLRenderer({canvas:world,antialias:true});gl.toneMapping=T.NeutralToneMapping;gl.toneMappingExposure=1.55;cam.up.set(0,0,1);size();gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap;gl.shadowMap.autoUpdate=false;gl.shadowMap.needsUpdate=true;
@@ -415,7 +444,7 @@ async function init(){
  for(const [x,y,z,l,c] of [[-6,-9,8,1.85,0xfff1dc],[4,6,3,.99,0xdbeafa]]){const d=new T.DirectionalLight(c,l);d.position.set(x+26,y+23,z+32);d.target.position.set(26,23,0);scene.add(d,d.target);if(x<0){d.castShadow=true;d.shadow.mapSize.set(2048,2048);Object.assign(d.shadow.camera,{left:-33,right:33,top:33,bottom:-33,near:.5,far:75});d.shadow.camera.updateProjectionMatrix();d.shadow.normalBias=.025;d.shadow.bias=-.0004}}
  const img=new Image();img.src='raum.png';await img.decode();floorMap.width=1296;floorMap.height=1104;
  const p=floorMap.getContext('2d');p.drawImage(img,0,0);data=p.getImageData(0,0,1296,1104).data;texture=new T.CanvasTexture(floorMap);texture.flipY=false;
- stations(scene,null,null,null,()=>{dirty=true});furnish(scene);gear=equipment(T,scene);const sh=document.createElement('canvas');sh.width=1296;sh.height=1104;const sc=sh.getContext('2d');sc.fillStyle='white';sc.fillRect(0,0,1296,1104);
+ scene.add(equipmentLayer);stations(equipmentLayer,null,null,null,()=>{dirty=true});furnish(equipmentLayer);gear=equipment(T,scene);const sh=document.createElement('canvas');sh.width=1296;sh.height=1104;const sc=sh.getContext('2d');sc.fillStyle='white';sc.fillRect(0,0,1296,1104);
  for(const q of gear.boxes){sc.save();sc.translate(q.x*24,q.y*24);sc.rotate(Math.atan2(q.s,q.c));sc.filter='blur(6px)';sc.fillStyle='#555';sc.fillRect(-q.w*24,-q.h*24,q.w*48,q.h*48);sc.restore()}
  shadow=new T.CanvasTexture(sh);shadow.flipY=false;
  doors=await new T.TextureLoader().loadAsync('tueren.png');doors.flipY=false;doors.magFilter=doors.minFilter=T.NearestFilter;doors.generateMipmaps=false;
@@ -458,7 +487,7 @@ async function init(){
  dim=ruler(marks,$('reading'),cam,()=>{dirty=true});emergency(scene,null,null,()=>{dirty=true});courseInfo=course({scene,original:oldAV,move:visit,stop,draw:()=>{dirty=true}});
  if(back==='training')spawn(30);if(back==='cardio')spawn(20);
  if(back==='kursraum')visit('front');
- if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
+ if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();
  if(back==='PIR1'){$('back').href='modell.html#PIR1';electro.kitchenPIR()}$('wait').hidden=true;requestAnimationFrame(loop)
 }
 init().catch(e=>{console.error(e);$('loading').textContent='Rundgang konnte nicht starten. Bitte WebGL 2 und Internetverbindung prüfen.'})

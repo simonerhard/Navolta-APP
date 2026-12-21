@@ -165,7 +165,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   const w=canvas.clientWidth,h=canvas.clientHeight;
   dimension(w,h);const used=[],a=[];
   for(const o of shown){
-   const {p,btn,d}=o;btn.hidden=true;if(selected?.mesh&&d!==selected)continue;
+   const {p,btn,d}=o;btn.hidden=true;if(walk&&d.k==='DEV'&&!$('gear').checked)continue;if(selected?.mesh&&d!==selected)continue;
    const r=p.distanceTo(cam.position),s=p.clone().project(cam);
    if(o.symbol)o.symbol.visible=walk?r<12||d===selected:p.z<=limit();
    if(s.z>1||s.z< -1||Math.abs(s.x)>.996||Math.abs(s.y)>.99||walk&&r>12&&selected!==d||!walk&&p.z>limit())continue;
