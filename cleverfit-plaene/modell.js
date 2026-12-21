@@ -1,3 +1,4 @@
+import {navigation} from './details.js';let detailNav;
 import {install,shifts,finishRoom,kitchenView} from './ausbau.js';let reflectScene,audioInfo;
 import {electrical} from './elektro.js';let electro;
 import * as T from './three.js';
@@ -14,7 +15,7 @@ let gl,controls,labels,ready=false,measure=false,pts=[],markers=new T.Group(),fr
 const v=(...a)=>new T.Vector3(...a),cut=new T.Plane(v(0,0,-1),100);
 function draw(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;reflectScene?.(gl,camera);gl.render(scene,camera);paintLinks();electro?.paint()})}
 function size(){let w=canvas.clientWidth,h=canvas.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();gl.setSize(w,h,false);draw()}
-function fit(top=false){
+function fit(top=false){if(ready){el('furniture').hidden=true;electro.close()}detailNav?.reset();if(ready)kitchenView(false);
  const center=v(26,22,1.6),d=Math.max(31,34/Math.min(camera.aspect,1.5))/Math.tan(camera.fov*Math.PI/360);
  controls.target.copy(center);camera.position.copy(center).addScaledVector(top?v(0,-.0001,1):v(.28,-.76,1.1).normalize(),d);
  controls.update();draw()
@@ -122,15 +123,18 @@ async function init(){
  }
  electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&groups[8].visible,stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);const a=(d.normal??d.face?.[3])*Math.PI/2;camera.position.copy(p).add(Number.isFinite(a)&&d.face?.[3]!==4?v(1.28*Math.sin(a),-1.28*Math.cos(a),.32):d.ceiling?v(.5,-1,-1.25):v(.55,-1.05,2.65));controls.update();draw()}});
  reflectScene=install(scene,groups,meshes,cut);
- el('vanity').onchange=e=>{
- const side=+e.target.value;if(!side)return;
- e.target.value='0';activate('');electro.close();el('mode').selectedIndex=4;visibility(presets[4]);el('cut').value=6;height();
- kitchenView(side===3);
- if(side>1){controls.target.set(35.94,22.2,1.14);camera.position.set(35.94,25.21,1.52);controls.update();draw();return}
- const y=side===1?12.738:21.891;
- controls.target.set(42.918,y,1.43);camera.position.set(42.56,y-1.63*side,1.57);controls.update();draw()
- };
- audioInfo=window.makeAudio(T,scene,meshes,cut,()=>{if(el('audioBtn').getAttribute('aria-pressed')==='true')electro.close();draw()});ready=true;load.hidden=true;initLinks();if(id==='fwlp')electro.fw();draw()
+ detailNav=navigation(el('vanity'),false,([x,y,z,u,w,h],title,s)=>{
+  activate('');electro.close();el('mode').selectedIndex=4;visibility(presets[4]);el('cut').value=6;height();
+  kitchenView(title.includes('ohne Fronten'));
+  controls.target.set(u,w,h);camera.position.set(x,y,z);controls.update();
+  electro.section(s);
+  const furniture=el('furniture');
+  furniture.hidden=![3,4,5,10,26,28,32,38,40].includes(s);
+  furniture.textContent='Möbel aus';
+  furniture.onclick=()=>{groups[11].visible=boxes[11].checked=!groups[11].visible;furniture.textContent=groups[11].visible?'Möbel aus':'Möbel ein';draw()};
+  el('status').textContent='S'+s+' · '+title+(s===47?' · Symbolzuordnung offen':'');draw()
+ });
+  audioInfo=window.makeAudio(T,scene,meshes,cut,()=>{if(el('audioBtn').getAttribute('aria-pressed')==='true')electro.close();draw()});ready=true;load.hidden=true;initLinks();if(id==='fwlp')electro.fw();draw()
 }
 let kind='',num=0;
 const cuts=Array.from({length:48},(_,i)=>points.filter(p=>p[0]===i+1).map(([,x,y])=>v(x/40-8.3,59.8-y/40,2.1)));
@@ -142,11 +146,11 @@ const lighting=licht.map(([l,t,r,b],i)=>{
 });
 function code(i){return kind==='cut'?'S'+i:i>21?'Sol '+(i-21):'L'+i}
 function activate(type,n=0,focus=true){
- kind=type;num=n;resetMeasure();el('layers').hidden=true;
+ if(type){el("furniture").hidden=true;detailNav?.reset();electro?.close();kitchenView(false)}kind=type;num=n;resetMeasure();el('layers').hidden=true;
  el('cuts').classList.toggle('active',kind==='cut');el('lights').classList.toggle('active',kind==='light');
  const sel=el('choose'),isCut=kind==='cut',lines=isCut?cuts:lighting;
  sel.hidden=el('off').hidden=!kind;
- el('planGo').hidden=!n;el('partGo').hidden=isCut||!n;
+ el('jumpCut').hidden=!isCut||!n;el('planGo').hidden=!n;el('partGo').hidden=isCut||!n;
  el('planGo').textContent=isCut?'Schnitt öffnen':'Lichtplan';
  if(!kind){el('status').textContent='Drehen · Zoomen · Bauteil antippen';return}
  sel.replaceChildren(new Option('Übersicht · '+(isCut?'48 Schnitte':'23 Bereiche'),'0'));
@@ -196,13 +200,15 @@ function go(type){
 }
 function initLinks(){
  el('cuts').onclick=()=>activate('cut');el('lights').onclick=()=>activate('light');
+ const furniture=document.createElement('button');furniture.id='furniture';furniture.hidden=true;el('off').before(furniture);
+ const jump=document.createElement('button');jump.id='jumpCut';jump.textContent='Zur Detailansicht';jump.hidden=true;el('planGo').before(jump);jump.onclick=()=>detailNav.show(num-1);
  el('off').onclick=()=>activate('');el('choose').onchange=e=>activate(kind,+e.target.value);
  el('planGo').onclick=()=>go(kind);el('partGo').onclick=()=>go('parts');
  el('overlay').onclick=e=>{const g=e.target.closest('g');if(g){const n=+g.dataset.n;if(n===num)go(kind);else activate(kind,n)}};
  const match=id.match(/^([SL])(\d+)$/);
  if(match&&+match[2]>0&&+match[2]<=(match[1]==='S'?48:23)){
   let saved=false;try{saved=!!localStorage.getItem(store)}catch{}
-  activate(match[1]==='S'?'cut':'light',+match[2],!saved)
+  if(match[1]==='S'&&!saved)detailNav.show(+match[2]-1);else activate(match[1]==='S'?'cut':'light',+match[2],!saved)
  }else if(id==='light')activate('light',0,false);else if(id==='cuts')activate('cut')
 }
 

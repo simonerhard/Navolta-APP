@@ -171,7 +171,9 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
  }
  for(const d of items)d.xy=d.xyz;
  refresh();
- return {paint,open,fw:()=>{cat='FW';enabled=true;refresh()},close:()=>$('epClose').click(),pick:i=>open(index.get(i)),fire:()=>{open(items[0]);selected=null;refresh()},device:q=>{
+ return {paint,open,section:n=>{
+   selected=null;cat='CUT';search.value='S'+n;enabled=true;box.hidden=true;toggle.textContent='Elektro ✓';refresh()
+  },fw:()=>{cat='FW';enabled=true;refresh()},close:()=>$('epClose').click(),pick:i=>open(index.get(i)),fire:()=>{open(items[0]);selected=null;refresh()},device:q=>{
   if(q.device)return open(q.device);const title=q.name,run=title==='Laufband',bike=title==='Velo';
   return open({id:'Gerät',k:'DEV',title,room:'Beispielgerät · Position vereinfacht',xy:[q.x,q.y],f:run?'47F5 47F7 48F1':bike&&q.y>21?'48F3':'',note:run?'Gerätenummer im Modell offen. Abgänge nach Laufbandnummer gemäss Schema.':bike&&q.y>21?'Verbrauchergruppe laut Schema. Anschluss des einzelnen Velos offen.':'Kein einzelner elektrischer Anschluss für dieses Beispielgerät belegt.'})
  }}
