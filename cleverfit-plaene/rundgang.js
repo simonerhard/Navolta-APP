@@ -249,11 +249,17 @@ function drawMap(){
  ctx.clearRect(0,0,432,368);ctx.drawImage(mini,0,0);for(const d of entries){ctx.fillStyle=d.open?"#00846c":"#bf452b";ctx.fillRect(d.a*8-(d.vertical?1.5:4),368-d.b*8-(d.vertical?4:1.5),d.vertical?3:8,d.vertical?8:3)}ctx.save();ctx.translate(x*8,368-y*8);ctx.rotate(yaw);ctx.fillStyle='#008dd877';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,68,-2.16,-.98);ctx.fill();ctx.fillStyle='#0069a2';ctx.strokeStyle='white';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-20);ctx.lineTo(12,10);ctx.lineTo(0,6);ctx.lineTo(-12,10);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
 }
 function size(){cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<.87?83:cam.aspect>2?56:69;cam.updateProjectionMatrix();gl.setPixelRatio(Math.min(devicePixelRatio,1.45,Math.sqrt(2100000/(innerWidth*innerHeight))));gl.setSize(innerWidth,innerHeight,false);dirty=true}
-function stop(){keys.clear();fx=fy=joyX=joyY=0;$('knob').style.transform='none';dirty=true}
+let sprintToggle=false;
+const sprinting=()=>sprintToggle||keys.has('ShiftLeft')||keys.has('ShiftRight');
+function showSprint(){$('sprint').setAttribute('aria-pressed',String(sprinting()))}
+function stop(){keys.clear();sprintToggle=false;showSprint();fx=fy=joyX=joyY=0;$('knob').style.transform='none';dirty=true}
 function input(){
  addEventListener('resize',size);addEventListener('blur',stop);document.addEventListener('visibilitychange',stop);
+ $('sprint').onclick=()=>{sprintToggle=!sprintToggle;showSprint();$('sprint').blur()};
+ $('slow').onchange=()=>{sprintToggle=false;showSprint()};
+ addEventListener('keydown',e=>{if(!$('dispo').open&&$('panel').hidden&&!e.repeat&&(e.code==='ShiftLeft'||e.code==='ShiftRight')){keys.add(e.code);showSprint()}});
  addEventListener('keydown',e=>{if(!$('dispo').open&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&$('panel').hidden&&['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();keys.add(e.code)}});
- addEventListener('keyup',e=>keys.delete(e.code))
+ addEventListener('keyup',e=>{keys.delete(e.code);if(e.key==='Shift')showSprint()})
  let drag=null,stick=null;
  world.onpointerdown=e=>{world.setPointerCapture(e.pointerId);drag=[e.pointerId,e.clientX,e.clientY];$('panel').hidden=true};
  world.onpointermove=e=>{if(drag&&e.pointerId===drag[0]){const s=2.3/Math.max(400,Math.min(innerHeight,innerWidth));yaw-=(e.clientX-drag[1])*s;pitch=T.MathUtils.clamp(pitch+(e.clientY-drag[2])*s,-1.36,1.36);drag=[drag[0],e.clientX,e.clientY];dirty=true}};
@@ -277,13 +283,13 @@ function loop(now){
  const key=(a,b)=>Number(keys.has(a)||keys.has(b));
  const turn=key('KeyE')-key('KeyQ');if(turn){yaw+=turn*dt*1.6;dirty=true}
  let f=key('KeyW','ArrowUp')-key('KeyS','ArrowDown')+joyY,r=key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')+joyX;
- const speed=($('slow').checked?.72:1.47)/Math.max(1,Math.hypot(f,r)),s=Math.sin(yaw),c=Math.cos(yaw),a=1-Math.exp(-dt*14);
+ const speed=(sprinting()?4.2:$('slow').checked?.72:1.47)/Math.max(1,Math.hypot(f,r)),s=Math.sin(yaw),c=Math.cos(yaw),a=1-Math.exp(-dt*14);
  fx+=((s*f+c*r)*speed-fx)*a;fy+=((c*f-s*r)*speed-fy)*a;
  if(Math.hypot(fx,fy)>.004){
   const ax=x,ay=y;
-  const steps=Math.ceil(dt/.022)||1;
+  const steps=Math.ceil(dt*Math.hypot(fx,fy)/.032)||1;
   for(let j=0;j<steps;j++){const u=fx*dt/steps,v=fy*dt/steps;if(free(x+u,y))x+=u;if(free(x,y+v))y+=v}
-  phase+=Math.hypot(x-ax,y-ay)*4.45;dirty=true
+  phase+=Math.hypot(x-ax,y-ay)*(sprinting()?2.35:4.45);dirty=true
  }
  moveDoors(dt);if(!dirty)return;dirty=false;
  if((fx||fy)&&Math.hypot(fx,fy)<.004){fx=fy=0}
