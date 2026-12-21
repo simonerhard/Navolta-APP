@@ -15,7 +15,7 @@ export function furnish(parent,cut,meshes){
   ctx.stroke()
  }
  oak.map=new T.CanvasTexture(canvas);oak.map.colorSpace=T.SRGBColorSpace;
- const cylinder=new T.CylinderGeometry(1,1,1,40),cube=new T.BoxGeometry(1,1,1),axis=v(0,1,0);
+ const cylinder=new T.CylinderGeometry(1,1,1,40),axis=v(0,1,0);
  function piece(geometry,m,center,scale,rotation,label){
   let batch=objects.get(geometry);if(!batch)objects.set(geometry,batch=new Map());
   if(!batch.has(m))batch.set(m,[]);
@@ -47,12 +47,6 @@ export function furnish(parent,cut,meshes){
    const cloth=i===0?red:grey;
    for(const g of [arc,cushion])piece(g,cloth,o,v(1,1,1),q,'Lounge · Stuhl')
   }
- }
- for(const y of [3.566,4.286,5.007]){
-  const x=47.436,label='Lounge · Sitzplatz';
-  obstacles.push([x,y,.325]);shadow(x,y,.5);
-  const box=(a,z,w,d,h,m,r=0)=>piece(cube,m,v(x+a,y,z),v(w,d,h),new T.Quaternion().setFromAxisAngle(v(0,1,0),r),label);
-  box(0,.168,.545,.54,.316,iron);box(-.035,.391,.529,.596,.143,grey);box(.226,.564,.108,.6,.55,grey,.11);
  }
  for(const [g,batches] of objects)for(const [m,transforms] of batches){
   const obj=new T.InstancedMesh(g,m,transforms.length);transforms.forEach(([matrix],i)=>obj.setMatrixAt(i,matrix));
