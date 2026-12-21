@@ -28,7 +28,15 @@ export function install(scene,groups,meshes,cut){
   const width=cv.width;
   rect(0,0,width,128,0,'#252b30');rect(3,3,width-6,122,7,'#b8bfc3');
   rect(5,5,width-10,117,6,'#eef2f3');
-  if(type==='switch'){rect(12,11,104,106,4,'#798086');rect(14,13,100,97,4,'white');rect(52,25,24,5,1,'#5e878d')}
+  if(type==='pair'){
+   rect(0,0,320,128,0,'#101319');rect(4,4,312,120,5,'#292d32');
+   rect(31,6,124,116,7,'#41444a');rect(164,6,124,116,7,'#393d42');
+   for(const y of [37,91]){
+    rect(47,y-24,91,48,21,'#20242b');
+    for(const [dx,dy] of [[-21,-6],[21,-6],[0,7]])rect(87+dx,y+dy-6,12,12,6,'#030508')
+   }
+   rect(206,44,40,40,20,'#61666b');rect(211,49,30,30,15,'#101318')
+  }else if(type==='switch'){rect(12,11,104,106,4,'#798086');rect(14,13,100,97,4,'white');rect(52,25,24,5,1,'#5e878d')}
   else if(type.startsWith('RJ')){
    for(const x of type==='RJ2'?[35,93]:[64]){
     rect(x-26,40,52,43,2,'#171b22');rect(x-10,81,20,7,1,'#171b22');

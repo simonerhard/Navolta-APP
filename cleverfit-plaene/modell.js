@@ -61,6 +61,7 @@ function tap(e){
  const hit=ray.intersectObjects(meshes.filter(o=>o.parent.visible),false).find(h=>h.point.z<=cut.constant);
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
  const {g,ends}=hit.object.userData,raw=hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)],part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
+ if(!measure&&hit.object.userData.mirror){window.cfBook(12);return}
  if(!measure&&g===8&&electro?.pick(hit.object.userData.appliance??ends.findIndex(i=>i>hit.faceIndex)))return;
  if(!measure&&g===8&&/^Stromschiene/i.test(raw)&&hit.point.z>2){
   const area=lighting.map((path,i)=>({n:i+1,d:new T.Box3().setFromPoints(path).distanceToPoint(hit.point)})).sort((a,b)=>a.d-b.d)[0];

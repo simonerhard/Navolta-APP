@@ -76,7 +76,10 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
  function details(d){
   selected=d;info.replaceChildren();box.scrollTop=0;
   const add=(tag,text,href)=>{const a=document.createElement(tag);a.textContent=text;if(href){a.href=href;a.target='_blank';a.rel='noopener'}info.append(a);return a};
-  add('h3',d.id+' · '+d.title);add('strong',d.room);if(d.section){add('p',d.h+' mm über Fertigboden'+(d.h===900?' · 1500 mm Achsabstand':''));add('a','Schnitt S'+d.section+' öffnen','S'+d.section+'.pdf')}
+  add('h3',d.id+' · '+d.title);add('strong',d.room);
+  const page=d.h===900?30:d.k==='RJ'?48:d.k==='SD'&&/T23/.test(d.title)?35:d.k==='PIR'?5:window.cfTopic(d.room+' '+d.title);
+  if(page>2){const b=add('button','Elektrohandbuch · S. '+page);b.onclick=()=>window.cfBook(page)}
+  if(d.h===900)add('p','Föhntisch · 2 × T13 und separater Föhnanschluss je Seite. Die Gruppenzuordnung der Föhne separat im Schema prüfen.');if(d.section){add('p',d.h+' mm über Fertigboden'+(d.h===900?' · 1500 mm Achsabstand':''));add('a','Schnitt S'+d.section+' öffnen','S'+d.section+'.pdf')}
   if(d.xyz){
    const [x,y,z]=d.xyz;
    add('p',(d.fw?'FWLP · ca. ':d.k==='DEV'?'Layout · ca. ':d.section?'Schnitt / Modell · ':'BIM · ')+'X '+fmt(x)+' / Y '+fmt(y)+(d.fw?' m · Höhe offen':d.k==='DEV'?' m · Layout, Höhe schematisch':' / Z '+fmt(z)+' m'));

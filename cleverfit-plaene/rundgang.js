@@ -38,7 +38,7 @@ function readSurface(e){
  if(!measureOn){
    if(!hit)return;
    const u=hit.object.userData;
-   if(u.appliance!==undefined&&electro.pick(u.appliance))e.stopImmediatePropagation();else if(u.elIndex&&pickLamp(u.elIndex[hit.face.a],labels[8][u.elIndex[hit.face.a]],hit.point))e.stopImmediatePropagation();else if(u.devices){electro.device(u.devices[hit.instanceId]);e.stopImmediatePropagation()}
+   if(u.mirror){window.cfBook(12);e.stopImmediatePropagation()}else if(u.appliance!==undefined&&electro.pick(u.appliance))e.stopImmediatePropagation();else if(u.elIndex&&pickLamp(u.elIndex[hit.face.a],labels[8][u.elIndex[hit.face.a]],hit.point))e.stopImmediatePropagation();else if(u.devices){electro.device(u.devices[hit.instanceId]);e.stopImmediatePropagation()}
    else if(u.elIndex&&electro.pick(u.elIndex[hit.face.a]))e.stopImmediatePropagation();
    return
  }
@@ -438,7 +438,7 @@ async function init(){
  }catch(e){console.warn(e);$('murals').disabled=true;say('Wandbilder konnten nicht geladen werden')}
  labels=JSON.parse(new TextDecoder().decode(await read('labels')));
  await Promise.all([0,4,5,6,7,8,9,10,11,12,13,14,15].map(async g=>{make(g,await read('cf'+g));document.querySelector('progress').value++}));
- reflectScene=install(scene);pickLamp=lightingPanel($('lamps'),stop);
+ window.addEventListener('bookopen',stop);reflectScene=install(scene);pickLamp=lightingPanel($('lamps'),stop);
  locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2]);
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;

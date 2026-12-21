@@ -4,7 +4,7 @@ const spots=new Set([12,13,14,15,16,17,18,19,20,21,22,54,55,56,57,58,59,60,61,62
 export function lightingPanel(button,stop){
  const dialog=document.createElement('dialog');
  dialog.style.cssText='width:min(380px,90vw);background:white;color:#12364a;border:0;border-radius:16px;padding:20px;box-shadow:0 12px 44px #0004;font:15px system-ui;max-height:82dvh;overflow:auto;margin:auto';
- dialog.innerHTML='<form method="dialog"><button style="float:right">Schliessen</button></form><strong>Beleuchtung</strong><p></p><select aria-label="Lichtbereich" style="width:100%;padding:10px;background:#eef6fa;color:#173547"></select><section></section><a target="_blank" rel="noopener" style="color:#006393">Stückliste öffnen</a> · <a href="stueckliste.pdf" download style="color:#006393">Original-PDF</a>';
+ dialog.innerHTML='<form method="dialog"><button style="float:right">Schliessen</button></form><strong>Beleuchtung</strong><p></p><select aria-label="Lichtbereich" style="width:100%;padding:10px;background:#eef6fa;color:#173547"></select><section></section><button id="lightBook">Handbuch · Beleuchtung</button><p></p><a target="_blank" rel="noopener" style="color:#006393">Stückliste öffnen</a> · <a href="stueckliste.pdf" download style="color:#006393">Original-PDF</a>';
  document.body.append(dialog);
  const select=dialog.querySelector('select'),box=dialog.querySelector('section'),hint=dialog.querySelector('p');
  select.add(new Option('Gesamtprojekt',-1));
@@ -19,6 +19,7 @@ export function lightingPanel(button,stop){
   const sum=document.createElement('h3');sum.textContent=total+' Leuchten '+(i<0?'insgesamt':'im Bereich');box.prepend(sum);
   dialog.querySelector('a').href='./#'+(i<0?'stueckliste':'parts'+(i+1))
  }
+ dialog.querySelector('#lightBook').onclick=()=>{const i=+select.value;window.cfBook(({10:15,11:15,12:14,17:18,18:20,19:18,20:20,21:16,22:16})[i]||5)};
  select.onchange=()=>{hint.textContent='Gemäss Stückliste';fill()};
  function show(i,msg){stop();select.value=i;hint.textContent=msg;fill();dialog.showModal()}
  button.onclick=()=>show(-1,'Bereich wählen oder im Rundgang direkt auf einen Spot oder eine Schiene tippen.');
