@@ -1,4 +1,4 @@
-import {install,shifts} from './ausbau.js';let reflectScene,audioInfo;
+import {install,shifts,finishRoom,kitchenView} from './ausbau.js';let reflectScene,audioInfo;
 import {electrical} from './elektro.js';let electro;
 import * as T from './three.js';
 import {OrbitControls} from './orbit.js';
@@ -43,7 +43,7 @@ function make(g,b){
   }
  }
  if(k!==pos.length||m!==idx.length||ends.length!==labels[g].length)throw Error('Modellprüfung '+g);
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(color,3,true));geo.setIndex(new T.BufferAttribute(idx,1));
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(color,3,true));geo.setIndex(new T.BufferAttribute(idx,1));finishRoom(g,geo,ends,scene,groups[g],cut);
  const obj=new T.Mesh(geo,new T.MeshStandardMaterial({flatShading:true,side:T.DoubleSide,vertexColors:true,roughness:.85,clippingPlanes:[cut]}));
  obj.userData={g,ends};meshes.push(obj);groups[g].add(obj)
 }
@@ -120,11 +120,13 @@ async function init(){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
  group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
- electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&groups[8].visible,stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);camera.position.copy(p).add(v(.55,-1.05,2.65));controls.update();draw()}});
+ electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&groups[8].visible,stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);const a=(d.normal??d.face?.[3])*Math.PI/2;camera.position.copy(p).add(Number.isFinite(a)&&d.face?.[3]!==4?v(1.28*Math.sin(a),-1.28*Math.cos(a),.32):d.ceiling?v(.5,-1,-1.25):v(.55,-1.05,2.65));controls.update();draw()}});
  reflectScene=install(scene,groups,meshes,cut);
  el('vanity').onchange=e=>{
  const side=+e.target.value;if(!side)return;
  e.target.value='0';activate('');electro.close();el('mode').selectedIndex=4;visibility(presets[4]);el('cut').value=6;height();
+ kitchenView(side===3);
+ if(side>1){controls.target.set(35.94,22.2,1.14);camera.position.set(35.94,25.21,1.52);controls.update();draw();return}
  const y=side===1?12.738:21.891;
  controls.target.set(42.918,y,1.43);camera.position.set(42.56,y-1.63*side,1.57);controls.update();draw()
  };

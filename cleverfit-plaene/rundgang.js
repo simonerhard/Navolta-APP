@@ -1,5 +1,5 @@
 import {lightingPanel} from './lichtwahl.js';let pickLamp;
-import {install,shifts} from './ausbau.js';let reflectScene,audioInfo;
+import {install,shifts,finishRoom,kitchenView} from './ausbau.js';let reflectScene,audioInfo;
 import {electrical} from './elektro.js';let electro;
 import {wallArt} from './wandbilder.js';
 import {parts} from './dispo.js';
@@ -59,7 +59,8 @@ function viewDetector(d){
   if(!free(u,v))continue;
   let clear=true;
   for(let f=.1;f<.94;f+=.08)if(!data[4*(Math.floor((v+(d.pos.y-v)*f)*24)*1296+Math.floor((u+(d.pos.x-u)*f)*24))]){clear=false;break}
-  const cost=(clear?0:5)+Math.abs(r-1.55)+Math.hypot(u-x,v-y)*.02;
+  const a=d.normal*Math.PI/2;
+  const cost=(Number.isFinite(a)&&d.normal!==4?6*(1-Math.sin(a)*(u-d.pos.x)/r+Math.cos(a)*(v-d.pos.y)/r):0)+(clear?0:5)+Math.abs(r-1.55)+Math.hypot(u-x,v-y)*.02;
   if(cost<score){target=[u,v];score=cost}
  }
  if(!target&&d.pos){
@@ -74,7 +75,7 @@ function showMarkers(visible){
 function toolsInit(){
  const canvas=document.createElement('canvas');canvas.width=1296;canvas.height=1104;const c=canvas.getContext('2d');c.drawImage(doors.image,0,0);maskPixels=c.getImageData(0,0,1296,1104).data;
  scene.add(marks);let bm=0,sg=0;
- for(const [a,b,z,label] of [[35.936,24.528,3.838,'Personal'],[35.948,20.354,3.573,'Technikraum'],[49.559,5.757,4.023,'Studioleitung'],[7.203,17.641,3.973,'Kursraum West'],[13.113,17.468,3.838,'Kursraum Ost'],[35.93,18.832,3.838,'Lager'],[15.795,39.994,4.024,'Nordbereich'],[27.398,17.032,3.682],[39.14,17.648,3.608],[11.62,21.517,2.25],[37.656,6.406,3.782],[39.123,37.835,3.792]]){
+ for(const [a,b,z,label] of [[35.936,24.528,3.838,'Personal'],[35.948,20.354,3.838,'Technikraum'],[49.559,5.757,4.023,'Studioleitung'],[7.203,17.641,3.838,'Kursraum West'],[13.113,17.468,3.838,'Kursraum Ost'],[35.93,18.832,3.838,'Lager'],[15.795,39.994,4.024,'Nordbereich'],[27.398,17.032,3.682],[39.14,17.648,3.608],[11.62,21.517,2.31],[37.656,6.406,3.782],[39.123,37.835,3.792]]){
   const id=label?'BM '+(++bm):'SG '+(++sg),btn=document.createElement('button'),pos=new T.Vector3(a,b,z),d={btn,pos};
   btn.textContent=id;btn.title=(label?'Brandmelder · '+label:'Brandmeldesignalisation')+' · '+id;btn.className=label?'bm':'sg';btn.setAttribute('aria-label',btn.title);btn.onclick=()=>measureOn?point(pos):viewDetector(d);markerLayer.append(btn);
   $('fireList').add(new Option(id+(label?' · '+label:' · Signalisation'),detectors.length));detectors.push(d);
@@ -166,7 +167,7 @@ function nearestDoor(){
   if(r>2.35||cos<.35&&r>.65)continue;
   const score=r+1.7*(1-cos);if(score<best&&visibleDoor(d)){best=score;activeDoor=d}
  }
- doorButton.hidden=!activeDoor;
+ doorButton.hidden=!activeDoor;doorButton.style.top=x>34&&x<37.7&&y>21.95&&y<26.4?'82%':'';
  if(activeDoor)doorButton.textContent=activeDoor.name+' · '+(activeDoor.open?'Schliessen':'Öffnen')
 }
 
@@ -218,7 +219,7 @@ async function cabinet(){
 import * as T from './three.js';
 import {equipment} from './geraete.js';
 const $=id=>document.getElementById(id),world=$('world'),map=$('map'),ctx=map.getContext('2d'),scene=new T.Scene(),cam=new T.PerspectiveCamera(68,1,.038,135);
-const locations=[['Training',26,24.6,-.18],['01 Windfang',30.55,3.45,0],['02 Empfang',28.1,6.1,.26],['03 Lounge',40.7,5.5,1.5],['04 Studioleitung',49.5,5.25,-.35],['05 Solarium 1',37,10.25,-2.7],['06 Solarium 2',37,13.8,-2.65],['07 Massage',37,16.7,-1.81],['08 Lager',37,18.6,-1.65],['09 Technikraum',36.17,21.05,-2.74],['10 Personal / Küche',36.9,25.2,-2.4],['11 Korridor',38.7,9.8,0],['12 Putzraum',40.3,18.7,1.8],['13 WC Damen',42.6,20.18,1.55],['14 Garderobe Damen',46.5,23.13,-1.55],['15 Dusche Damen',49.55,19.4,-2],['16 WC barrierefrei',40.27,15.73,.15],['17 WC Herren',42.8,14.1,1.35],['18 Garderobe Herren',46.4,11.2,-1.56],['19 Dusche Herren',49.55,15.2,-1.15],['Cardio',8.6,24.3,-.06],['Freihanteln',19.6,10.6,-1.96],['Training hinten',39,38.4,-1.8],['Kursraum',10.4,17.6,-1.57]];
+const locations=[['Training',26,24.6,-.18],['01 Windfang',30.55,3.45,0],['02 Empfang',28.1,6.1,.26],['03 Lounge',40.7,5.5,1.5],['04 Studioleitung',49.5,5.25,-.35],['05 Solarium 1',37,10.25,-2.7],['06 Solarium 2',37,13.8,-2.65],['07 Massage',37,16.7,-1.81],['08 Lager',37,18.6,-1.65],['09 Technikraum',36.17,21.05,-2.74],['10 Personal / Küche',35.94,25.21,Math.PI],['11 Korridor',38.7,9.8,0],['12 Putzraum',40.3,18.7,1.8],['13 WC Damen',42.6,20.18,1.55],['14 Garderobe Damen',46.5,23.13,-1.55],['15 Dusche Damen',49.55,19.4,-2],['16 WC barrierefrei',40.27,15.73,.15],['17 WC Herren',42.8,14.1,1.35],['18 Garderobe Herren',46.4,11.2,-1.56],['19 Dusche Herren',49.55,15.2,-1.15],['Cardio',8.6,24.3,-.06],['Freihanteln',19.6,10.6,-1.96],['Training hinten',39,38.4,-1.8],['Kursraum',10.4,17.6,-1.57]];
 
 let gl,data,texture,labels,gear,shadow,mini,dirty=true,x,y,yaw,pitch,fx=0,fy=0,phase=0,joyX=0,joyY=0;
 const keys=new Set(),floorMap=document.createElement('canvas'),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -240,7 +241,7 @@ function jump(a,b,dir){
  if(!free(a,b)){say('Bitte eine freie Bodenfläche wählen');return false}
  x=a;y=b;yaw=dir;pitch=-.065;fx=fy=phase=0;dirty=true;return true
 }
-function spawn(i){const [,a,b,d]=locations[i];if(jump(a,b,d)){$('place').value=i;if(i===9)pitch=-.36;if(i>=27)pitch=-.17}}
+function spawn(i){const [,a,b,d]=locations[i];if(jump(a,b,d)){$('place').value=i;if(i===9)pitch=-.36;kitchenView(i===29);if(i>=27||i===10)pitch=-.17}}
 function miniMap(){
  mini=document.createElement('canvas');mini.width=432;mini.height=368;const m=mini.getContext('2d'),im=m.createImageData(432,368);
  for(let j=0;j<368;j++)for(let i=0;i<432;i++){
@@ -395,7 +396,7 @@ function make(g,b){
   }
  }
  if(k!==pos.length||m!==idx.length||ends.length!==labels[g].length)throw Error('Modellprüfung '+g);
- const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(color,3,true));geo.setIndex(new T.BufferAttribute(idx,1));
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(color,3,true));geo.setIndex(new T.BufferAttribute(idx,1));finishRoom(g,geo,ends,scene,null,null);
 
  geo.setAttribute('kind',new T.BufferAttribute(types,1));
  const mat=material();if(g===10){mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-3}mats.push(mat);// Give the camera smaller batches to cull behind the visitor.
@@ -441,10 +442,10 @@ async function init(){
  window.addEventListener('bookopen',stop);audioInfo=window.makeAudio(T,scene,null,null,()=>{dirty=true});
  $('cross').onclick=()=>{stop();window.sectionList(x,y,back)};
  reflectScene=install(scene);pickLamp=lightingPanel($('lamps'),stop);
- locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2]);
+ locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2],['Küche · S30 ohne Fronten',35.94,25.21,Math.PI]);
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;
- electro=electrical({scene,canvas:world,cam,walk:true,draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>viewDetector({pos,btn:{title:d.id+' · '+d.title}})});
+ electro=electrical({scene,canvas:world,cam,walk:true,draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}})});
  const cutRoom=[0,4,4,3,3,2,2,2,2,2,18,27,17,17,16,12,13,28,15,14,22,11,11,5,11,11,6,6,9,10,10,0,0,22,22,22,22,0,20,20,23,21,21,23,23,23,23,23,22];
  miniMap();spawn(/^S([1-9]|[1-3]\d|4[0-8])$/.test(back)?cutRoom[+back.slice(1)]:back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:back==='wellness'?7:0);input();if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();$('gear').addEventListener('change',()=>{for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+gear.group.visible});
  $('wait').hidden=true;requestAnimationFrame(loop)

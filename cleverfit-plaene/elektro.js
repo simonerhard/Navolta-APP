@@ -1,3 +1,4 @@
+import {kitchenView} from './ausbau.js';
 import {items} from './elektropunkte.js';
 import {parts} from './dispo.js';
 import * as T from './three.js';
@@ -11,17 +12,17 @@ const groups={
  '50F1':'Licht Technik','50F3':'Licht und Steckdosen Büro / Zeiterfassung','50F5':'Licht Personal / Kühlschrank','50F7':'Licht Umkleide, Dusche, Personal-WC und IV',
  '51F1':'Licht Massage / Solarien','53F5':'Licht Kursraum','54F5':'Licht WC / Duschen / Putzraum / Spiegel'
 };
-const cats={BMA:'Brandmelder · BIM',HFM:'Handmelder · FWLP',FW:'Meldeplan · FWLP',DEV:'Fitnessgeräte · CAD',SD:'Steckdosen',S:'Schalter / Taster',PIR:'Bewegungsmelder',RJ:'RJ45 / UKV',A:'Weitere Anschlüsse',ALL:'Alle Punkte'};
+const cats={CUT:'Schnittpläne · Apparate',OPEN:'BIM · ohne Schnitthöhe',IND:'Türindikatoren',BMA:'Brandmelder · BIM',HFM:'Handmelder · FWLP',FW:'Meldeplan · FWLP',DEV:'Fitnessgeräte · CAD',SD:'Steckdosen',S:'Schalter / Taster',PIR:'Bewegungsmelder',RJ:'RJ45 / UKV',A:'Weitere Anschlüsse',ALL:'Alle Punkte'};
 const colors={BM:'#ba241f',SG:'#985710',HFM:'#d30024',FW:'#8834a6',SD:'#005d9e',RJ:'#006552',PIR:'#6838a1',S:'#864407',DEV:'#6d345a',A:'#30586a'};
 const index=new Map();
 for(const d of items)for(const i of d.mesh||[])index.set(i,d);
-const fmt=n=>n.toFixed(2).replace('.',',');
+const fmt=n=>n.toFixed(3).replace('.',',');
 export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limit,visible}){
  const $=id=>document.getElementById(id),toggle=$('electric');
  let selected=null,cat=walk?'ALL':'BMA',enabled=!walk,shown=[],list=[];
  const host=document.createElement('div');host.id='epPins';canvas.after(host);
  const box=document.createElement('section');box.id='epBox';box.hidden=true;
- box.innerHTML='<div class="epRow"><strong>Elektro · Basel</strong><button id="epClose">Schliessen</button></div><select id="epCat" aria-label="Kategorie"></select><input id="epSearch" type="search" placeholder="Raum, Kennung oder Gruppe" aria-label="Suchen"><select id="epList" aria-label="Bauteil wählen"></select><div id="epDetail"></div>';
+ box.innerHTML='<div class="epRow"><strong>Elektro · Basel</strong><button id="epClose">Schliessen</button></div><select id="epCat" aria-label="Kategorie"></select><input id="epSearch" type="search" placeholder="Schnitt (S30), Raum, Gruppe" aria-label="Suchen"><select id="epList" aria-label="Bauteil wählen"></select><div id="epDetail"></div>';
  document.body.append(box);
  const opts=$('epCat'),search=$('epSearch'),sel=$('epList'),info=$('epDetail');
  for(const [key,title] of Object.entries(cats))opts.add(new Option(title,key));
@@ -42,34 +43,36 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
  function refresh(){
   opts.value=cat;
   const q=search.value.trim().toLowerCase().replace(/^[-−]/,"");
-  list=items.filter(d=>(cat==='ALL'||cat===d.k||cat==='BMA'&&['BM','SG'].includes(d.k))&&(!q||[d.id,d.room,d.title,d.f,d.fw?.[2],...(d.f?d.f.split(' ').map(f=>groups[f]+' '+parts.find(p=>p[0]==='-'+f)?.[5]):[])].join(' ').toLowerCase().includes(q)));
+  list=items.filter(d=>(cat==='ALL'||cat==='CUT'&&d.section||cat==='IND'&&d.title==='Türindikator'||cat==='OPEN'&&d.mesh&&d.h==null||cat===d.k||cat==='BMA'&&['BM','SG'].includes(d.k))&&(/^s[0-9]+$/.test(q)?d.section===+q.slice(1):!q||[d.id,d.room,d.title,d.f,d.fw?.[2],...(d.f?d.f.split(' ').map(f=>groups[f]+' '+parts.find(p=>p[0]==='-'+f)?.[5]):[])].join(' ').toLowerCase().includes(q)));
   const set=new Set(list);shown=pins.filter(o=>set.has(o.d));
   for(const o of pins)o.btn.hidden=true;
   sel.replaceChildren(new Option(list.length+' Punkte · Auswählen',''));
-  list.forEach(d=>sel.add(new Option(d.id+' · '+d.room+' · '+d.title,d.id)));
+  list.forEach(d=>sel.add(new Option((d.section?"S"+d.section+" · ":"")+d.id+' · '+d.room+' · '+d.title,d.id)));
   sel.value=selected&&set.has(selected)?selected.id:'';
-  if(!selected)info.innerHTML='<p>Markierung antippen oder Bauteil auswählen. Die Gerätepositionen folgen der CAD-Einrichtung. Die Kennungen dienen der Navigation. Markierungen sind durch Wände sichtbar.</p><p>BIM zeigt modellierte Bauteile. FWLP zeigt separate Siemens-Plansymbole mit angenäherter Lage und ohne Höhenangaben. Überlappende Punkte sind über die Liste einzeln erreichbar.</p>';
+  if(!selected&&q==='s47')info.innerHTML='<p>S47 · Kursraum. Grünes Symbol auf 3800 mm, horizontal 4500 mm ab Bezugskante. Gerätetyp und Zuordnung im Modell offen.</p><a href="S47.pdf" target="_blank" rel="noopener">S47 · Original öffnen</a>';
+  else if(!selected)info.innerHTML='<p>Markierung antippen oder Bauteil auswählen. Die Gerätepositionen folgen der CAD-Einrichtung. Die Kennungen dienen der Navigation. Markierungen sind durch Wände sichtbar.</p><p>BIM zeigt modellierte Bauteile. FWLP zeigt separate Siemens-Plansymbole mit angenäherter Lage und ohne Höhenangaben. Überlappende Punkte sind über die Liste einzeln erreichbar.</p>';
   draw()
  }
  function change(){
-  if(!walk)focus(null);selected=null;cat=opts.value;refresh()
+  if(!walk)focus(null);if(selected?.section===30)kitchenView(false);selected=null;cat=opts.value;refresh()
  }
- opts.onchange=()=>{search.value='';change()};search.oninput=change;
+ opts.onchange=()=>{search.value='';change()};search.oninput=()=>{if(/^s[0-9]+$/i.test(search.value.trim()))opts.value="CUT";change()};
  sel.onchange=()=>{const d=list.find(i=>i.id===sel.value);if(d){details(d);locate(d)}};
  function locate(d){
   if(!d.xyz)return;
+  kitchenView(d.section===30&&d.h<500);
   const p=new T.Vector3(...d.xyz);if(walk&&d.k==='DEV')p.z=1.2;focus(p,d);
   
   draw()
  }
  function hide(){box.hidden=true;toggle.textContent=enabled?'Elektro ✓':'Elektro';draw()}
- $('epClose').onclick=()=>{enabled=false;selected=null;hide()};
+ $('epClose').onclick=()=>{if(selected?.section===30)kitchenView(false);enabled=false;selected=null;hide()};
  toggle.onclick=()=>{
   if(!box.hidden){$('epClose').click();return}
   stop();enabled=true;box.hidden=false;toggle.textContent='Elektro ✓';refresh()
  };
  function open(d){
-  if(!d||measuring())return false;
+  if(!d||measuring())return false;if(d.section===30)kitchenView(d.h<500);
   stop();enabled=true;box.hidden=false;toggle.textContent='Elektro ✓';search.value='';
   cat=['BM','SG'].includes(d.k)?'BMA':cats[d.k]?d.k:'ALL';selected=d;refresh();details(d);return true
  }
@@ -79,7 +82,12 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   add('h3',d.id+' · '+d.title);add('strong',d.room);
   const page=d.h===900?30:d.k==='RJ'?48:d.k==='SD'&&/T23/.test(d.title)?35:d.k==='PIR'?5:window.cfTopic(d.room+' '+d.title);
   if(page>2){const b=add('button','Elektrohandbuch · S. '+page);b.onclick=()=>window.cfBook(page)}
-  if(d.h===900)add('p','Föhntisch · 2 × T13 und separater Föhnanschluss je Seite. Die Gruppenzuordnung der Föhne separat im Schema prüfen.');if(d.section){add('p',d.h+' mm über Fertigboden'+(d.h===900?' · 1500 mm Achsabstand':''));const link=add('a','Schnitt S'+d.section+' in der App','./#S'+d.section);if(parent!==window)link.onclick=e=>{e.preventDefault();parent.postMessage({kind:'cut',num:d.section},location.origin)};add('a','S'+d.section+' · PDF','S'+d.section+'.pdf')}
+  if(d.h===900)add('p','Föhntisch · 2 × T13 und separater Föhnanschluss je Seite. Die Gruppenzuordnung der Föhne separat im Schema prüfen.');if(d.section){add('p',d.h!=null?d.h+' mm über Fertigboden':'Höhe aus BIM · keine bestätigte Schnitthöhe');if(d.datum)add('p',d.datum);
+  if(d.section===30&&d.room.includes('Küche')){const b=add('button','Küchenfronten umschalten');let hidden=d.h<500;b.onclick=()=>{kitchenView(hidden=!hidden);draw()}}
+  const link=add('a','Schnitt S'+d.section+' in der App','./#S'+d.section);if(parent!==window)link.onclick=e=>{e.preventDefault();parent.postMessage({kind:'cut',num:d.section},location.origin)};add('a','S'+d.section+' · PDF','S'+d.section+'.pdf')}
+  if(d.mate)add('p','Bodenanschluss · '+d.spacing+' mm Achsabstand zu '+d.mate+' (BIM). Bezugspunkt im Bodenaufbau.');
+  if(d.ceiling)add('p','Deckenmontage · Unterkante Decke Z '+d.ceiling+' mm im Modell. Darstellung gemäss Modellgeometrie.');
+  else if(d.mesh&&!d.section&&!d.mate)add('p','Modellposition · Zuordnung zum Schnitt offen.');
   if(d.xyz){
    const [x,y,z]=d.xyz;
    add('p',(d.fw?'FWLP · ca. ':d.k==='DEV'?'Layout · ca. ':d.section?'Schnitt / Modell · ':'BIM · ')+'X '+fmt(x)+' / Y '+fmt(y)+(d.fw?' m · Höhe offen':d.k==='DEV'?' m · Layout, Höhe schematisch':' / Z '+fmt(z)+' m'));
@@ -111,15 +119,45 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   }
   draw()
  }
+ const ruler=document.createElement('canvas');host.prepend(ruler);ruler.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+ const pen=ruler.getContext('2d');
+ function dimension(w,h){
+  if(ruler.width!==w||ruler.height!==h){ruler.width=w;ruler.height=h}
+  pen.clearRect(0,0,w,h);
+  const d=selected;if(!d?.mesh||!d.xyz||!walk&&d.xyz[2]>limit())return;
+  const p=new T.Vector3(...d.xyz),q=p.clone();
+  const label=d.mate?d.spacing+' mm · '+d.mate:d.h!=null?'S'+d.section+' · '+d.h+' mm':d.ceiling?'UK Decke · Z '+d.ceiling+' mm':'BIM · Z '+Math.round(p.z*1000)+' mm';
+  q.z=d.h!=null?p.z-d.h/1000:p.z;
+  if(d.mate)q.fromArray(items.find(v=>v.id===d.mate).xyz);
+  p.project(cam);q.project(cam);
+  if(Math.abs(p.z)>1||Math.abs(p.x)>1||Math.abs(p.y)>1)return;
+  const x=(1+p.x)*w/2,y=(1-p.y)*h/2,u=(1+q.x)*w/2,v=(1-q.y)*h/2;
+  pen.font='bold 13px system-ui';const b=pen.measureText(label).width+20;
+  const left=x+b+48>w?-1:1,dx=left*32;
+  if(d.section===30&&d.room.includes('Küche')){
+   const edge=new T.Vector3(37.658,d.xyz[1],d.xyz[2]).project(cam),ex=(1+edge.x)*w/2,ey=(1-edge.y)*h/2;
+   if(Math.abs(edge.z)<1&&ex>8&&ex<w-8&&Math.abs(x-ex)>108){
+    pen.beginPath();pen.moveTo(ex,ey);pen.lineTo(ex,ey-56);pen.lineTo(x,y-56);pen.lineTo(x,y-41);
+    pen.strokeStyle='#0a324a';pen.lineWidth=4;pen.stroke();pen.strokeStyle='#66f4ff';pen.lineWidth=2;pen.stroke();
+    pen.fillStyle='#06354e';pen.fillRect((x+ex)/2-38,(ey+y)/2-68,76,23);pen.fillStyle='white';pen.fillText(Math.round((37.658-d.xyz[0])*1000)+' mm',(x+ex)/2-29,(ey+y)/2-52)
+   }
+  }
+  pen.beginPath();pen.moveTo(x,y);pen.lineTo(x+dx,y);
+  if((d.mate||d.h!=null)&&Math.abs(q.z)<=1){pen.lineTo(u+dx,v);pen.lineTo(u,v);
+   for(const [a,c] of [[x+dx,y],[u+dx,v]]){pen.moveTo(a-5,c+5);pen.lineTo(a+5,c-5)}}
+  pen.strokeStyle='#0a324a';pen.lineWidth=4;pen.stroke();pen.strokeStyle='#66f4ff';pen.lineWidth=2;pen.stroke();
+  const tx=Math.max(2,Math.min(w-b-2,x+dx+(left>0?0:-b))),ty=Math.max(4,Math.min(h-30,y-12));
+  pen.fillStyle='#06354e';pen.fillRect(tx,ty,b,25);pen.fillStyle='white';pen.fillText(label,tx+10,ty+17)
+ }
  function paint(){
   const on=enabled&&!measuring()&&visible();host.hidden=!on;
   if(walk){$('detectors').style.visibility=on?'hidden':''}
   for(const o of pins)if(o.symbol)o.symbol.visible=false;
   if(!on)return;
   const w=canvas.clientWidth,h=canvas.clientHeight;
-  const used=[],a=[];
+  dimension(w,h);const used=[],a=[];
   for(const o of shown){
-   const {p,btn,d}=o;btn.hidden=true;
+   const {p,btn,d}=o;btn.hidden=true;if(selected?.mesh&&d!==selected)continue;
    const r=p.distanceTo(cam.position),s=p.clone().project(cam);
    if(o.symbol)o.symbol.visible=walk?r<12||d===selected:p.z<=limit();
    if(s.z>1||s.z< -1||Math.abs(s.x)>.996||Math.abs(s.y)>.99||walk&&r>12&&selected!==d||!walk&&p.z>limit())continue;
@@ -128,7 +166,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   a.sort((p,q)=>(q[0].d===selected)-(p[0].d===selected)||p[3]-q[3]);
   for(const [{btn,d},x,y] of a){
    if(used.some(([u,v])=>Math.abs(u-x)<42&&Math.abs(v-y)<25))continue;
-   used.push([x,y]);btn.hidden=false;btn.style.left=x+'px';btn.style.top=y+'px';btn.classList.toggle('epActive',d===selected)
+   used.push([x,y]);btn.hidden=false;btn.style.left=x+'px';btn.style.top=(y-(selected===d?22:0))+'px';btn.classList.toggle('epActive',d===selected)
   }
  }
  for(const d of items)d.xy=d.xyz;
