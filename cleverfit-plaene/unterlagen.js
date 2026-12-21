@@ -18,6 +18,7 @@
  <button data-mode="modell">Kursraum in 3D</button> <button data-mode="rundgang">Zum Rundgang</button> <button data-mode="modell" data-room="training">Trainingsfläche 3D</button> <button data-mode="rundgang" data-room="cardio">Cardio · Rundgang</button></div><section></section>`;
  document.body.append(d);
  const files=[
+ ["Elektroplanung · Vorabzüge vom 21.12.2026", [["technik/CleverFit_Basel_IA_125A_Rev02", "Installationsanzeige (IA) · Leistungsberechnung 3 × 125 A · Rev. 02"], ["technik/CleverFit_Basel_TAG_125A_Rev02", "Technisches Anschlussgesuch (TAG) · Prüfliste 125 A · Rev. 02"], ["technik/CleverFit_Basel_Siemens_LOGO_Vorabzug", "Siemens LOGO! · Steuerung und Funktionsprüfung · A3"]]],
  ['Kursraum und Audio',[['Kursraum_Montageskizze','Kursraum · Montageskizze'],['LS-Standorte','Lautsprecherstandorte Basel'],['Audio-Referenz-Fribourg','Prinzipschema Fribourg · Referenz']]],
  ['Pläne und Listen',[['map','Schnittübersicht'],['power','Apparateplan'],['light','Beleuchtungsplan'],['stueckliste','Stückliste Beleuchtung'],['uv','Elektroschema +SS.22.1 · 20.12.2026'],['fwlp','FWLP Erdgeschoss'],['bsp','Brandschutz · Situation und Erdgeschoss']]],
  ['Anleitungen',[['Anleitung','Bedienung der Plan-App'],['Elektrohandbuch-2026','Elektrohandbuch 2026']]],
