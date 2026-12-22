@@ -698,6 +698,7 @@ async function init(){
   viewDetector({pos,normal,btn:{title}})
  }});
  if(back==='bma')bma.show();
+ if(back==='linien'){spawn(tourStart);bma.routes()}
  if(back==='brandmelder')viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();
  if(back==='PIR1'){$('back').href='modell.html#PIR1';electro.kitchenPIR()}$('wait').hidden=true;requestAnimationFrame(loop)
 }

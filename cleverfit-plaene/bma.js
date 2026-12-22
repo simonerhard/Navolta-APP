@@ -1,3 +1,4 @@
+import {switchboard} from './linien.js';
 import {centrale,manualPoint} from './zentrale.js';
 import * as T from './three.js';
 import {items} from './elektropunkte.js';
@@ -11,11 +12,37 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
  key.id='bma';document.getElementById('fire').after(key);
  dlg.id='bmaPanel';document.body.append(dlg);
  dlg.innerHTML=`<style>
- #bmaPanel{box-sizing:border-box;max-height:85dvh;width:min(430px,94vw);background:#102536;color:white;border:1px solid #50728b;border-radius:16px;padding:18px;font:14px/1.45 system-ui}
+ #bmaPanel{box-sizing:border-box;max-height:93dvh;width:min(610px,96vw);background:#102536;color:white;border:1px solid #50728b;border-radius:16px;padding:18px;font:14px/1.45 system-ui}
  #bmaPanel::backdrop{background:#04142077}#bmaPanel button,#bmaPanel select{max-width:100%;font:600 14px system-ui;padding:10px;margin:4px 0;border-radius:8px}
  #bmaPanel select{width:100%;background:white;color:#132939}#bmaPanel label{display:block;margin-top:13px;color:#acc8dc}#bmaPanel output{display:block;margin:14px 0;padding:12px;border-radius:8px;background:#115c54;white-space:pre-line}
  #bmaPanel button:disabled{opacity:.45}#bmaPanel small{color:#bed7e7;display:block;margin-top:8px}
- </style><button style="float:right" id="bmClose">Schliessen</button><b>BMZ · Simulation</b><br>Basel · Haupteingang
+ #bmaPanel{background:#273139;color:#eef4f6;padding:0 16px 16px;border:4px solid #45525c;border-radius:9px}
+ #bmaPanel .bmHead{margin:0 -16px 12px;padding:12px 15px;background:#e7ebeb;color:#19363f;line-height:1.55}
+ #bmaPanel .bmHead b{font:bold 21px Arial;color:#007c80;letter-spacing:.04em}
+ #bmaPanel button{background:#42535f;color:white;border:1px solid #71848f;border-radius:5px;cursor:pointer}
+ #bmaPanel #bmClose{float:right;background:#293a43;padding:6px 12px}
+ #bmaPanel button:hover:enabled{filter:brightness(1.18)}
+ #bmaPanel nav{display:flex;gap:5px;margin:9px 0}
+ #bmaPanel nav button{flex:1;padding:9px 3px}
+ #bmaPanel button[aria-pressed=true]{background:#007579;border-color:#6fe6e1}
+ #bmaPanel .bmRow{border-top:1px solid #495865;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 0}
+ #bmaPanel .bmRow small{margin:0}
+ #bmaPanel .bmRow strong:before{content:'●';color:#57dcaf;padding-right:7px}
+ #bmaPanel .bmRow[data-state=off] strong:before,#bmaPanel .bmRow[data-state=partial] strong:before{color:#ffd657}
+ #bmaPanel .bmRow[data-state=alarm] strong:before{color:#ff5454}
+ #bmaPanel .bmRow[data-state=off] button{background:#ffce52;color:#222}
+ #bmaPanel .blocked{color:#ffce52;font-weight:700}
+ #bmaPanel .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ #bmaPanel fieldset{border:1px solid #526471;min-width:0;padding:9px}
+ #bmaPanel #bmGrid{max-height:32dvh;overflow:auto;scrollbar-color:#82969d #1e272e;padding-right:6px}
+ #bmaPanel #bmHistory ol{list-style:none;padding:0;font-variant-numeric:tabular-nums}
+ #bmaPanel #bmHistory li{border-top:1px solid #526471;padding:8px 0}
+ #bmaPanel #bmNote{color:#ffd35c;margin:6px 0}
+ #bmaPanel a{display:inline-block;margin-top:9px;color:#91e6eb}#bmaPanel .bmHead b{display:inline}#bmaPanel .bmHead{min-height:66px}#bmaPanel small{line-height:1.4}
+ #bmaPanel output{font:600 14px/1.45 monospace;margin:8px 0}
+ #bmaPanel #bmCount{margin-top:8px;display:block}
+ @media(max-width:450px){#bmaPanel button,#bmaPanel select{font-size:12px;padding:8px}#bmaPanel nav button{font-size:12px}}
+ </style><div class="bmHead"><button id="bmClose">Schliessen</button><b>SIEMENS</b> &nbsp; Cerberus<br>Simulation · Basel / Haupteingang</div>
  <style>
  #bmaPanel input{border:1px solid #788d9b;width:65px;background:white;color:#172739;padding:7px;font-size:16px;border-radius:6px}
  #bmaPanel #bmClock{display:block;color:#ffda78;font:700 19px system-ui}
@@ -29,7 +56,10 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
  <output aria-live="polite"></output><span id="bmClock"></span>
  <button id="bmAck">Quittieren</button> <button id="bmFull">Testalarm sofort</button>
  <button id="bmHome">Zur Zentrale</button> <button id="bmQuiet">Ton aus</button> <button id="bmReset">Rückstellen</button>
- <label>Alarmquelle<select id="bmSource"></select></label>
+ <span id="bmCount"></span>
+ <nav><button data-bm-tab>Meldertest</button><button data-bm-tab>Gruppen / Linien</button><button data-bm-tab>Ereignisse</button></nav>
+ <section id="bmExercise"><label>Alarmquelle<select id="bmSource"></select></label>
+ <div id="bmRoute"></div>
  <button id="bmGo" style="background:#be2337">Testalarm auslösen</button> <button id="bmView">Ansehen</button>
  <button id="bmTool">Virtuelles Feuerzeug</button>
  <small id="bmHelp">Für den Feuerzeugtest einen BM wählen. Nur Simulation, keine echte Flamme verwenden.</small>
@@ -40,8 +70,9 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
  <label>Türindikatoren und Signalgeber<select id="bmOut"></select></label>
  <button id="bmLocate">Ansehen</button> <button id="bmTest">Anzeigetest · 5 s</button>
  <label>Handfeuerlöscher<select id="bmExt"></select></label><button id="bmShow">Standort ansehen</button>
- <small>Keine Verbindung zur realen Anlage oder Feuerwehr. Raumzuordnung für die Simulation. Die Treppenhäuser mit den Tastern 698 und 699 sind im Rundgang nicht begehbar. Beide lassen sich hier testen.</small>`;
+ <small>Keine Verbindung zur realen Anlage oder Feuerwehr. Raumzuordnung für die Simulation. Die Treppenhäuser mit den Tastern 698 und 699 sind im Rundgang nicht begehbar. Beide lassen sich hier testen.</small></section>`;
  const q=id=>dlg.querySelector('#bm'+id),status=dlg.querySelector('output');
+ let circuit;
  const screen=centrale(scene),flame=document.createElement('div');
  flame.id='demoFlame';flame.hidden=true;flame.innerHTML='<i></i><b></b>';document.body.append(flame);
  let phase=0,until=0,seconds=0,ignition,timer;
@@ -50,8 +81,8 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
   const countdown=until?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'';
   const title=['Bereit','Quittieren','Erkundung','Testalarm'][phase];
   q('Clock').textContent=until?title+' · '+countdown:'';
-  key.textContent=phase?'BMA · '+title+' '+countdown:'BMA';
-  const first=[...active][0];screen(title,first?first.id+' · '+first.room:undefined,countdown,phase===3?2:+!!phase);draw()
+  key.textContent=phase?'BMA · '+title+' '+countdown:circuit?.preview()?'BMA · '+circuit.preview()+' aus':'BMA';
+  const first=[...active][0];screen(title,first?first.id+' · '+first.room:undefined,countdown,phase===3?2:+!!phase,circuit?.preview()||0);draw()
  }
  function change(next,duration=0){
   clearInterval(timer);phase=next;until=duration?performance.now()+duration*1000:0;
@@ -60,6 +91,7 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
   },500);
   muted=phase===2;
   sound();paint();
+  if(phase)circuit.record(['','Quittierung offen','Erkundung','Sammelalarm im Modell'][phase]+(duration?' · '+duration+' s':''));
   if(phase)log('BMZ · '+['','Quittierung offen','Erkundung','Sammelalarm im Modell'][phase]+(duration?' · '+duration+' s':''))
  }
  function delay(name){
@@ -96,14 +128,15 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
   status.textContent=(active.size?'TESTALARM · '+[...active].map(d=>d.id+' '+d.room).join(', '):'Bereit')+'\nSignalgeber aktiv · '+outputs.filter(d=>d.k==='SG'&&on(d)).length+' / 5\nTürindikatoren · '+(labels.join(', ')||'aus');
   status.style.background=phase===3?'#ac1b2f':phase?'#7f4a10':'#115c54';
   q('Ack').disabled=phase!==1;q('Full').disabled=phase!==1&&phase!==2;
-  q('Tool').disabled=source().k!=='BM'||active.has(source())||!flame.hidden;
+  circuit.render();
+  q('Tool').disabled=!!circuit.why(source())||source().k!=='BM'||active.has(source())||!flame.hidden;
   q('Time').disabled=q('Delay').disabled=!!phase;
   clock();
-  key.style.background=active.size?'#bd1829':'';
+  key.style.background=active.size?'#bd1829':circuit.preview()?'#885000':'';
   q('Quiet').disabled=!active.size;q('Quiet').textContent=muted?'Ton ein':'Ton aus';
   q('View').disabled=['HFM699','HFM698'].includes(q('Source').value);
   q('Go').textContent=source().k==='HFM'?'Handtaster '+source().fw[2]+' drücken':'Testalarm auslösen';
-  q('Go').disabled=active.has(source());draw()
+  q('Go').disabled=!!circuit.why(source())||active.has(source());draw()
  }
  function sound(){
   if(!active.size||muted){osc?.stop();osc=null;return}
@@ -116,19 +149,25 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
  function source(){return sources.find(d=>d.id===q('Source').value)}
  function output(){return outputs[q('Out').selectedIndex]}
  function show(d){
-  stop();if(sources.includes(d))q('Source').value=d.id;
+  stop();circuit.tab(0);if(sources.includes(d)){q('Source').value=d.id;circuit.sync(d)}
   if(outputs.includes(d))q('Out').value=d.id;paint();if(!dlg.open)dlg.showModal()
  }
  function locate(d){dlg.close();focus(d.id==='HFM697'?new T.Vector3(27.265,2.95,1.4):new T.Vector3(...d.xyz),d.id+' · '+d.room,d.id==='HFM697'?1:d.normal)}
  function start(d){
   q('Source').value=d.id;
-  if(active.has(d))return show(d);
+  if(circuit.why(d)){
+   cancelTool();const msg=d.id+' · Test gesperrt · '+circuit.why(d);
+   circuit.record(msg);say(msg);paint();return
+  }
+  circuit.sync(d);if(active.has(d))return show(d);
+  circuit.record(d.id+' · '+d.room+' · Test ausgelöst');
   active.add(d);muted=false;document.dispatchEvent(new Event('bma-demo'));
   cancelTool();seconds=delay('Time');
   change(d.k==='HFM'||active.size>1?3:1,d.k==='HFM'||active.size>1?0:delay('Delay'));
   log('BMA-Test · '+d.id+' · '+d.room);say('Testalarm · '+d.room+' · Zentrale über BMA')
  }
  q('Source').value='BM2';
+ circuit=switchboard({dlg,sources,active,paint,log,select:q('Source'),showTest:show});
  q('Ack').onclick=()=>{if(phase===1)change(2,seconds)};
  q('Full').onclick=()=>change(3);
  q('Home').onclick=()=>{dlg.close();entrance()};
@@ -140,15 +179,16 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
   ignition=setTimeout(()=>start(d),2300)
  };
  key.onclick=()=>show();q('Close').onclick=()=>dlg.close();dlg.onkeydown=e=>e.stopPropagation();
- q('Source').onchange=paint;q('View').onclick=()=>locate(source());q('Locate').onclick=()=>locate(output());
+ q('Source').onchange=()=>{circuit.sync(source());paint()};q('View').onclick=()=>locate(source());q('Locate').onclick=()=>locate(output());
  q('Go').onclick=()=>start(source());
  q('Quiet').onclick=()=>{muted=!muted;sound();paint()};
- q('Reset').onclick=()=>{active.clear();muted=false;clearTimeout(timeout);test=null;cancelTool();change(0);log('BMA-Test zurückgestellt')};
+ q('Reset').onclick=()=>{circuit.record('Test zurückgestellt · Schaltzustände bleiben erhalten');active.clear();muted=false;clearTimeout(timeout);test=null;cancelTool();change(0);log('BMA-Test zurückgestellt')};
  q('Test').onclick=()=>{test=output();clearTimeout(timeout);paint();locate(test);timeout=setTimeout(()=>{test=null;paint()},5000)};
  q('Show').onclick=()=>{const [x,y,z,room]=extinguishers[q('Ext').selectedIndex];dlg.close();focus(new T.Vector3(x,y,z),'Handfeuerlöscher · '+room)};
  paint();
- return {show,hit(u,i,p){
+ return {show,routes(){show();circuit.tab(1)},hit(u,i,p){
   if(u.bmz){
+   if(p.x>27.386&&p.z<1.245){show();circuit.tab(1);return true}
    if(p.x>27.386&&p.z>1.245&&p.z<1.322&&p.y>3.445&&p.y<4.095){
     const btn=q(p.y<3.66?'Ack':p.y<3.88?'Quiet':'Reset');
     if(!btn.disabled){btn.click();say(btn.textContent==='Rückstellen'?'Übung zurückgestellt':key.textContent);return true}

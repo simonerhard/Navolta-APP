@@ -12,12 +12,13 @@ export function centrale(parent,cut,meshes){
  const c=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const face=new T.Mesh(new T.PlaneGeometry(.68,.525),new T.MeshBasicMaterial({map,toneMapped:false,clippingPlanes:clip}));
  face.rotation.set(Math.PI/2,0,Math.PI/2,'ZXY');face.position.x=.168;face.userData={bmz:true,g:8,ends:[Infinity]};group.add(face);meshes?.push(face);
- function update(title='Bereit',room='Keine Meldungen',time='',level=0){
+ function update(title='Bereit',room='Keine Meldungen',time='',level=0,disabled=0){
   const accent=['#58e3ab','#ffd05c','#ff514b'][level];
   const text=(value,x,y,size,color='#fff',w=940)=>{c.fillStyle=color;c.font='bold '+size+'px Arial';c.fillText(value,x,y,w)};
   c.fillStyle='#202832';c.fillRect(0,0,1050,810);
-  c.fillStyle='#bf152b';c.fillRect(0,0,1050,110);text('BRANDMELDEZENTRALE',40,74,54);
-  text('SIMULATION',800,68,32);
+  c.fillStyle='#e3e8e9';c.fillRect(0,0,1050,110);text('SIEMENS',40,77,62,'#007e82');
+  text('Cerberus · BMZ',400,70,43,'#293b45');
+  text('SIMULATION',800,68,32,'#344655');
   c.fillStyle='#061a24';c.fillRect(35,148,735,385);
   text('CLEVER FIT   /   BASEL',68,210,32,'#91c2d4');
   text(title,67,305,67,accent,665);text(room,68,386,41,'white',662);
@@ -28,7 +29,7 @@ export function centrale(parent,cut,meshes){
   for(const [i,n] of ['Quittieren','Ton','Rückstellen'].entries()){
    c.fillStyle='#475867';c.fillRect(36+i*334,577,308,108);text(n,71+i*334,645,38)
   }
-  text('Zum Bedienen antippen',40,761,34,'#b7cfdb');map.needsUpdate=true
+  text(disabled?'●  Abschaltungen · '+disabled:'Gruppen und Linien   ›',40,761,34,disabled?'#ffcf42':'#b7cfdb');map.needsUpdate=true
  }
  update();return update
 }
