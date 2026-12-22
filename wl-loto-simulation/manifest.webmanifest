@@ -1,0 +1,18 @@
+{
+  "name": "Bachem Lotoschulung – Navolta AG",
+  "short_name": "Bachem LOTO",
+  "description": "Interaktive WL-LOTO-Schulung und Simulation. Ersteller Simon Erhard. Nur Demonstration.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f8fd",
+  "theme_color": "#092d49",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
