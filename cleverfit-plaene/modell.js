@@ -102,10 +102,11 @@ function tap(e){
   const q=hit.object.userData.devices[hit.instanceId];
   if(measure)dim.pick(hit,3,-1,q.name);else electro.device(q);return
  }
+ if(!measure&&hit.object.userData.snack){electro.open(hit.object.userData.snack);return}
  if(!measure&&hit.object.userData.station){detailNav.show(60+hit.object.userData.station);return}
  if(!measure&&hit.object.userData.audio){audioInfo(hit.object.userData.audio);return}
  if(!measure&&hit.object.userData.anchor){const a=hit.object.userData.anchor;msg.textContent=a.id+' · '+({NL:'Notleuchte',P:'Fluchtwegzeichen',W:'Exit-Würfel'}[a.type]);return}
- const {g,ends}=hit.object.userData,raw=hit.object.userData.sgk?'Standverteiler und Kabelweg':hit.object.userData.station?'Getränkestation · Darstellung nach Handbuch':hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
+ const {g,ends}=hit.object.userData,raw=hit.object.userData.snack?'Selecta · Snackautomat':hit.object.userData.sgk?'Standverteiler und Kabelweg':hit.object.userData.station?'Getränkestation · Darstellung nach Handbuch':hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
  if(!measure&&hit.object.userData.mirror){window.cfBook(12);return}
  if(!measure&&g===8&&electro?.pick(hit.object.userData.appliance??ends.findIndex(i=>i>hit.faceIndex)))return;
  if(!measure&&g===8&&/^Stromschiene/i.test(raw)&&hit.point.z>2){
