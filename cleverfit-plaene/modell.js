@@ -45,6 +45,12 @@ function make(g,b){
    for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
    if(g===7&&labels[g][ends.length]==='Glas'){panes.push(...idx.subarray(m-ni,m));idx.fill(0,m-ni,m)}
    if(g===8&&((ends.length>=3744&&ends.length<=3753)||(ends.length>=3761&&ends.length<=3765)||ends.length===3775))idx.fill(0,m-ni,m);
+   if(g===3&&[32,173,301,302,303,304].includes(ends.length)){
+    for(let t=m-ni;t<m;t+=3){
+     const v=idx[t]*3;
+     if(pos[v]<12.1&&pos[v+1]>13.3&&pos[v+1]<21.65)idx.fill(0,t,t+3)
+    }
+   }
    if(g===11&&stationParts(ends.length))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
    if(g===10&&(ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);
@@ -64,7 +70,7 @@ function make(g,b){
   sheet.userData={g,ends:[Infinity]};groups[g].add(sheet);meshes.push(sheet);const blinds=facade(groups[g],cut);
   const panel=document.createElement('dialog'),btn=document.createElement('button');btn.textContent='Storen';btn.id='sun44';el('gym32').after(btn);
   panel.style.cssText='width:min(360px,92vw);margin:auto;padding:18px;border:none;border-radius:14px;color:#0b304b;background:white;font:14px system-ui';
-  panel.innerHTML='<b>Storen · Simulation</b><p>Die Belegung der Fenster ist eine Modellannahme.</p><select aria-label="Fenstergruppe" style="display:block;width:100%;background:#e5eff7;color:#133750;padding:9px"><option value="all">Alle Fenster</option><option value="A">S10 · Front / Seite</option><option value="B">S11 · Lounge / Büro</option>'+bays.map((_,i)=>'<option value="'+i+'">'+bayName(i)+'</option>').join('')+'</select><p><button>Auf</button> <button>Ab</button> <button>Schliessen</button></p>';
+  panel.innerHTML='<b>Storen · Simulation</b><p>Die Belegung der Fenster ist eine Modellannahme.</p><select aria-label="Fenstergruppe" style="display:block;width:100%;background:#e5eff7;color:#133750;padding:9px"><option value="all">Alle Fenster</option><option value="B">S10 · Links · Lounge / Büro</option><option value="A">S11 · Rechts · Front / Seite</option>'+bays.map((_,i)=>'<option value="'+i+'">'+bayName(i)+'</option>').join('')+'</select><p><button>Auf</button> <button>Ab</button> <button>Schliessen</button></p>';
   document.body.append(panel);btn.onclick=()=>panel.showModal();
   const position=bays.map(()=>0);
   let handle=0;
@@ -157,6 +163,7 @@ async function init(){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
  if(group===groups[3]){
    const keep=[];for(let i=0;i<pos.length;i+=6){
+    if(pos[i]<12.1&&pos[i+1]>13.3&&pos[i+1]<21.65&&pos[i+2]<.11)continue;
     if(pos[i]>40.34&&pos[i]<47.82&&pos[i+1]>2.21&&pos[i+1]<5.82)continue;
     for(let j=0;j<6;j++)keep.push(pos[i+j])
    }

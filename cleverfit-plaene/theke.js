@@ -1,6 +1,7 @@
+import {turnstile} from './drehkreuz.js';
 import {facade,bays,bayName} from './fenster.js';
 import * as T from './three.js';
-export function reception({controls,gateView,equipmentLayer,scene,plc,movable,stop,say,draw,where,visit}){
+export function reception({turnView,controls,gateView,equipmentLayer,scene,plc,movable,stop,say,draw,where,visit}){
  const ui=document.createElement('dialog');
  ui.id='ipad';
  const modes=['Betrieb','Putzlicht','Aus','Auto'];
@@ -37,7 +38,7 @@ export function reception({controls,gateView,equipmentLayer,scene,plc,movable,st
  <div class="row"><button id="runPad" class="go"></button><button id="logic">SPS-Logik</button></div>
  <hr><h3>Licht · gesamtes Studio</h3><div class="row">${htmlButtons(modes,'light')}</div>
  <p id="states"></p><small>Die Theke steuert alle normalen Leuchten. Putzlicht ist heller. Auto gibt Wochenprogramm, lokale Schalter und PIR wieder frei. Die Wahl beendet Licht-Handtests. Das Notlicht bleibt unabhängig.</small></section>
- <section><h3>Schalter an der Theke</h3>${['Drehkreuz','Schiebetor','Front / Seite','Lounge / Büro'].map((v,i)=>'<button data-device="'+i+'">'+v+'<span></span></button>').join('')}
+ <section><h3>Schalter an der Theke</h3>${['Drehkreuz','Schiebetor','Links · Lounge / Büro','Rechts · Front / Seite'].map((v,i)=>'<button data-device="'+i+'">'+v+'<span></span></button>').join('')}
  <small id="deskInfo" role="status">Schalter antippen, um die Bewegung in 3D zu sehen.</small>
  <hr><h3>Zeiterfassung · Demo</h3><div class="row"><output id="duration"></output><button id="punch" class="go"></button></div>
  <small id="record"></small><small>Die Stempeluhr läuft in Echtzeit bis zum Neuladen. Keine Personaldaten, keine Übermittlung.</small>
@@ -74,15 +75,21 @@ export function reception({controls,gateView,equipmentLayer,scene,plc,movable,st
  #deskKeys small{display:block;margin-top:7px;color:#c4e2f4}
  @media(max-height:520px){#deskKeys{right:6px;left:auto;transform:none;width:43vw;max-height:55vh;overflow:auto}}
  </style><div><strong>Theke · Direktschalter</strong><button id="closeKeys">Schliessen</button></div>
- <div>${htmlButtons(modes,'mode')}</div><div><button data-ctrl="0">Drehkreuz</button><button data-ctrl="1">Schiebetor</button><button id="goGate">Zum Tor</button></div>
- <div><button data-ctrl="2">S10 · Front / Seite</button><button data-ctrl="3">S11 · Lounge / Büro</button></div>
+ <div>${htmlButtons(modes,'mode')}</div><div><button data-ctrl="0">Drehkreuz</button><button data-ctrl="1">Schiebetor</button></div><div><button id="goTurn">Zum Drehkreuz</button><button id="goGate">Zum Tor</button></div>
+ <div><button data-ctrl="2">S10 · Links</button><button data-ctrl="3">S11 · Rechts</button></div>
  <small id="keyStatus" role="status">S5 · Lichtwahl und S10–S14 · Zugänge und Storen</small>`;
  document.body.append(direct);
  const keysBtn=document.createElement('button');keysBtn.id='keysDesk';keysBtn.textContent='Schalter';btn.before(keysBtn);
  const chooser=`<div class="row" style="margin-top:7px"><select aria-label="Storenfeld"><option value="-1">Alle Storen</option>${bays.map((_,i)=>'<option value="'+i+'">'+bayName(i)+'</option>').join('')}</select><button data-way="0">Auf</button><button data-way="1">Ab</button></div>`;
  direct.querySelector('small').insertAdjacentHTML('beforebegin',chooser);
  q('#deskInfo').insertAdjacentHTML('beforebegin',chooser);q('[aria-label="Storenfeld"]').id='baySelect';
- q('#deskInfo').insertAdjacentHTML('afterend','<button id="walkGate">Zum Schiebetor</button>');
+ q('#deskInfo').insertAdjacentHTML('afterend','<div class="row"><button id="walkTurn">Zum Drehkreuz</button><button id="walkGate">Zum Schiebetor</button></div>');
+ function goTurn(){
+  if(ui.open)ui.close();direct.hidden=true;plc.hide();
+  if(!equipmentLayer.visible)document.querySelector('.toggleEquipment').click();
+  turnView();say(turn.enabled?'Grün · einmal gerade durchgehen':'Gesperrt · zuerst an der Theke freigeben')
+ }
+ q('#walkTurn').onclick=direct.querySelector('#goTurn').onclick=goTurn;
  function goGate(){if(ui.open)ui.close();direct.hidden=true;plc.hide();gateView()}
  q('#walkGate').onclick=direct.querySelector('#goGate').onclick=goGate;
  const feedback=t=>{q('#deskInfo').textContent=t;direct.querySelector('#keyStatus').textContent=t;if(!ui.open&&direct.hidden)say(t)};
@@ -91,7 +98,7 @@ export function reception({controls,gateView,equipmentLayer,scene,plc,movable,st
  direct.querySelector('#closeKeys').onclick=()=>direct.hidden=true;
  direct.querySelectorAll('[data-mode]').forEach((b,i)=>b.onclick=()=>{plc.master(modes[i]);feedback('S5 · '+modes[i])});
  direct.querySelectorAll('[data-ctrl]').forEach((b,i)=>b.onclick=()=>drive(i));
- const idsFor=i=>shades.map((_,j)=>j).filter(j=>i===-1||i===2&&j<16||i===3&&j>=16);
+ const idsFor=i=>shades.map((_,j)=>j).filter(j=>i===-1||i===3&&j<16||i===2&&j>=16);
  function shadeSet(ids,value,name){
   const now=performance.now();
   for(const i of ids){shades[i].to=value;shades[i].at=now}
@@ -124,27 +131,23 @@ export function reception({controls,gateView,equipmentLayer,scene,plc,movable,st
  const changedAt=[0,0,0,0],target=[0,0,0,0],pos=[0,0,0,0];
  for(const m of movable)m.orig=m.pos.slice(3*m.start,3*(m.start+m.n));
  function place(i,v){
-
-  if(i===1)edge.position.y=1.43*v;
-  for(const {id,attr,orig,start,n} of movable){
-   if((id===4059)!==!!i)continue;
-   const sign=id===4052?1:-1;
-   for(let j=0;j<3*n;j+=3){
-    const offset=3*start+j;
-    if(i)attr.array[offset+1]=orig[j+1]+1.43*v;
-    else{
-     const z=orig[j+2]-.72;
-     attr.array[offset]=orig[j]+sign*z*Math.sin(v*Math.PI*.667);
-     attr.array[offset+2]=.72+z*Math.cos(v*Math.PI*.667)
-    }
-   }
+  edge.position.y=1.43*v;
+  for(const {attr,orig,start,n} of movable){
+   for(let j=1;j<3*n;j+=3)attr.array[3*start+j]=orig[j]+1.43*v;
    attr.addUpdateRange(3*start,3*n);attr.needsUpdate=true
   }
  }
-
- const passage=(x,y)=>pos[1]>=.995&&Math.abs(x-28.8)<.44&&Math.abs(y-6.03)<.51;
+ const turn=turnstile(equipmentLayer,done=>{
+  refresh=true;draw();
+  if(done){
+   target[0]=pos[0]=0;
+   const msg='Drehkreuz · Durchgang beendet · wieder gesperrt';
+   feedback(msg);plc.log(msg);sync()
+  }
+ });
+ const passage=(x,y)=>turn.passage(x,y)||pos[1]>=.995&&Math.abs(x-28.8)<.44&&Math.abs(y-6.03)<.51;
  const near=(i,x,y)=>i===0?Math.abs(x-32.54)<.13&&Math.abs(y-6.18)<.49:Math.abs(x-28.8)<.44&&Math.abs(y-6.03)<.7;
- function blocked(x,y){return [0,1].some(i=>pos[i]<.95&&near(i,x,y))}
+ function blocked(x,y){return turn.blocked(x,y)||pos[1]<.95&&near(1,x,y)}
  function sync(redraw=true){
   const r=plc.state();
   q('#simClock').textContent=r.time+' · '+(r.running?'×60':'Pause');
@@ -153,20 +156,26 @@ export function reception({controls,gateView,equipmentLayer,scene,plc,movable,st
   q('#states').innerHTML=['Grund 1','Grund 2','Cameo','Bilder','PopPack'].map((n,i)=>'<span class="led '+(r.out[i]?'on':'')+'">'+n+' · '+(r.out[i]?'Ein':'Aus')+'</span>').join('');
   direct.querySelectorAll('[data-mode]').forEach((b,i)=>b.setAttribute('aria-pressed',modes[i]===r.mode));
   for(const i of [2,3]){target[i]=pos[i]=+idsFor(i).every(j=>shades[j].to)}
-  direct.querySelectorAll('[data-ctrl]').forEach((b,i)=>{b.setAttribute('aria-pressed',!!target[i]);b.textContent=['Drehkreuz','Schiebetor','S10 · Front / Seite','S11 · Lounge / Büro'][i]+' · '+(i<2?target[i]?'Zu':'Auf':target[i]?'Auf':'Ab')});
+  direct.querySelectorAll('[data-ctrl]').forEach((b,i)=>{b.setAttribute('aria-pressed',!!target[i]);b.textContent=i===0?(target[0]?'Drehkreuz sperren':'Drehkreuz freigeben'):['Drehkreuz','Schiebetor','S10 · Links','S11 · Rechts'][i]+' · '+(i<2?target[i]?'Zu':'Auf':target[i]?'Auf':'Ab')});
   ui.querySelectorAll('[data-device]').forEach((b,i)=>{
-   b.setAttribute('aria-pressed',!!target[i]);b.querySelector('span').textContent=pos[i]!==target[i]?'In Bewegung':i<2?target[i]?'Offen · Schliessen':'Zu · Öffnen':target[i]?'Unten · Hoch':'Oben · Ab'
+   b.setAttribute('aria-pressed',!!target[i]);b.querySelector('span').textContent=i===0?(target[0]?'1 Durchgang · Sperren':'Freigeben'):pos[i]!==target[i]?'In Bewegung':i<2?target[i]?'Offen · Schliessen':'Zu · Öffnen':target[i]?'Unten · Hoch':'Oben · Ab'
   });
   if(redraw){refresh=true;draw()}
  }
  function drive(i,value=1-target[i]){
-  if(i>=2)return shadeSet(idsFor(i),value,i===2?'Front / Seite':'Lounge / Büro');
+  if(i>=2)return shadeSet(idsFor(i),value,i===2?'Links · Lounge / Büro':'Rechts · Front / Seite');
   if(!equipmentLayer.visible&&i<2)document.querySelector('.toggleEquipment').click();
   view([2,3,4,4][i]);
+  if(i===0){
+   if(!turn.set(value)){feedback('Bitte erst den Durchgang verlassen.');return false}
+   target[0]=pos[0]=+value;
+   const msg=value?'Drehkreuz · für einen Durchgang freigegeben':'Drehkreuz · gesperrt';
+   feedback(msg);plc.log(msg);sync();return true
+  }
   if(!value&&i<2&&near(i,...where())){feedback('Zum Schliessen zuerst den Durchgang verlassen.');return}
   if(innerWidth<=740||innerHeight<610)ui.scrollTop=0;
   target[i]=value;changedAt[i]=performance.now();
-  const msg=['Drehkreuz','Schiebetor','Front / Seite','Lounge / Büro'][i]+' · '+(i<2?value?'Öffnen':'Schliessen':value?'Ab':'Hoch');
+  const msg=['Drehkreuz','Schiebetor','Links · Lounge / Büro','Rechts · Front / Seite'][i]+' · '+(i<2?value?'Öffnen':'Schliessen':value?'Ab':'Hoch');
   feedback(msg);plc.log(msg);sync()
  }
  const gateBtn=document.createElement('button');gateBtn.id='slidingGate';gateBtn.hidden=true;document.body.append(gateBtn);
@@ -174,9 +183,10 @@ export function reception({controls,gateView,equipmentLayer,scene,plc,movable,st
  gateBtn.onclick=()=>drive(1);
  function tick(dt){
   const [x,y]=where();
+  turn.update(x,y,equipmentLayer.visible);
   gateBtn.hidden=!(equipmentLayer.visible&&direct.hidden&&!ui.open&&Math.abs(y-6.03)<.88&&Math.abs(x-28.8)<1.76&&document.getElementById('measurement').hidden);
   if(!gateBtn.hidden&&gateBtn.dataset.key!==[pos[1],target[1]].join()){gateBtn.dataset.key=[pos[1],target[1]].join();gateBtn.textContent='Schiebetor · '+(pos[1]!==target[1]?'in Bewegung':target[1]?'Schliessen':'Öffnen')}
-  shadeFrame();for(let i=0;i<2;i++)if(pos[i]!==target[i]){
+  shadeFrame();for(let i=1;i<2;i++)if(pos[i]!==target[i]){
    if(i<2&&!target[i]&&near(i,...where()))target[i]=1;
    const now=performance.now(),a=Math.max(dt,(now-changedAt[i])/1000)*(i<2?1.3:.51);changedAt[i]=now;pos[i]+=T.MathUtils.clamp(target[i]-pos[i],-a,a);
    place(i,pos[i]);refresh=true;draw();if(pos[i]===target[i])sync()
@@ -222,5 +232,5 @@ export function reception({controls,gateView,equipmentLayer,scene,plc,movable,st
   pad.visible=true;gl.setViewport(0,0,el.width/pr,el.height/pr);
   texture.needsUpdate=true
  }
- view(0);sync();return {passage,controls:control,windows:()=>{open();view(4)},pane,shade,open,action,tick,preview,blocked,sync,invalidate:()=>{refresh=true;draw()}}
+ view(0);sync();return {grant:()=>drive(0,1),advance:(x,y)=>turn.update(x,y,equipmentLayer.visible),passage,controls:control,windows:()=>{open();view(4)},pane,shade,open,action,tick,preview,blocked,sync,invalidate:()=>{refresh=true;draw()}}
 }

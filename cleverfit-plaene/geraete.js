@@ -211,7 +211,7 @@ export function equipment(T,scene,clip=null){
   }else strength(x,y,a,d);
   boxes.at(-1).device=d;boxes.at(-1).name=d.title
  }
- for(const d of items)if(d.fit)guided(d);
+ for(const d of items)if(d.fit&&!/^FIT([1-9]|1[0-7])$/.test(d.id))guided(d);
  for(const {cyl,col,ms}of pieces.values()){
   const mesh=new T.InstancedMesh(cyl?new T.CylinderGeometry(.5,.5,1,20):new RoundedBoxGeometry(T),new T.MeshStandardMaterial({color:col,metalness:col===chrome?.48:.15,roughness:.55,clippingPlanes:clip?[clip]:[]}),ms.length);
   mesh.userData.devices=ms.map(v=>v[1]);ms.forEach(([m],i)=>mesh.setMatrixAt(i,m));mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)

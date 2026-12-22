@@ -11,6 +11,8 @@ import {parts} from './dispo.js';
 import {simulation} from './sps.js';
 import {zones,pirShader} from './pir.js';
 import {reception} from './theke.js';
+import {badgeSystem} from './badge.js';
+let badges;
 let doors,plc,desk,masterMode='Auto';
 const movable=[];
 
@@ -75,6 +77,7 @@ function readSurface(e){
    if(!hit)return;
    const u=hit.object.userData;
    if(u.bay!=null){desk.shade(u.bay);e.stopImmediatePropagation();return}
+   if(badges?.hit(u,u.appliance??u.elIndex?.[hit.face?.a])){e.stopImmediatePropagation();return}
    if(u.tablet){desk.open();e.stopImmediatePropagation();return}
    if(u.g===7&&desk?.pane(hit.point)){e.stopImmediatePropagation();return}
    if(plc?.hit(u.appliance??u.elIndex?.[hit.face?.a])){e.stopImmediatePropagation();return}
@@ -351,10 +354,10 @@ function loop(now){
  if(Math.hypot(fx,fy)>.004){
   const ax=x,ay=y;
   const steps=Math.ceil(dt*Math.hypot(fx,fy)/.032)||1;
-  for(let j=0;j<steps;j++){const u=fx*dt/steps,v=fy*dt/steps;if(free(x+u,y))x+=u;if(free(x,y+v))y+=v}
+  for(let j=0;j<steps;j++){const u=fx*dt/steps,v=fy*dt/steps;if(free(x+u,y))x+=u;if(free(x,y+v))y+=v;desk?.advance(x,y)}
   phase+=Math.hypot(x-ax,y-ay)*(sprinting()?2.35:4.45);dirty=true
  }
- desk?.tick(dt);moveDoors(dt);plc.motion(now,x,y,yaw,pitch);if(!dirty)return;dirty=false;
+ badges?.tick(now);desk?.tick(dt);moveDoors(dt);plc.motion(now,x,y,yaw,pitch);if(!dirty)return;dirty=false;
  if((fx||fy)&&Math.hypot(fx,fy)<.004){fx=fy=0}
  
  const bob=$('bob').checked?Math.min(1,Math.hypot(fx,fy))*.014:0;
@@ -457,9 +460,9 @@ function make(g,b){
    let type=/vinyl/i.test(name)?1:/brick/i.test(name)?2:/Belco Sport/i.test(name)?3:0;
    if(g===11&&(ends.length===1897||ends.length===1898))type=5;
    const start=k/3;if(elIndex)elIndex.fill(ends.length,start,start+n);
-   const id=ends.length;if(g===11&&[4052,4053,4059].includes(id))movable.push({id,pos,start,n});if(g===8&&((id>=3744&&id<=3753)||(id>=3761&&id<=3765)||id===3775)){m+=ni;k+=n*3;ends.push(0);continue}
+   const id=ends.length;if(g===11&&id===4059)movable.push({id,pos,start,n});if(g===8&&((id>=3744&&id<=3753)||(id>=3761&&id<=3765)||id===3775)){m+=ni;k+=n*3;ends.push(0);continue}
    if(/^Glas$/.test(name)){for(let h=0;h<ni;h++)glass.push(ix[h]+start);m+=ni}else for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
-   if(g===11&&stationParts(ends.length))idx.fill(0,m-ni,m);
+   if(g===11&&(stationParts(ends.length)||id===4052||id===4053))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
    if(g===10&&(ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);
    const shift=g===8?shifts.get(ends.length):null,shelf=g===11&&[4172,4183].includes(ends.length),side=g===11&&[4159,4173].includes(ends.length);ends.push(m/3);
@@ -527,7 +530,7 @@ async function init(){
  locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2],['Küche · S30 ohne Fronten',35.94,25.21,Math.PI],['G-002 · Kraftgeräte',26.54,31.55,1.09],['G-002 · Zirkel',25.1,10.02,0],['G-002 · Hantelbänke',45.6,36.8,1.68],['G-002 · Ski-Ergometer',23.7,5.45,Math.PI]);
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;
- electro=electrical({scene,canvas:world,cam,walk:true,simulation:()=>plc,switchAction:id=>plc.click(id),draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>{viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});if(d.id==='PIR1'||d.id==='SD35'){detailX=x;detailY=y;inspectZ=pos.z+.06;pitch=Math.atan2(-.06,Math.hypot(pos.x-x,pos.y-y))}if(d.station){stationMode(d.station);detailX=x;detailY=y;inspectZ=.49;pitch=Math.atan2(pos.z-inspectZ,Math.hypot(pos.x-x,pos.y-y))}}});
+ electro=electrical({scene,canvas:world,cam,walk:true,simulation:()=>plc,switchAction:id=>id.startsWith('A')?(electro.close(),badges.present(id,true)):plc.click(id),draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>{viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});if(d.id==='PIR1'||d.id==='SD35'){detailX=x;detailY=y;inspectZ=pos.z+.06;pitch=Math.atan2(-.06,Math.hypot(pos.x-x,pos.y-y))}if(d.station){stationMode(d.station);detailX=x;detailY=y;inspectZ=.49;pitch=Math.atan2(pos.z-inspectZ,Math.hypot(pos.x-x,pos.y-y))}}});
  const cutRoom=[0,4,4,3,3,2,2,2,2,2,18,27,17,17,16,12,13,28,15,14,22,11,11,5,11,11,6,6,9,10,10,0,0,22,22,22,22,0,20,20,23,21,21,23,23,23,23,23,22];
  miniMap();spawn(/^S([1-9]|[1-3]\d|4[0-8])$/.test(back)?cutRoom[+back.slice(1)]:back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:back==='wellness'?7:0);input();
  detailNav=navigation($('place'),true,([a,b,z,u,v,h],title,s)=>{
@@ -563,14 +566,33 @@ async function init(){
    viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});
    detailX=x;detailY=y;inspectZ=pos.z+.035;pitch=Math.atan2(-.035,Math.hypot(pos.x-x,pos.y-y));dirty=true
  }});
- desk=reception({gateView:()=>{
+ desk=reception({turnView:()=>{
+  stop();electro.close();$('panel').hidden=true;if(measureOn)setMeasure(false);
+  if(jump(30.98,6.178,Math.PI/2)){pitch=-.54;$('place').value=''}
+ },gateView:()=>{
   stop();electro.close();$('panel').hidden=true;if(measureOn)setMeasure(false);
   if(jump(30.16,6.04,-Math.PI/2)){pitch=-.34;$('place').value=''}
  },controls:()=>{detailNav.show(7);electro.close()},equipmentLayer,scene,plc,movable,stop,say,draw:()=>dirty=true,where:()=>[x,y],visit:()=>{
   stop();electro.close();if(measureOn)setMeasure(false);$('panel').hidden=true;
   if(jump(31.32,8.53,0)){pitch=-.16;$('place').value=''}
  }});
- if(back==='schalter')desk.controls();if(back==='fenster')desk.windows();if(back==='wand')$('leave').click();
+ badges=badgeSystem({scene:equipmentLayer,entries,stop,draw:()=>{dirty=true},log:t=>plc.log(t),grant:()=>desk.grant(),
+  enabled:()=>equipmentLayer.visible&&!measureOn&&$('panel').hidden&&!document.querySelector('dialog[open]'),
+  where:()=>[x,y,yaw],showGear:()=>{if(!equipmentLayer.visible)document.querySelector('.toggleEquipment').click()},
+  showDoor:d=>{if(!d.open)toggleDoor(d)},
+  go:(a,b,u,v,h)=>{
+   stop();electro.close();if(measureOn)setMeasure(false);$('panel').hidden=true;
+   let best,score=Infinity;
+   for(let j=-16;j<=16;j++)for(let k=-16;k<=16;k++){
+    const X=a+j*.075,Y=b+k*.075,cost=j*j+k*k;
+    if(cost<score&&free(X,Y)){best=[X,Y];score=cost}
+   }
+   if(best&&jump(...best,Math.atan2(u-best[0],v-best[1]))){pitch=Math.atan2(h-.07-Number($('eye').value),Math.hypot(u-x,v-y));$('place').value=''}
+  }
+ });
+ for(const id of ['keysDesk','theke','electric','meter','spsBtn'])$(id).addEventListener('click',badges.close,true);
+ if(back==='badge')badges.open('A2');
+ if(back==='drehkreuz')desk.controls();if(back==='schalter')desk.controls();if(back==='fenster')desk.windows();if(back==='wand')$('leave').click();
  if(back==='theke')desk.open();
  if(back==='pir'){spawn(10);plc.show(4)}
  if(back==='sps'){spawn(30);plc.show()}
