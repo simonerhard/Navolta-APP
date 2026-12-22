@@ -45,7 +45,7 @@ export function snackShop({cx,sd,goods,group,cover},{focus,away,electrical,badge
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
  const skin=new T.MeshBasicMaterial({map}),side=solid(0xb5bdc2);
  const pack=add(new T.BoxGeometry(1,1,1),[side,side,skin,skin,side,side],0,0,0);
- let state='choose',item=null,time=0,drop=0,rest=0;
+ let state="choose",item=null,time=0,drop=0,rest=0,last=0;
  function hatch(open){
   for(const m of cover)m.visible=!open;
   tray.visible=lip.visible=line.visible=open
@@ -76,7 +76,7 @@ export function snackShop({cx,sd,goods,group,cover},{focus,away,electrical,badge
   pack.scale.set(w/1000,row===5?.064:.037,h/1000);
   pack.position.set(x,7.079,z+h/2000);pack.rotation.set(0,0,0);pack.visible=true;
   rest=.202+w/2000;drop=Math.sqrt(2*(pack.position.z-rest)/9.81);
-  time=0;state='vend';picker.disabled=action.disabled=true;action.textContent='Ausgabe läuft …';
+  last=performance.now();time=0;state='vend';picker.disabled=action.disabled=true;action.textContent='Ausgabe läuft …';
   msg.textContent='Badge erkannt · '+no+' · '+name;lamp.material.color.setHex(0x12ff65);
   log('Selecta · Badge A8 · Fach '+no+' · Zahlung simuliert');draw()
  }
@@ -88,7 +88,7 @@ export function snackShop({cx,sd,goods,group,cover},{focus,away,electrical,badge
  function tick(dt){
   if(!ui.hidden&&away())close();
   if(state!=='vend')return;
-  time+=Math.min(.065,dt);draw();
+  const now=performance.now();time+=Math.min(.32,Math.max(dt,(now-last)/1000));last=now;draw();
   const t=Math.max(0,(time-.65)/1.85),p=Math.min(t/drop,1),push=Math.min(1,time/.65);
   const bounce=Math.min(.21,Math.max(0,t-drop));
   if(time>.25)hatch(true);
