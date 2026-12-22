@@ -1,5 +1,5 @@
 /* Bachem LOTO: cached offline shell with network refresh */
-const VERSION='bachem-loto-training-v7';
+const VERSION='bachem-loto-training-v8';
 const ASSETS=['./','./index.html','./dokumente.html','./manifest.webmanifest','./icon.svg','./i18n.js','./docs-i18n.js','./install.js','./handbuch.html'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(VERSION).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));
