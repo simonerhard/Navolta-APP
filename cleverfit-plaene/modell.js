@@ -1,3 +1,4 @@
+import {modelTarget} from './alarmziel.js';
 import {items as fireDevices} from './elektropunkte.js';
 import {centrale,manualPoint} from './zentrale.js';
 import {wallArt} from './wandbilder.js';
@@ -221,6 +222,9 @@ async function init(){
  el('mode').add(new Option('Standschrank','sgk'));
  el('mode').onchange=()=>{if(el('mode').value==='sgk')showBoard();else {const was=boardOnly;visibility(presets[el('mode').selectedIndex]);if(was)fit()}};
  if(id==='technik'||/^uv[0-9]*$/.test(id))showBoard();
+ modelTarget(id,scene,camera,controls,()=>{
+  activate('');electro.close();visibility([5,7,8,10,11,13]);el('cut').value=6;height()
+ },draw);
  if(id==='bmz'){
   visibility([5,7,8,10,11]);el('key').textContent='Brandmeldezentrale · Eingang';
   controls.target.set(27.38,3.77,1.43);camera.position.set(28.8,3.77,1.62);controls.update();el('tour').href='rundgang.html#bmz';draw()

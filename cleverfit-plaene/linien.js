@@ -84,5 +84,5 @@ export function switchboard({dlg,sources,active,paint,log,select,showTest}){
  }
  const current=()=>sources.find(d=>d.id===select.value);
  sync(current());tab(0);record('Simulation bereit');
- return {render,record,tab,sync,why,preview:()=>off.size,summary:()=>[...off].map(label).join(', ')}
+ return {description:d=>path(d).line+" / "+label(path(d).group),render,record,tab,sync,why,preview:()=>off.size,summary:()=>[...off].map(label).join(', ')}
 }

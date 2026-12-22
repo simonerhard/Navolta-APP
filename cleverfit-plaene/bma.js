@@ -1,3 +1,4 @@
+import {alarmTargets,lamp,room} from './alarmziel.js';
 import {switchboard} from './linien.js';
 import {centrale,manualPoint} from './zentrale.js';
 import * as T from './three.js';
@@ -6,7 +7,7 @@ const extinguishers=[[34.33,2.59,.228,'Eingang'],[10.4,12.79,.29,'Kursraum'],[13
 const isIndicator=d=>d.title==='Türindikator';
 const sources=items.filter(d=>['HFM','BM','FW'].includes(d.k));
 const outputs=items.filter(d=>d.k==='SG'||isIndicator(d));
-const zone=d=>d.room.replace(' gemäss FWLP','').replace('Nebenbereich Kursraum','Kursraum');
+
 export function alarm(scene,{draw,stop,log,focus,say,entrance}){
  const key=document.createElement('button'),dlg=document.createElement('dialog');
  key.id='bma';document.getElementById('fire').after(key);
@@ -56,7 +57,7 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
  <output aria-live="polite"></output><span id="bmClock"></span>
  <button id="bmAck">Quittieren</button> <button id="bmFull">Testalarm sofort</button>
  <button id="bmHome">Zur Zentrale</button> <button id="bmQuiet">Ton aus</button> <button id="bmReset">Rückstellen</button>
- <span id="bmCount"></span>
+ <div id="bmFaults"></div><span id="bmCount"></span>
  <nav><button data-bm-tab>Meldertest</button><button data-bm-tab>Gruppen / Linien</button><button data-bm-tab>Ereignisse</button></nav>
  <section id="bmExercise"><label>Alarmquelle<select id="bmSource"></select></label>
  <div id="bmRoute"></div>
@@ -73,6 +74,7 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
  <small>Keine Verbindung zur realen Anlage oder Feuerwehr. Raumzuordnung für die Simulation. Die Treppenhäuser mit den Tastern 698 und 699 sind im Rundgang nicht begehbar. Beide lassen sich hier testen.</small></section>`;
  const q=id=>dlg.querySelector('#bm'+id),status=dlg.querySelector('output');
  let circuit;
+
  const screen=centrale(scene),flame=document.createElement('div');
  flame.id='demoFlame';flame.hidden=true;flame.innerHTML='<i></i><b></b>';document.body.append(flame);
  let phase=0,until=0,seconds=0,ignition,timer;
@@ -82,7 +84,7 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
   const title=['Bereit','Quittieren','Erkundung','Testalarm'][phase];
   q('Clock').textContent=until?title+' · '+countdown:'';
   key.textContent=phase?'BMA · '+title+' '+countdown:circuit?.preview()?'BMA · '+circuit.preview()+' aus':'BMA';
-  const first=[...active][0];screen(title,first?first.id+' · '+first.room:undefined,countdown,phase===3?2:+!!phase,circuit?.preview()||0);draw()
+  const first=[...active][0];screen(title,first?first.id+' · '+room(first)+(active.size>1?'  +'+(active.size-1):''):undefined,first?[countdown,circuit.description(first)].filter(Boolean).join(' · '):countdown,phase===3?2:+!!phase,circuit?.preview()||0);draw()
  }
  function change(next,duration=0){
   clearInterval(timer);phase=next;until=duration?performance.now()+duration*1000:0;
@@ -100,6 +102,7 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
  function cancelTool(){clearTimeout(ignition);flame.hidden=true}
  
  const active=new Set(),lights=new Map(),meshMap=new Map();
+ const targets=alarmTargets({dlg,scene,focus,draw,stop,show,active});
  let audio,osc,volume,muted=false,test,timeout;
  const emit=(p,r,d)=>{
   const o=new T.Mesh(new T.SphereGeometry(r,16,10),new T.MeshBasicMaterial({color:0xff2418,toneMapped:false}));
@@ -114,21 +117,32 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
   }else if(d.k==='SG'||d.k==='BM')emit([x,y,z-(z<3?0:.039)],d.k==='SG'?.107:.026,d);
   if(sources.includes(d))q('Source').add(new Option(d.id+' · '+d.room+(d.k==='FW'?' · Gr. '+d.fw[2]:''),d.id))
  }
+ const halos=new Map();
  scene.traverse(o=>{if(o.userData.alarmLens)lights.set(items.find(d=>d.id===o.userData.alarmLens),o)});
+ const glow=document.createElement('canvas');glow.width=glow.height=96;
+ const context=glow.getContext('2d'),gradient=context.createRadialGradient(48,48,0,48,48,48);
+ gradient.addColorStop(0,'#ff3c0c');gradient.addColorStop(.24,'#ff1000ac');gradient.addColorStop(1,'#ff0d0000');
+ context.fillStyle=gradient;context.fillRect(0,0,96,96);
+ const haloMap=new T.CanvasTexture(glow);haloMap.colorSpace=T.SRGBColorSpace;
+ for(const [d,o] of lights)if(d&&isIndicator(d)){
+  const halo=new T.Sprite(new T.SpriteMaterial({map:haloMap,transparent:true,depthWrite:false,toneMapped:false}));
+  halo.position.copy(o.position);halo.position.addScaledVector(o.getWorldDirection(new T.Vector3()),.015);halo.scale.set(.205,.158,1);halo.userData.decor=true;
+  scene.add(halo);halos.set(d,halo);o.material.toneMapped=false
+ }
  for(const [i,e] of extinguishers.entries())q('Ext').add(new Option(e[3],i));
- function on(d){return test===d||active.has(d)||active.size>0&&(d.k==='SG'&&phase===3||isIndicator(d)&&[...active].some(s=>zone(d)===zone(s)))}
+ function on(d){return test===d||active.has(d)||active.size>0&&(d.k==='SG'&&phase===3||isIndicator(d)&&[...active].some(s=>lamp(s)?.id===d.id))}
  function paint(){
   for(const [d,o] of lights)if(d){
-   if(isIndicator(d))o.material.color.setHex(on(d)?0xff1305:0x671b18);else o.visible=on(d)
+   if(isIndicator(d)){o.material.color.setHex(on(d)?0xff1305:0x440f0c);halos.get(d).visible=on(d)}else o.visible=on(d)
   }
   const ix=q('Out').selectedIndex;q('Out').replaceChildren();
   for(const d of outputs)q('Out').add(new Option((on(d)?'● EIN':'○ AUS')+' · '+d.id+' · '+d.room,d.id));
   q('Out').selectedIndex=Math.max(0,ix);
   const labels=outputs.filter(d=>isIndicator(d)&&on(d)).map(d=>d.room);
-  status.textContent=(active.size?'TESTALARM · '+[...active].map(d=>d.id+' '+d.room).join(', '):'Bereit')+'\nSignalgeber aktiv · '+outputs.filter(d=>d.k==='SG'&&on(d)).length+' / 5\nTürindikatoren · '+(labels.join(', ')||'aus');
+  status.textContent=(active.size?'TESTALARM · '+[...active].map(d=>d.id+' '+room(d)).join(', '):'Bereit')+'\nSignalgeber aktiv · '+outputs.filter(d=>d.k==='SG'&&on(d)).length+' / 5\nTürindikatoren · '+(labels.join(', ')||'aus');
   status.style.background=phase===3?'#ac1b2f':phase?'#7f4a10':'#115c54';
   q('Ack').disabled=phase!==1;q('Full').disabled=phase!==1&&phase!==2;
-  circuit.render();
+  circuit.render();targets.render(circuit);
   q('Tool').disabled=!!circuit.why(source())||source().k!=='BM'||active.has(source())||!flame.hidden;
   q('Time').disabled=q('Delay').disabled=!!phase;
   clock();
@@ -149,7 +163,7 @@ export function alarm(scene,{draw,stop,log,focus,say,entrance}){
  function source(){return sources.find(d=>d.id===q('Source').value)}
  function output(){return outputs[q('Out').selectedIndex]}
  function show(d){
-  stop();circuit.tab(0);if(sources.includes(d)){q('Source').value=d.id;circuit.sync(d)}
+  stop();targets.clear();circuit.tab(0);if(sources.includes(d)){q('Source').value=d.id;circuit.sync(d)}
   if(outputs.includes(d))q('Out').value=d.id;paint();if(!dlg.open)dlg.showModal()
  }
  function locate(d){dlg.close();focus(d.id==='HFM697'?new T.Vector3(27.265,2.95,1.4):new T.Vector3(...d.xyz),d.id+' · '+d.room,d.id==='HFM697'?1:d.normal)}

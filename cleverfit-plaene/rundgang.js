@@ -20,6 +20,7 @@ import {snackShop} from './snacks.js';let vending,water;
 import {badgeSystem} from './badge.js';
 import {runtime,units} from './wellness.js';
 let badges,updateBeds;
+const canopies=[];
 const activeBeds=new T.Vector3();
 const sessions=runtime((d,reason)=>{
  activeBeds.setComponent(d.i,+!!d.until);dirty=true;desk?.invalidate();
@@ -90,6 +91,10 @@ function readSurface(e){
    const u=hit.object.userData;
    if(bma?.hit(u,u.appliance??u.elIndex?.[hit.face?.a],hit.point)){e.stopImmediatePropagation();return}
    if(water?.hit(u,hit.point)){e.stopImmediatePropagation();return}
+   if(u.g===11&&hit.point.x>34.29&&hit.point.x<35.72&&hit.point.z<1.82){
+    const bed=units.slice(0,2).find((d,i)=>Math.abs(hit.point.y-(9.54+3.25*i))<1.24);
+    if(bed){badges.open(bed.id);e.stopImmediatePropagation();return}
+   }
    if(u.turf){say(u.turf);e.stopImmediatePropagation();return}
    if(u.snack){vending.hit(hit.point);e.stopImmediatePropagation();return}
    if(u.bay!=null){desk.shade(u.bay);e.stopImmediatePropagation();return}
@@ -509,6 +514,10 @@ function make(g,b){
     for(let l=0;l<12;l+=4)pos[k++]=a[l]*X+a[l+1]*Y+a[l+2]*Z+a[l+3];
     if(shift){pos[k-3]+=shift[0];pos[k-2]+=shift[1];pos[k-1]+=shift[2]}if(shelf)pos[k-1]-=.05;if(side)pos[k-1]=.312+(pos[k-1]-.312)*(.572/.622);color[k-3]=base.r*255;color[k-2]=base.g*255;color[k-1]=base.b*255
    }
+   if(g===11&&[1893,1894,1895,1896,1897,1898].includes(id)){
+    const rest=pos.slice(start*3,k);
+    canopies.push({i:(id-1893)%2,start:start*3,rest,angle:0})
+   }
    if(g===8&&name==='Teil'){
     let lo=Infinity,hi=-Infinity;for(let t=start;t<k/3;t++){lo=Math.min(lo,pos[3*t+2]);hi=Math.max(hi,pos[3*t+2])}
     if(lo>2.5&&lo<3&&hi-lo>.08&&hi-lo<.105)type=4
@@ -519,7 +528,10 @@ function make(g,b){
  if(k!==pos.length||m!==idx.length||ends.length!==labels[g].length)throw Error('Modellprüfung '+g);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(color,3,true));geo.setIndex(new T.BufferAttribute(idx,1));finishRoom(g,geo,ends,scene,g===11?equipmentLayer:null,null);
 
- if(g===11)for(const m of movable)m.attr=geo.attributes.position;
+ if(g===11){
+  for(const m of movable)m.attr=geo.attributes.position;
+  for(const h of canopies)h.attr=geo.attributes.position
+ }
  geo.setAttribute('kind',new T.BufferAttribute(types,1));
  const mat=material();if(g===10){mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-3}mats.push(mat);// Give the camera smaller batches to cull behind the visitor.
  const tiles=new Map();
@@ -587,6 +599,8 @@ async function init(){
   raumteiler:['Lounge · Raumteiler',35.58,4.92,1.78,-.19],
   abfall:['Lounge · Abfallmöbel',41.73,5.75,0,-.55],
   handmelder:['Handmelder · Eingang',28.53,3.11,-1.68,-.22],
+  solarium1:['Solarium 1 · Badge',36.88,9.6,-1.59,-.35],
+  solarium2:['Solarium 2 · Badge',36.88,12.8,-1.56,-.35],
   empfang:['Empfang · Theke',29.52,5.18,.51,-.16],
   lavabo:['Lavabo · WC Herren',44.54,14.36,Math.PI,-.39],
   lavabodamen:['Lavabo · WC Damen',44.54,20.27,0,-.39],
@@ -629,13 +643,29 @@ async function init(){
  const strip=new T.Mesh(new T.BoxGeometry(.022,.25,.028),new T.MeshBasicMaterial({color:0x14fff1}));indicator.add(strip);
  const massageLamp=new T.Mesh(new T.BoxGeometry(.04,1.99,.023),new T.MeshBasicMaterial({color:0x04deca}));massageLamp.position.set(35.24,16.25,.59);indicator.add(massageLamp);
  indicator.visible=false;
- const statusEl=document.createElement('div');document.body.append(statusEl);statusEl.hidden=true;
- statusEl.style.cssText='position:fixed;left:50%;top:25%;transform:translateX(-50%);padding:8px 13px;background:#10283de8;color:white;border-radius:8px;pointer-events:none;font:bold 13px system-ui;z-index:4;white-space:nowrap';
+ const statusEl=document.createElement('button');statusEl.id='bedControl';document.body.append(statusEl);statusEl.hidden=true;
+ statusEl.style.cssText='position:fixed;left:50%;top:25%;transform:translateX(-50%);padding:8px 13px;background:#10283de8;color:white;border-radius:8px;pointer-events:auto;font:bold 13px system-ui;z-index:4;white-space:nowrap;max-width:97vw';
+ let bedTime=performance.now(),nearBed=null;
+ statusEl.onclick=()=>{if(nearBed)badges.open(nearBed.id)};
  function beds(now){
+  const dt=Math.max(0,Math.min(.25,(now-bedTime)/1000));bedTime=now;
+  for(const h of canopies){
+   const target=units[h.i].until?1:0;
+   if(h.angle===target)continue;
+   h.angle+=Math.sign(target-h.angle)*Math.min(Math.abs(target-h.angle),dt*.8);
+   const a=.435*h.angle*h.angle*(3-2*h.angle),c=Math.cos(a),s=Math.sin(a);
+   const p=h.attr.array;
+   for(let k=0;k<h.rest.length;k+=3){
+    if(h.rest[k+2]<1.08)continue;
+    const dx=h.rest[k]-34.56,dz=h.rest[k+2]-1.215;
+    p[h.start+k]=34.56+c*dx+s*dz;p[h.start+k+2]=1.215-s*dx+c*dz
+   }
+   h.attr.addUpdateRange?.(h.start,h.rest.length);h.attr.needsUpdate=true;dirty=true
+  }
   sessions.tick(now);
   const current=x>34.08&&x<37.65&&y>8.13&&y<17.48?units[y<11.38?0:y<14.56?1:2]:null;
-  statusEl.hidden=!current||measureOn||!equipmentLayer.visible;
-  if(current){const label=current.name+' · '+(current.until?'Ein · '+Math.max(0,Math.ceil((current.until-now)/1000))+' s':'Aus');if(statusEl.textContent!==label)statusEl.textContent=label}
+  nearBed=current;statusEl.hidden=!current||measureOn||!equipmentLayer.visible||!$('badge45')?.hidden;
+  if(current){const label=current.name+' · '+(current.until?'Ein · '+Math.max(0,Math.ceil((current.until-now)/1000))+' s · Bedienen':'Badge · Start');if(statusEl.textContent!==label)statusEl.textContent=label}
   indicator.visible=!!units[2].until;
   if(indicator.visible){const v=16.24+.84*Math.sin(now*.0027);if(!strip.position.x||Math.abs(v-strip.position.y)>.014){strip.position.set(35.258,v,.49);dirty=true}}
  }
@@ -686,6 +716,7 @@ async function init(){
  });
  for(const id of ['keysDesk','theke','electric','meter','spsBtn'])$(id).addEventListener('click',badges.close,true);
  if(back==='selecta')vending.open();
+ if(back==='solarium1'||back==='solarium2')badges.open(back==='solarium1'?'A6':'A5');
  if(back==='wellness')badges.open('A6');if(back==='badge')badges.open('A2');
  if(back==='drehkreuz')desk.controls();if(back==='schalter')desk.controls();if(back==='fenster')desk.windows();if(back==='wand')$('leave').click();
  if(back==='theke'||back==='raumklang')desk.open();if(back==='raumklang')document.getElementById('musicToggle').click();
@@ -694,7 +725,7 @@ async function init(){
  if(back==='training')spawn(30);if(back==='cardio')spawn(20);
  if(back==='kursraum')visit('front');
  bma=alarm(scene,{entrance:()=>{if(measureOn)setMeasure(false);$('panel').hidden=true;spawn(tourStart)},draw:()=>dirty=true,stop,log:t=>plc.log(t),say,focus:(pos,title,normal)=>{
-  stop();electro.close();if(measureOn)setMeasure(false);inspectZ=0;
+  stop();badges.close();electro.close();if(measureOn)setMeasure(false);inspectZ=0;
   viewDetector({pos,normal,btn:{title}})
  }});
  if(back==='bma')bma.show();

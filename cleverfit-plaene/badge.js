@@ -80,8 +80,9 @@ export function badgeSystem({vending,sessions,showLogic,scene,entries,go,showDoo
   const d=unit(sel.value);if(!d)return;
   if(!valid(input.valueAsNumber)){output.textContent='Bitte 1 bis 3600 ganze Sekunden eingeben.';return}
   d.seconds=input.valueAsNumber;
+  if(!sessions.power){output.textContent='Start gesperrt · SPS-Ausgang A1.1 ist aus.';return}
   present(d.id,false);
-  if(sessions.start(d)){viewBed(d);output.textContent='Badge erkannt · '+d.name+' gestartet.'}
+  if(sessions.start(d)){viewBed(d);if(d.i<2)close();output.textContent='Badge erkannt · '+d.name+' gestartet.'}
   else output.textContent='Tür freigegeben. Start gesperrt. Prüfe in der SPS den Ausgang A1.1.';
   refreshBed()
  };
