@@ -1,3 +1,5 @@
+import {alarm} from './bma.js';
+let bma;
 import {studio,planter} from './studio.js';
 import {sanitation} from './wasser.js';
 import {sprintLane} from './rasen.js';
@@ -86,6 +88,7 @@ function readSurface(e){
  if(!measureOn){
    if(!hit)return;
    const u=hit.object.userData;
+   if(bma?.hit(u,u.appliance??u.elIndex?.[hit.face?.a],hit.point)){e.stopImmediatePropagation();return}
    if(water?.hit(u,hit.point)){e.stopImmediatePropagation();return}
    if(u.turf){say(u.turf);e.stopImmediatePropagation();return}
    if(u.snack){vending.hit(hit.point);e.stopImmediatePropagation();return}
@@ -569,12 +572,21 @@ async function init(){
  reflectScene=install(scene);pickLamp=lightingPanel($('lamps'),stop);
  locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2],['Küche · S30 ohne Fronten',35.94,25.21,Math.PI],['G-002 · Kraftgeräte',26.54,31.55,1.09],['G-002 · Zirkel',25.1,10.02,0],['G-002 · Hantelbänke',45.6,36.8,1.68],['G-002 · Ski-Ergometer',23.7,5.45,Math.PI]);
  locations.push(['Selecta · Lounge',45.229,5.28,0],['Sprintrasen · 10 m',20.42,5.446,-Math.PI/2]);
- const tours={navolta:['Navolta · Trainingsbereich',32.48,13.66,3.035,-.036],circle:['Zirkel · Trinkflaschen',24.16,15.55,2.405,-.43],dusche:['Dusche Herren · Armatur',49.163,15.15,0,-.13],duschedamen:['Dusche Damen · Armatur',49.163,19.30,Math.PI,-.13],wc:['WC Herren · Spülung',44.818,15.72,0,-.94],wcdamen:['WC Damen · Spülung',44.818,18.76,Math.PI,-.94],wciv:['WC barrierefrei · Spülung',40.88,15.72,.15,-.76]};
+ const tours={
+  empfang:['Empfang · Theke',29.52,5.18,.51,-.16],
+  lavabo:['Lavabo · WC Herren',44.54,14.36,Math.PI,-.39],
+  lavabodamen:['Lavabo · WC Damen',44.54,20.27,0,-.39],
+  garderobeh:['Lavabo · Garderobe Herren',45.54,11.39,0,-.39],
+  garderobed:['Lavabo · Garderobe Damen',45.54,23.24,Math.PI,-.39],
+  lavaboiv:['Lavabo · barrierefrei',40.26,15.745,Math.PI/2,-.43],
+  putzbecken:['Ausguss · Putzraum',42.02,18.977,Math.PI/2,-.41],
+  spuele:['Spüle · Küche',36.53,23.52,Math.PI,-.47],
+  navolta:['Navolta · Trainingsbereich',32.48,13.66,3.035,-.036],circle:['Zirkel · Trinkflaschen',24.16,15.55,2.405,-.43],dusche:['Dusche Herren · Armatur',49.163,15.15,0,-.13],duschedamen:['Dusche Damen · Armatur',49.163,19.30,Math.PI,-.13],wc:['WC Herren · Spülung',44.818,15.72,0,-.94],wcdamen:['WC Damen · Spülung',44.818,18.76,Math.PI,-.94],wciv:['WC barrierefrei · Spülung',40.88,15.72,.15,-.76]};
  const tourStart=locations.length;
  locations.push(...Object.values(tours));
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;
- electro=electrical({scene,canvas:world,cam,walk:true,simulation:()=>plc,switchAction:id=>id.startsWith('A')?(electro.close(),badges.present(id,true)):plc.click(id),draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>{viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});if(d.id==='PIR1'||d.id==='SD35'){detailX=x;detailY=y;inspectZ=pos.z+.06;pitch=Math.atan2(-.06,Math.hypot(pos.x-x,pos.y-y))}if(d.station){stationMode(d.station);detailX=x;detailY=y;inspectZ=.49;pitch=Math.atan2(pos.z-inspectZ,Math.hypot(pos.x-x,pos.y-y))}}});
+ electro=electrical({scene,canvas:world,cam,walk:true,alarmAction:d=>{electro.close();bma.show(d)},simulation:()=>plc,switchAction:id=>id.startsWith('A')?(electro.close(),badges.present(id,true)):plc.click(id),draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>{viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});if(d.id==='PIR1'||d.id==='SD35'){detailX=x;detailY=y;inspectZ=pos.z+.06;pitch=Math.atan2(-.06,Math.hypot(pos.x-x,pos.y-y))}if(d.station){stationMode(d.station);detailX=x;detailY=y;inspectZ=.49;pitch=Math.atan2(pos.z-inspectZ,Math.hypot(pos.x-x,pos.y-y))}}});
  const cutRoom=[0,4,4,3,3,2,2,2,2,2,18,27,17,17,16,12,13,28,15,14,22,11,11,5,11,11,6,6,9,10,10,0,0,22,22,22,22,0,20,20,23,21,21,23,23,23,23,23,22];
  miniMap();spawn(/^S([1-9]|[1-3]\d|4[0-8])$/.test(back)?cutRoom[+back.slice(1)]:back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:Object.hasOwn(tours,back)?tourStart+Object.keys(tours).indexOf(back):back==='rasen'?tourStart-1:back==='selecta'?tourStart-2:back==='wellness'?7:0);input();
  detailNav=navigation($('place'),true,([a,b,z,u,v,h],title,s)=>{
@@ -667,7 +679,12 @@ async function init(){
  if(back==='sps'){spawn(30);plc.show()}
  if(back==='training')spawn(30);if(back==='cardio')spawn(20);
  if(back==='kursraum')visit('front');
- if(back==="brandmelder")viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();
+ bma=alarm(scene,{draw:()=>dirty=true,stop,log:t=>plc.log(t),say,focus:(pos,title,normal)=>{
+  stop();electro.close();if(measureOn)setMeasure(false);inspectZ=0;
+  viewDetector({pos,normal,btn:{title}})
+ }});
+ if(back==='bma')bma.show();
+ if(back==='brandmelder')viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();
  if(back==='PIR1'){$('back').href='modell.html#PIR1';electro.kitchenPIR()}$('wait').hidden=true;requestAnimationFrame(loop)
 }
 init().catch(e=>{console.error(e);$('loading').textContent='Rundgang konnte nicht starten. Bitte WebGL 2 und Internetverbindung prüfen.'})

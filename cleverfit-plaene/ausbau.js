@@ -53,8 +53,8 @@ export function install(scene,groups,meshes,cut){
    }else if(pir){
     face(add(8,new T.Mesh(new T.SphereGeometry(.021,20,12),basic(0xc5d9e3)),i),x,y,z,a).translateZ(dz+.013)
    }else if(indicator){
-    part(.063,.034,.008,dark,dz+.017);part(.055,.024,.009,lens,dz+.022);
-    part(.046,.004,.002,basic(0xffb770),dz+.027)
+    part(.063,.034,.008,dark,dz+.017);part(.055,.024,.009,basic(0x671b18),dz+.022).userData.alarmLens=d.id;
+    part(.046,.004,.002,basic(0xe37961),dz+.027)
    }else part(.012,.012,.004,dark,dz+.015)
   }
  }
@@ -148,26 +148,52 @@ export function install(scene,groups,meshes,cut){
     block(8,x,y,1.079,.046,.011,.004,basic(0x75e6bf),i)
   }
  }
- const rt=new T.WebGLRenderTarget(768,768),eye=new T.PerspectiveCamera(),matrix=new T.Matrix4();
- const live=new T.MeshBasicMaterial({map:rt.texture,color:0xe4eff4,clippingPlanes:clip});
+ // Ein gemeinsames Spiegelbild je Wand, weitere Ziele nur für andere Ebenen.
+ const walls=scene.children.filter(o=>o.isMesh&&o.userData.g===5),ray=new T.Raycaster();
+ const planes=new Map(),slots=[],frustum=new T.Frustum(),vp=new T.Matrix4();
+ for(const panel of panels){
+  const {o,n}=panel,key=[n.x,n.y,n.dot(o.position)].map(v=>Math.round(v*1000)).join('/');
+  if(!planes.has(key))planes.set(key,[]);
+  planes.get(key).push(panel)
+ }
+ function slot(size){
+ const rt=new T.WebGLRenderTarget(size,size),eye=new T.PerspectiveCamera(),matrix=new T.Matrix4();
+ const live=new T.MeshBasicMaterial({map:rt.texture,color:0xf9fcff,clippingPlanes:clip});
  live.onBeforeCompile=s=>{
   s.uniforms.reflection={value:matrix};
   s.vertexShader='uniform mat4 reflection; varying vec4 projected;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n projected=reflection*modelMatrix*vec4(position,1.);');
-  s.fragmentShader='varying vec4 projected;\n'+s.fragmentShader.replace('#include <map_fragment>','diffuseColor.rgb*=texture2D(map,projected.xy/projected.w*.5+.5).rgb; diffuseColor.rgb+=vec3(.09,.13,.16);');
+  s.fragmentShader='varying vec4 projected;\n'+s.fragmentShader.replace('#include <map_fragment>','diffuseColor.rgb*=texture2D(map,projected.xy/projected.w*.5+.5).rgb;');
  };
+  return {rt,eye,matrix,live}
+ }
  return (gl,c)=>{
-  let best,score=Infinity;
-  const dir=c.getWorldDirection(new V());
-  for(const p of panels){
-   const {o,n,r}=p;o.material=silver;
-   if(!o.parent.visible||cut&&o.position.z-r>cut.constant)continue;
-   const delta=o.position.clone().sub(c.position),d=delta.length();
-   if(d>8+r||delta.dot(n)>-.04||delta.dot(dir)<0)continue;
-   const rank=d+5*(1-dir.dot(delta.normalize()));
-   if(rank<score){score=rank;best=p}
+  c.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(vp.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse));
+  const candidates=[],forward=c.getWorldDirection(new V());
+  for(const wall of planes.values()){
+   let score=Infinity;
+   for(const {o,n,r} of wall){
+    o.material=silver;
+    if(!o.visible||!o.parent.visible||cut&&o.position.z-r>cut.constant)continue;
+    const delta=o.position.clone().sub(c.position),d=delta.length();
+    if(d>32+r||delta.dot(n)>-.02||!frustum.intersectsSphere(new T.Sphere(o.position,r)))continue;
+    if(walls.length&&d>2.3){
+     ray.set(c.position,delta.clone().normalize());ray.far=d-.24;
+     if(ray.intersectObjects(walls,false).length)continue
+    }
+    const angle=forward.dot(delta.normalize());
+    score=Math.min(score,d+4*(1-angle))
+   }
+   if(Number.isFinite(score))candidates.push({wall,score})
   }
-  if(!best)return;
-  const {o,n}=best;
+  const chosen=candidates.sort((a,b)=>a.score-b.score).slice(0,cut?1:3);
+  if(!chosen.length)return;
+  const old=gl.getRenderTarget(),visible=panels.filter(p=>p.o.visible);
+  try{
+   for(const p of visible)p.o.visible=false;
+   for(const [i,{wall}] of chosen.entries()){
+    const {o,n}=wall[0],dir=forward.clone();
+    const {rt,eye,matrix,live}=slots[i]??=slot(i===0?768:384);
   eye.copy(c,false);
   eye.position.addScaledVector(n,2*n.dot(o.position.clone().sub(c.position)));
   eye.up.set(0,1,0).applyQuaternion(c.quaternion).reflect(n);
@@ -177,9 +203,14 @@ export function install(scene,groups,meshes,cut){
   const q=new T.Vector4((Math.sign(v.x)+p[8])/p[0],(Math.sign(v.y)+p[9])/p[5],-1,(1+p[10])/p[14]);
   v.multiplyScalar(2/v.dot(q));p[2]=v.x;p[6]=v.y;p[10]=v.z+1;p[14]=v.w;
   matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);
-  const old=gl.getRenderTarget();o.visible=false;
-  try{gl.setRenderTarget(rt);gl.render(scene,eye)}finally{gl.setRenderTarget(old);o.visible=true}
-  o.material=live
+    eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+    gl.setRenderTarget(rt);gl.render(scene,eye);
+    for(const p of wall)p.o.material=live
+   }
+  }finally{
+   gl.setRenderTarget(old);
+   for(const p of visible)p.o.visible=true
+  }
  }
 }
 
@@ -188,6 +219,32 @@ const furniture={"2785": 0, "127": 2, "824": 2, "1150": 1, "1214": 2, "2375": 2,
 let cabinet;
 export function finishRoom(g,geo,ends,scene,group,cut){
  // S25: retain the BIM location of the fire blanket, with a transparent cover.
+ if(g===10||g===11){
+  const ix=geo.index.array,col=geo.attributes.color;
+  const palette=g===10?[[[2647,2648,2649],0xe61016],[[2480,2481,2482],0x1c2127]]:
+   [[[4189,4186,4187,4192,4193],0x282733],[[4126,4140,4188],0xfaf4e5]];
+  for(const [ids,hex] of palette){
+   const c=new T.Color(hex);
+   for(const id of ids)for(let k=3*ends[id-1];k<3*ends[id];k++)col.setXYZ(ix[k],c.r,c.g,c.b)
+  }
+  if(g===11){
+   const add=(x,y,z,w,d,h,color)=>{
+    const o=new T.Mesh(new T.BoxGeometry(w,d,h),new T.MeshBasicMaterial({color,clippingPlanes:cut?[cut]:[],toneMapped:false}));
+    o.position.set(x,y,z);o.userData.decor=true;(group||scene).add(o)
+   };
+   for(const [x,y,w,d] of [[31.105,7.324,3.334,.009],[29.174,8.34,.009,1.5],[33.035,8.04,.009,.9]]){
+    add(x,y,.585,w,d,.939,0xf4ecda);
+    add(x,y,1.042,w+.003,d+.003,.016,0xb1dcff);
+    add(x,y,.134,w+.003,d+.003,.022,0xffdfaa)
+   }
+   const cv=document.createElement('canvas');cv.width=1024;cv.height=256;
+   const ctx=cv.getContext('2d');ctx.font='1000 220px Arial';ctx.textAlign='center';
+   ctx.fillStyle='#e10a19';ctx.fillText('clever',355,192,640);ctx.fillStyle='#17151c';ctx.fillText('fit',811,192);
+   const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+   const logo=new T.Mesh(new T.PlaneGeometry(1.52,.38),new T.MeshBasicMaterial({map,transparent:true,toneMapped:false,clippingPlanes:cut?[cut]:[]}));
+   logo.position.set(31.105,7.314,.61);logo.rotation.x=Math.PI/2;logo.userData.decor=true;(group||scene).add(logo)
+  }
+ }
  if(g===10){
   const ix=geo.index.array,start=ends[1401]*3,end=ends[1402]*3;
   const bounds=new T.Box3(),v=new T.Vector3();

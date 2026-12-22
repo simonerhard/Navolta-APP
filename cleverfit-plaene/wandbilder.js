@@ -10,6 +10,10 @@ export async function wallArt(T,scene,renderer){
   c.fillStyle='#16161d';c.fillRect(0,0,W,H);
   const scale=Math.max(photoWidth,H)/621,sw=photoWidth/scale,sh=H/scale;
   c.drawImage(img,sx+(621-sw)*shift,sy+(621-sh)*.28,sw,sh,0,0,photoWidth,H);
+  if(x===29.639){
+   const g=c.createLinearGradient(0,H*.45,0,H);g.addColorStop(0,'#ce041700');g.addColorStop(1,'#ce0417');c.fillStyle=g;c.fillRect(0,0,W,H);
+   c.fillStyle='#fff';c.font='900 83px Arial';c.fillText('UPGRADE',36,H*.79,W-72);c.font='bold 61px Arial';c.fillText('your life.',40,H*.9)
+  }
   if(banner){
    const wide=W>1.65*H,start=wide?.22:.03;
    let g=c.createLinearGradient(W*start,0,W*.96,0);
@@ -34,7 +38,7 @@ export async function wallArt(T,scene,renderer){
  print(28.601,20.657,1.745,1.75,1.47,west,1);
  print(34.006,24.352,1.807,1.75,1.47,west,0);
  print(14.204,17.165,1.745,1.75,1.47,east,1);
- print(29.639,9.949,1.65,1.12,1.28,south,0,[],.31);
+ print(29.639,9.949,1.65,1.12,1.28,south,1,[],.32);
  print(44.143,7.950,1.506,1.195,.993,south,3);
  print(46.314,7.950,1.506,1.195,.993,south,3);
  group.children.at(-1).material.map.repeat.x=-1;group.children.at(-1).material.map.offset.x=1;

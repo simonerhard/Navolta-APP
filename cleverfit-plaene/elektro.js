@@ -19,7 +19,7 @@ const colors={BM:'#ba241f',SG:'#985710',HFM:'#d30024',FW:'#8834a6',SD:'#005d9e',
 const index=new Map();
 for(const d of items)for(const i of d.mesh||[])index.set(i,d);
 const fmt=n=>n.toFixed(3).replace('.',',');
-export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limit,visible,switchAction,simulation}){
+export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limit,visible,switchAction,simulation,alarmAction}){
  const $=id=>document.getElementById(id),toggle=$('electric');
  let selected=null,cat=walk?'ALL':'BMA',enabled=!walk,shown=[],list=[];
  const kitchenPair=d=>d?.id==='PIR1'||d?.id==='SD35';
@@ -83,6 +83,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   stationMode(d.station||0);selected=d;info.replaceChildren();box.scrollTop=0;
   const add=(tag,text,href)=>{const a=document.createElement(tag);a.textContent=text;if(href){a.href=href;a.target='_blank';a.rel='noopener'}info.append(a);return a};
   add('h3',(d.pos?'Pos. '+d.pos:d.id)+' · '+d.title);add('strong',d.room);
+  if(alarmAction&&(['BM','HFM','FW','SG'].includes(d.k)||d.title==='Türindikator'))add('button','BMA · Simulation öffnen').onclick=()=>alarmAction(d);
   if(simulation&&d.f&&simulation()?.feedback(d.f)){
    const v=add('button','');v.append('SPS · Freigabe im Modell ');
    const value=document.createElement('span');value.dataset.plcState=d.f;value.textContent=simulation().feedback(d.f);v.append(value);

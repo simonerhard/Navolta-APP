@@ -44,6 +44,18 @@ export function sanitation(root,cut,walk){
  add(1,'WC barrierefrei',41.057,16.915,-1,.457);
  for(const [i,x] of [43.24,43.94].entries())add(2,'Urinal '+(i+1),x,16.884,-1,.63);
  if(!walk)return;
+ // Auslauf, Höhe der Beckeninnenseite und Blickrichtung zum Hahn im BIM.
+ for(const [label,x,y,h,z,yaw,g=13] of [
+  ['WC Herren',44.541,13.174,1.014,.824,pi],['Garderobe Herren',45.541,12.589,1.014,.824,0],
+  ['WC Damen',44.541,21.455,1.014,.824,0],['Garderobe Damen',45.541,22.04,1.014,.824,pi],
+  ['WC barrierefrei',41.307,15.745,1.018,.827,pi/2],['Putzraum',43.093,18.977,1.19,.955,pi/2],
+  ['Küche',36.53,22.342,1.23,.774,pi,11]
+ ]){
+  const d={label:'Wasser · '+label,x,y,h,z,g,kind:3,length:Infinity,start:-1,nx:Math.sin(yaw),ny:Math.cos(yaw)};
+  sites.push(d);
+  d.led=cyl(d,x,y,h,.009,.009,metal);
+  d.led.material=new T.MeshBasicMaterial({color:0x68d5ef});
+ }
  const {draw,where,say}=walk;
  const button=document.createElement('button');button.hidden=true;button.id='flow52';button.style.cssText='position:fixed;bottom:23%;left:50%;transform:translateX(-50%);z-index:5;background:#064862;border:1px solid #83e4f5;max-width:90vw;padding:10px 15px;white-space:nowrap;border-radius:22px';document.body.append(button);
  let active=null,ac,channel;
@@ -63,21 +75,39 @@ export function sanitation(root,cut,walk){
    const g=new T.BufferGeometry(),a=new T.BufferAttribute(new Float32Array(n*3),3);a.setUsage(T.DynamicDrawUsage);g.setAttribute('position',a);
    const o=new Type(g,m);o.frustumCulled=false;o.userData.decor=true;root.add(o);return o
   }
-  d.jets=create(T.LineSegments,d.kind===0?1008:192,spray);d.drops=create(T.Points,108,foam)
+  d.jets=create(T.LineSegments,d.kind===0?1008:192,spray);d.drops=create(T.Points,108,foam);
+  if(d.kind===3){
+   d.stream=cyl(d,d.x,d.y,d.h,.007,1,new T.MeshBasicMaterial({color:0x8ae5ff,transparent:true,opacity:.78,depthWrite:false}));
+   d.stream.userData.decor=true;
+   d.drops.material=foam.clone();d.drops.material.size=.006
+  }
  }
  function end(d){
-  d.start=-1;d.jets.visible=d.drops.visible=false;d.led.material.color.setHex(0x68d5ef);
+  if(d.stream)d.stream.visible=false;d.start=-1;d.jets.visible=d.drops.visible=false;d.led.material.color.setHex(0x68d5ef);
   if(d.pool)d.pool.position.z=d.z;draw()
  }
  function toggle(d){
   if(!d)return;
-  if(d.start>=0){if(!d.kind)end(d);return}
+  if(d.start>=0){if(!d.kind||d.kind===3)end(d);return}
   sound();if(!d.jets)particles(d);
-  d.jets.visible=d.drops.visible=true;d.start=performance.now();d.led.material.color.setHex(0x39ffa5);draw()
+  if(d.stream)d.stream.visible=true;d.jets.visible=d.drops.visible=true;d.start=performance.now();d.led.material.color.setHex(0x39ffa5);draw()
  }
  button.onclick=()=>toggle(active);
  function animate(d,t){
   const {x,y,z,s,kind}=d,A=d.jets.geometry.attributes.position,B=d.drops.geometry.attributes.position;
+  if(kind===3){
+   const span=d.h-z,v=Math.min(1,t*6);
+   for(let i=0;i<A.count;i++){
+    const f=v*(Math.floor(i/2)+i%2)/(A.count/2),a=f*22-t*14;
+    A.setXYZ(i,x+.001*Math.sin(a),y+.001*Math.cos(a),d.h-span*f)
+   }
+   d.stream.scale.y=span*v;d.stream.position.z=d.h-span*v/2;
+   for(let i=0;i<B.count;i++){
+    const f=(i*.618+t*3.7)%1,a=i*2.399,r=f*(.027+.052*(i%9)/8);
+    B.setXYZ(i,x+r*Math.sin(a),y+r*Math.cos(a),z+4*f*(1-f)*(.016+.036*(i%11)/10))
+   }
+   d.drops.visible=v===1;A.needsUpdate=B.needsUpdate=true;draw();return
+  }
   const intensity=Math.min(1,(d.length-t)*2.8);
   if(d.pool)d.pool.position.z=z+.029*Math.sin(t*pi/d.length)+.004*Math.sin(t*15);
   function point(j,k,f){
@@ -107,10 +137,13 @@ export function sanitation(root,cut,walk){
    if(d.start>=0){
     const t=(now-d.start)/1000;
     if(t>=d.length)end(d);
-    else{animate(d,t);gain+=.105*Math.min(1,(d.length-t)*2)/(1+r*r*.55)}
+    else{animate(d,t);gain+=(d.kind===3?.045:.105)*Math.min(1,(d.length-t)*2)/(1+r*r*.55)}
    }
    const limit=d.kind===0?1.95:d.kind===1?1.43:1.65;
-   if(!available||r>limit||dy*d.s>=0||Math.abs(dx)>(d.kind===0?.54:.44))continue;
+   if(!available||r>limit)continue;
+   if(d.kind===3){
+    if(dx*d.nx+dy*d.ny<.04||Math.abs(dx*d.ny-dy*d.nx)>.68)continue
+   }else if(dy*d.s>=0||Math.abs(dx)>(d.kind===0?.54:.44))continue;
    const dot=(dx*Math.sin(yaw)+dy*Math.cos(yaw))/Math.max(.01,r);
    if(dot>.36&&r-dot<best){best=r-dot;active=d}
   }
@@ -118,12 +151,21 @@ export function sanitation(root,cut,walk){
   button.hidden=!active;button.style.bottom=active?.kind?'19%':'23%';
   if(active){
    const running=active.start>=0;
-   const text=active.label+' · '+(running?(active.kind?'Spült …':'Aus · '+Math.ceil(active.length-(now-active.start)/1000)+' s'):(active.kind?'Spülen':'Ein'));
+   const text=active.kind===3?active.label+(running?' · Aus':' · Ein'):active.label+' · '+(running?(active.kind?'Spült …':'Aus · '+Math.ceil(active.length-(now-active.start)/1000)+' s'):(active.kind?'Spülen':'Ein'));
    if(button.textContent!==text)button.textContent=text;
-   button.disabled=running&&active.kind!==0
+   button.disabled=running&&(active.kind===1||active.kind===2)
   }
  }
  function hit(u,p){
+  if(u.mirror)return false;
+  const tap=u.water?.kind===3?u.water:sites.find(d=>d.kind===3&&u.g===d.g&&p.z>d.z-.09&&p.z<d.h+.13&&Math.abs(p.x-d.x)<.26&&Math.abs(p.y-d.y)<.26);
+  if(tap){
+   const [x,y,,available]=where();
+   if(!available)return false;
+   if(Math.hypot(tap.x-x,tap.y-y)>2.6||(tap.x-x)*tap.nx+(tap.y-y)*tap.ny<0)say('Bitte vor das Becken gehen');
+   else toggle(tap);
+   return true
+  }
   if(u.g!==13)return false;
   const d=u.water||sites.find(d=>Math.abs(p.x-d.x)<(d.kind?.235:.42)&&(p.y-d.y)*d.s>-.02&&(p.y-d.y)*d.s<(d.kind?.62:.35)&&p.z>.22&&p.z<(d.kind?1.19:2.25));
   if(!d)return false;

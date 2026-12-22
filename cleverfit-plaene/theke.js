@@ -225,6 +225,7 @@ export function reception({speakers,pose,turnView,controls,gateView,equipmentLay
  q('#leave').onclick=()=>{ui.close();visit()};
  const music=q('#musicPanel'),slot=q('#playerSlot'),urlField=q('#musicForm input');
  const sound=spatial(ui,speakers,pose);
+ document.addEventListener('bma-demo',()=>{slot.replaceChildren();sound.stop()});
  const training='playlist/37i9dQZF1DX76Wlfdnj7AP';
  function musicPanel(show){
   music.hidden=!show;q('#musicToggle').setAttribute('aria-expanded',String(show));ui.scrollTop=0
