@@ -196,16 +196,31 @@ function visibleDoor(d){
  return true
 }
 function toggleDoor(d,badge=false){
- if(!d.open&&d.reader&&!badge){
+ if(!d.open&&d.reader&&!badge&&d.accessSide(x)>=0){
   badges.open(d.reader);say('Gesperrt · Badge am Leser '+d.reader+' vorhalten');return
  }
  if(d.open&&atDoor(d,x,y)){say('Bitte einen Schritt aus der Tür gehen');return}
  if(!d.open&&!d.amount)d.dir=normal(d,x,y)>0?-1:1;
  d.open=!d.open;dirty=true;
+ if(d.reader&&d.open){
+  d.fromSide=d.accessSide(x)<0?-1:1;
+  d.lockAt=performance.now()+10000;
+  d.inPassage=false;
+ }
  if(d.open&&entries.indexOf(d)>=20)say('Hier endet die begehbare Modellfläche')
 }
 function moveDoors(dt){
  for(const d of entries){
+  if(d.reader&&d.open){
+   const inFrame=atDoor(d,x,y);
+   if(inFrame)d.inPassage=true;
+   // Keep the opening clear until the avatar has fully left the threshold.
+   const across=d.fromSide*d.accessSide(x)<0;
+   if(!inFrame&&(d.inPassage||across||performance.now()>=d.lockAt)){
+    d.open=false;dirty=true;
+    if(d.inPassage)say(d.name+' · Von aussen gesperrt');
+   }
+  }
   if(d.amount===+d.open)continue;
   dirty=true;d.amount=reduced?+d.open:T.MathUtils.clamp(d.amount+(d.open?1:-1)*dt*1.9,0,1);
   const angle=Math.PI/2*d.amount*d.amount*(3-2*d.amount);
@@ -220,7 +235,7 @@ function nearestDoor(){
   const score=r+1.7*(1-cos);if(score<best&&visibleDoor(d)){best=score;activeDoor=d}
  }
  doorButton.hidden=!activeDoor;doorButton.style.top=inspectZ?'82%':x>34&&x<37.7&&y>19.65&&y<21.92?'76%':x>34&&x<37.7&&y>21.95&&y<26.4?'82%':'';
- if(activeDoor)doorButton.textContent=activeDoor.name+' · '+(activeDoor.open?'Schliessen':activeDoor.reader?'Badge erforderlich':'Öffnen')
+ if(activeDoor)doorButton.textContent=activeDoor.name+' · '+(activeDoor.open?'Schliessen':activeDoor.reader?(activeDoor.accessSide(x)<0?'Ausgang öffnen':'Badge erforderlich'):'Öffnen')
 }
 
 import {switchboard} from './sgk.js';

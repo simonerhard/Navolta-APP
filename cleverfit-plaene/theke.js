@@ -32,7 +32,19 @@ export function reception({turnView,controls,gateView,equipmentLayer,scene,plc,m
  #ipad [data-device]{display:flex;justify-content:space-between;width:100%;margin-top:6px;align-items:center}
  #ipad [data-device] span{font-size:12px}
  @media(max-width:740px){#ipad main{grid-template-columns:1fr;padding:6px}#ipad header b{font-size:13px}#ipad button,#ipad select{padding:7px;font-size:12px}#ipad section{padding:10px}#ipad header{padding:7px}}
- </style><header><b>Empfang · iPad</b><output id="simClock"></output><button id="leave">Zur Theke</button><button id="closePad">Schliessen</button></header>
+ #musicPanel{margin:10px 10px 0;background:#10271f!important;color:#fff}
+ #musicPanel input{box-sizing:border-box;flex:3 1 215px;min-width:0;border:0;border-radius:8px;padding:11px;font:16px system-ui}
+ #musicPanel a,#musicPanel small{color:#d8eee3}
+ #musicPanel iframe{display:block;width:100%;border:0;border-radius:12px;margin:10px 0}
+ #ipad #musicToggle{color:#10271f;background:#64ec9a;border:0}
+ #musicPanel [role=alert]{color:#ffce95}
+ </style><header><b>Empfang · iPad</b><output id="simClock"></output><button id="musicToggle" aria-controls="musicPanel" aria-expanded="false">♫ Spotify</button><button id="leave">Zur Theke</button><button id="closePad">Schliessen</button></header>
+ <section id="musicPanel" hidden>
+ <div class="row"><strong>Musik im Rundgang</strong><a id="listenOut" target="_blank" rel="noopener noreferrer">In Spotify öffnen ↗</a><button id="musicEnd">Musik beenden</button></div>
+ <div id="playerSlot"></div>
+ <form id="musicForm" class="row"><input aria-label="Spotify-Link" type="url" placeholder="Spotify-Link einfügen" required><button class="go">Laden</button><button type="button" id="beastMode">Beast Mode</button></form>
+ <small role="alert"></small><small>Playlist, Album oder Titel teilen und Link kopieren. Zum Starten im Player auf Play tippen. Nur zum privaten Hören. Bei einer Hörprobe «In Spotify öffnen» wählen.</small>
+ </section>
  <main><section><div class="row"><strong>3D-Modell · Live</strong><select aria-label="Kamera">${cameras.map(([n],i)=>'<option value="'+i+'">'+n+'</option>').join('')}</select></div>
  <canvas width="768" height="432"></canvas>
  <div class="row"><button id="runPad" class="go"></button><button id="logic">SPS-Logik</button></div>
@@ -209,6 +221,28 @@ export function reception({turnView,controls,gateView,equipmentLayer,scene,plc,m
  ui.onclose=()=>{clearInterval(clockTimer);stop()};
  ui.onkeydown=e=>e.stopPropagation();
  q('#leave').onclick=()=>{ui.close();visit()};
+ const music=q('#musicPanel'),slot=q('#playerSlot'),urlField=q('#musicForm input');
+ const training='playlist/37i9dQZF1DX76Wlfdnj7AP';
+ function musicPanel(show){
+  music.hidden=!show;q('#musicToggle').setAttribute('aria-expanded',String(show));ui.scrollTop=0
+ }
+ function playLink(path){
+  const frame=document.createElement('iframe');
+  frame.title='Spotify Musikplayer';frame.height='152';
+  frame.allow='autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+  frame.src='https://open.spotify.com/embed/'+path;
+  q('#listenOut').href='https://open.spotify.com/'+path;
+  slot.replaceChildren(frame);q('#musicPanel [role=alert]').textContent='';urlField.value='';
+ }
+ q('#musicToggle').onclick=()=>{if(!slot.firstChild)playLink(training);musicPanel(music.hidden)};
+ q('#beastMode').onclick=()=>playLink(training);
+ q('#musicEnd').onclick=()=>{slot.replaceChildren();musicPanel(false)};
+ q('#musicForm').onsubmit=e=>{
+  e.preventDefault();
+  const match=urlField.value.trim().match(/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?((?:playlist|album|track)\/[A-Za-z0-9]{22})\/?(?:[?#].*)?$/);
+  if(match)playLink(match[1]);
+  else q('#musicPanel [role=alert]').textContent='Bitte einen Link von open.spotify.com für einen Titel, ein Album oder eine Playlist einfügen.'
+ };
  q('#closePad').onclick=()=>ui.close();
  q('#logic').onclick=()=>{ui.close();plc.show()};
  q('#runPad').onclick=plc.run;

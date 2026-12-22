@@ -29,7 +29,13 @@ export function badgeSystem({sessions,showLogic,scene,entries,go,showDoor,grant,
   else if(d.id==='A7')marker(d.id,x-.085,y,z,Math.PI/2);
   else marker(d.id,x,Math.min(y,7.07),z,0)
  }
- for(const [key,index] of Object.entries(doors))entries[index].reader=key;
+ for(const [key,index] of Object.entries(doors)){
+  const d=entries[index],r=readers.find(v=>v.id===key);
+  d.reader=key;
+  // Positive on the corridor (reader) side, negative inside the room.
+  const sign=Math.sign(r.xyz[0]-d.a);
+  d.accessSide=a=>(a-d.a)*sign;
+ }
  const toolbar=document.createElement('button');toolbar.id='badgeBtn';toolbar.textContent='Badge';
  document.getElementById('theke').after(toolbar);
  const ui=document.createElement('aside');ui.id='badge45';ui.hidden=true;
@@ -125,7 +131,7 @@ export function badgeSystem({sessions,showLogic,scene,entries,go,showDoor,grant,
   until=performance.now()+1600;
   for(const [key,m] of mounts)m.material.color.setHex(key===id?0x20ff93:0x42c8ff);
   if(id==='A2'||id==='A3'){if(!grant()){output.textContent='Durchgang bereits aktiv.';return true}q('#turn45').hidden=false;output.textContent=tag(id)+' · 1 Durchgang frei. Geradeaus gehen.'}
-  else if(id in doors){const d=entries[doors[id]];showDoor(d);note(id+' · '+d.name+' · Tür freigegeben')}
+  else if(id in doors){const d=entries[doors[id]];showDoor(d);note(id+' · '+d.name+' · Tür freigegeben. Nach dem Durchgang sperrt sie automatisch.')}
   else if(id==='A8'){q('#choice45').hidden=false;note('A8 · Wasserstation wählen')}
   else if(id==='A9'||id==='A10')pour(id==='A9'?1:0);
   else note('A7 · Badge erkannt. Verbraucher im Plan offen.');
@@ -151,6 +157,7 @@ export function badgeSystem({sessions,showLogic,scene,entries,go,showDoor,grant,
   }
   const [x,y,yaw]=where();let closest='',best=1.85;
   for(const {id,xyz:[a,b]} of readers){
+   if(id in doors&&entries[doors[id]].accessSide(x)<0)continue;
    const dx=a-x,dy=b-y,d=Math.hypot(dx,dy);
    if(d<best&&(dx*Math.sin(yaw)+dy*Math.cos(yaw)>.15*d||d<.43)){closest=id;best=d}
   }
