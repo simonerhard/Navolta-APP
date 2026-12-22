@@ -29,7 +29,9 @@ const sign=new URL('ab-unterschrift-original.png',location.href).href;
 const displayDate=x.date?x.date.split('-').reverse().join('.'):'', contact=(x.contact||'').trim();
 const salutation=contact?('Sehr geehrter Herr '+contact.replace(/^Hr\.?\s*/i,'').split(/\s+/).slice(-1).join('')):'Sehr geehrte Damen und Herren';
 const recipient=(x.address||'').replace(/,\s*/g,'\n');
-const project=(x.project||'').trim(), description=(x.description||'').trim();
+const project=(x.project||'').trim();
+const description=(x.description||'').trim().split(/\r?\n/).map(v=>v.trim()).filter(Boolean).map(v=>/^[^:]{2,45}:\s*\S/.test(v)?v:'Beschrieb: '+v).join('\n');
+const manager=/philippe\s*blum|p\.?\s*blum/i.test(x.manager||'')?'Simon Erhard':(x.manager||'Simon Erhard');
 const conditions=[
 ['Preisstabilität','Die vereinbarten Preise bleiben bis zur Bauvollendung unverändert.'],
 ['Vertragsgrundlage','Grundlage der Ausführung und Lieferung ist das bestätigte Angebot inkl. Leistungsbeschrieb'],
@@ -52,7 +54,7 @@ const html=`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Au
 .fixed{position:absolute;font-size:9pt;line-height:1.23;white-space:normal}.bold{font-weight:700}.addr{white-space:pre-line;font-size:9pt;line-height:11.5pt}
 .logo{position:absolute;left:305pt;top:48.5pt;width:229pt;height:54pt;object-fit:contain}
 .corner{position:absolute;right:0;top:0;width:67pt;height:54pt;object-fit:fill}
-.column{position:absolute;top:132pt;font-size:9pt;line-height:1.12}.column b{display:block;font-weight:700}.projectdesc{font-size:9pt;line-height:1.12;max-height:50pt;overflow:hidden}
+.column{position:absolute;top:132pt;font-size:9pt;line-height:1.12}.column b{display:block;font-weight:700}.projectdesc{font-size:8.5pt;line-height:1.17;max-height:79pt;overflow:visible;white-space:pre-line;overflow-wrap:anywhere;margin-top:1pt}
 .heading{position:absolute;left:71pt;top:228.5pt;font-size:11pt;font-weight:700;line-height:13pt}
 .salutation{position:absolute;left:71pt;top:254pt;font-size:9pt;line-height:11pt}.intro{position:absolute;left:71pt;right:41pt;top:266pt;line-height:11.2pt;font-size:9pt;max-height:34pt;overflow:hidden}
 .amountline{position:absolute;left:212.6pt}.condition{position:absolute;left:89pt;right:51pt;font-size:7pt;line-height:8.7pt;min-height:17pt}
@@ -64,7 +66,7 @@ const html=`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Au
 <img class="corner" src="${corner}" alt=""><img class="logo" src="${logo}" alt="Navolta AG">
 <div class="fixed addr" style="left:71pt;top:49pt">${h(x.client||'Bachem AG')}\n${h(recipient)}</div>
 <div class="column" style="left:71pt;width:142pt"><b>Ihre Referenz</b>${h(contact)}</div>
-<div class="column" style="left:220pt;width:94pt"><b>Unsere Referenz</b>${h(x.manager)}</div>
+<div class="column" style="left:220pt;width:94pt"><b>Unsere Referenz</b>${h(manager)}</div>
 <div class="column" style="left:321pt;width:150pt"><b>Auftragsnummer/Projekt</b>${h(project)}<b>Projektnummer des Kunden</b>${h(x.po)}<div class="projectdesc">${h(description)}</div></div>
 <div class="column" style="left:475pt;width:93pt"><b>Ort und Datum</b>Aesch,<br>${h(displayDate)}</div>
 <div class="heading">Auftragsbestätigung</div>
@@ -78,12 +80,12 @@ ${row(383.5,'',`Mehrwertsteuer (${h(x.vat)} %)`,c.tax)}
 ${row(403.5,'','Nettopreis inkl. MwSt.',c.total,true)}
 <div class="fixed bold" style="left:71pt;top:446pt">Zahlungsbedingungen</div><div class="fixed bold" style="left:220pt;top:446pt">${h(x.payment)}</div>
 <div class="fixed bold" style="left:71pt;top:467pt">Bestellung</div><div class="fixed bold" style="left:220pt;top:467pt">${h(x.po)}</div>
-<div class="fixed bold" style="left:71pt;top:488pt">Zuständiger Projektleiter</div><div class="fixed" style="left:220pt;top:488pt">Hr. ${h(x.manager.replace(/^Hr\.?\s*/i,''))}</div>
+<div class="fixed bold" style="left:71pt;top:488pt">Zuständiger Projektleiter</div><div class="fixed" style="left:220pt;top:488pt">Hr. ${h(manager.replace(/^Hr\.?\s*/i,''))}</div>
 <div class="fixed bold" style="left:71pt;top:509pt">Kontaktperson des Kunden</div><div class="fixed" style="left:220pt;top:509pt">${contact?'Hr. '+h(contact.replace(/^Hr\.?\s*/i,'')):''}</div>
 <div class="fixed" style="left:71pt;top:568pt">Unterschriften:</div>
 <div class="fixed bold" style="left:71pt;top:589pt">Navolta AG</div>
-<div class="fixed" style="left:71pt;top:601pt">Geschäftsleitung / Verwaltungsrat</div>
-<div class="fixed" style="left:71pt;top:612pt">P. Blum / S. Erhard</div>
+<div class="fixed" style="left:71pt;top:601pt">Geschäftsführer</div>
+<div class="fixed" style="left:71pt;top:612pt">Simon Erhard</div>
 <div style="position:absolute;left:71pt;top:655pt;width:125pt;border-top:0.5pt solid #222"></div>
 <div class="foot" style="left:71pt">Auftragsbestätigung Navolta AG</div><div class="foot" style="right:41pt">Seite 1/1</div>
 </div></body></html>`;
