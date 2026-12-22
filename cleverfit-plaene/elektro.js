@@ -87,7 +87,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
    const value=document.createElement('span');value.dataset.plcState=d.f;value.textContent=simulation().feedback(d.f);v.append(value);
    v.onclick=()=>simulation().show(1)
   }
-  if(switchAction&&/^S[1-6]$/.test(d.id)){
+  if(switchAction&&/^S([1-6]|1[0-4])$/.test(d.id)){
    const b=add('button',d.id==='S1'?'SPS öffnen':'Simulation · Schalter betätigen');
    b.onclick=()=>switchAction(d.id)
   }

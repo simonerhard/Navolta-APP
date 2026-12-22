@@ -10,7 +10,7 @@ export const lines=[
  ['Geräte 3','154Q1–3','48F1/3/5']
 ];
 export const addr=i=>'A'+(i>>2)+'.'+(i%4);
-export const defaults=()=>({day:0,minute:720,modes:[2,2,2],counter:false,course:true,wc:true,force:Array(8).fill(null),
+export const defaults=()=>({day:0,minute:720,modes:[2,2,2],desk:'Auto',counter:false,course:true,wc:true,force:Array(8).fill(null),
  times:[['04:00','05:45','05:45','23:05','06:00','23:00'],['06:00','07:45','07:45','22:05','08:00','22:00']]});
 export function mins(s){const [h,m]=s.split(':').map(Number);return 60*h+m}
 export function clock(m){return [Math.floor(m/60),m%60].map(n=>String(n).padStart(2,'0')).join(':')}
@@ -22,8 +22,11 @@ export function evaluate(s){
  });
  const input=s.modes.flatMap(m=>[m===1,m===2]).concat(s.counter,false);
  const gate=windows.map((v,i)=>v&&s.modes[i]===2);
- const [P,B,G]=gate.map((v,i)=>v||s.modes[i]===1||i===0&&s.counter);
+ let [P,B,G]=gate.map((v,i)=>v||s.modes[i]===1||i===0&&s.counter);
+ const master=s.desk&&s.desk!=='Auto';
+ if(master){P=s.desk==='Putzlicht';B=s.desk==='Betrieb'}
  const auto=[P||B,P||B,B&&!P,B&&!P,P,G,G,G];
+ if(master)auto.fill(P||B,0,5);
  const out=auto.map((v,i)=>s.force[i]??v);
  return {windows,input,gate,P,B,G,auto,out}
 }

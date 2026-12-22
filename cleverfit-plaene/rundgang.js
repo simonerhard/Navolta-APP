@@ -10,10 +10,14 @@ import {wallArt} from './wandbilder.js';
 import {parts} from './dispo.js';
 import {simulation} from './sps.js';
 import {zones,pirShader} from './pir.js';
-let doors,plc;
+import {reception} from './theke.js';
+let doors,plc,desk,masterMode='Auto';
+const movable=[];
+
 const pirLevels=new Float32Array(zones.length);
 function pirChanged(i,on){
- pirLevels[i]=Number(on);
+ if(masterMode!=='Auto')on=masterMode!=='Aus';
+ pirLevels[i]=Number(on);desk?.invalidate();
  if(i===0)for(const o of equipmentLayer.children){
   if(o.userData.g===11&&o.userData.ends?.[0]===Infinity&&o.userData.bim&&o.material?.isMeshStandardMaterial){
    for(const front of o.children){
@@ -31,7 +35,17 @@ function pirChanged(i,on){
 }
 
 const lightState=new T.Vector4(1,1,1,1),zoneState=new T.Vector4(0,1,1,1);
-function switchLight(out,course,wc){
+let lightKey;
+function switchLight(out,course,wc,mode,sensors){
+ const newKey=[...out,course,wc,mode].join('/');
+ if(lightKey===newKey){desk?.sync(false);return}
+ lightKey=newKey;
+ masterMode=mode;
+ if(mode!=='Auto')course=wc=mode!=='Aus';
+ sensors.forEach((d,i)=>{if(pirLevels[i]!==+(mode==='Auto'?d.on:mode!=='Aus'))pirChanged(i,d.on)});
+ gl.toneMappingExposure=mode==='Putzlicht'?2.15:1.55;
+ desk?.sync();
+
  lightState.set(...out.slice(0,4).map(Number));
  zoneState.set(+out[4],+course,+wc,+out[5]);
  scene.getObjectByName('Wandbilder')?.traverse(o=>{if(o.material?.color)o.material.color.setHex(out[3]?0xeeeeee:0x595f66)});
@@ -60,6 +74,7 @@ function readSurface(e){
  if(!measureOn){
    if(!hit)return;
    const u=hit.object.userData;
+   if(u.tablet){desk.open();e.stopImmediatePropagation();return}
    if(plc?.hit(u.appliance??u.elIndex?.[hit.face?.a])){e.stopImmediatePropagation();return}
    if(u.anchor){say(u.anchor.id+' · '+({NL:'Notleuchte',P:'Fluchtwegzeichen',W:'Exit-Würfel'}[u.anchor.type]));e.stopImmediatePropagation()}else if(u.course||u.pendant){courseInfo(hit);e.stopImmediatePropagation()}else if(u.station){detailNav.show(60+u.station);e.stopImmediatePropagation()}else if(u.lounge){say(u.lounge[hit.instanceId]);e.stopImmediatePropagation()}else if(u.audio){audioInfo(u.audio);e.stopImmediatePropagation()}else if(u.mirror){window.cfBook(12);e.stopImmediatePropagation()}else if(u.appliance!==undefined&&electro.pick(u.appliance))e.stopImmediatePropagation();else if(u.elIndex&&pickLamp(u.elIndex[hit.face.a],labels[8][u.elIndex[hit.face.a]],hit.point))e.stopImmediatePropagation();else if(u.devices){electro.device(u.devices[hit.instanceId]);e.stopImmediatePropagation()}
    else if(u.elIndex&&electro.pick(u.elIndex[hit.face.a]))e.stopImmediatePropagation();
@@ -243,6 +258,7 @@ locations.push(['Wandbild · Training',30.62,14.66,Math.PI/2],['Wandbild · Card
 function free(a,b){if(a>34.74&&a<37.00&&b>=19.65&&b<20.07)return false;if(gear.group.visible&&inLounge(a,b))return false;
  if(a<.1||a>=54||b<0||b>=46||data[4*(Math.floor(b*24)*1296+Math.floor(a*24))]<59)return false;
  if(entries.some(d=>(!d.open||d.amount<.8)&&atDoor(d,a,b)))return false;
+ if(equipmentLayer.visible&&desk?.blocked(a,b))return false;
  if(gear.group.visible)for(const q of gear.boxes){const dx=a-q.x,dy=b-q.y;if(Math.abs(dx*q.c+dy*q.s)<q.w+.22&&Math.abs(dy*q.c-dx*q.s)<q.h+.22)return false}
  return true
 }
@@ -293,7 +309,7 @@ function input(){
  $('eye').oninput=e=>{$('metres').textContent=Number(e.target.value).toFixed(2).replace('.',',')+' m';dirty=true};
  const switches=document.querySelectorAll('.toggleEquipment');
  function showEquipment(on){
-  gear.group.visible=equipmentLayer.visible=$('gear').checked=on;
+  desk?.invalidate();gear.group.visible=equipmentLayer.visible=$('gear').checked=on;
   for(const button of switches){
    button.setAttribute('aria-pressed',String(on));
    button.textContent=on?'Geräte ✓':'Geräte aus';
@@ -335,7 +351,7 @@ function loop(now){
   for(let j=0;j<steps;j++){const u=fx*dt/steps,v=fy*dt/steps;if(free(x+u,y))x+=u;if(free(x,y+v))y+=v}
   phase+=Math.hypot(x-ax,y-ay)*(sprinting()?2.35:4.45);dirty=true
  }
- moveDoors(dt);plc.motion(now,x,y,yaw,pitch);if(!dirty)return;dirty=false;
+ desk?.tick(dt);moveDoors(dt);plc.motion(now,x,y,yaw,pitch);if(!dirty)return;dirty=false;
  if((fx||fy)&&Math.hypot(fx,fy)<.004){fx=fy=0}
  
  const bob=$('bob').checked?Math.min(1,Math.hypot(fx,fy))*.014:0;
@@ -345,7 +361,7 @@ function loop(now){
  cam.lookAt(cam.position.x+s*Math.cos(pitch),cam.position.y+c*Math.cos(pitch),cam.position.z+Math.sin(pitch));
  $('openUV').hidden=!(x>33.8&&x<37.7&&y>19.65&&y<21.92);
  if($('place').value.startsWith('D')){if(Math.hypot(x-detailX,y-detailY)>1.8){detailNav.reset();electro.close();$('place').value=''}}else if($('place').value!==''&&Math.hypot(x-locations[$('place').value][1],y-locations[$('place').value][2])>1.8)$('place').value='';
- nearestDoor();reflectScene?.(gl,cam);gl.render(scene,cam);projectMarkers();electro?.paint();drawMap()
+ nearestDoor();desk?.preview(gl);reflectScene?.(gl,cam);gl.render(scene,cam);projectMarkers();electro?.paint();drawMap()
 }
 async function read(file){
  const r=await fetch(file+'.bin');if(!r.ok)throw Error(file);
@@ -438,7 +454,7 @@ function make(g,b){
    let type=/vinyl/i.test(name)?1:/brick/i.test(name)?2:/Belco Sport/i.test(name)?3:0;
    if(g===11&&(ends.length===1897||ends.length===1898))type=5;
    const start=k/3;if(elIndex)elIndex.fill(ends.length,start,start+n);
-   const id=ends.length;if(g===8&&((id>=3744&&id<=3753)||(id>=3761&&id<=3765)||id===3775)){m+=ni;k+=n*3;ends.push(0);continue}
+   const id=ends.length;if(g===11&&[4052,4053,4059].includes(id))movable.push({id,pos,start,n});if(g===8&&((id>=3744&&id<=3753)||(id>=3761&&id<=3765)||id===3775)){m+=ni;k+=n*3;ends.push(0);continue}
    if(/^Glas$/.test(name)){for(let h=0;h<ni;h++)glass.push(ix[h]+start);m+=ni}else for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
    if(g===11&&stationParts(ends.length))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
@@ -459,6 +475,7 @@ function make(g,b){
  if(k!==pos.length||m!==idx.length||ends.length!==labels[g].length)throw Error('Modellprüfung '+g);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(color,3,true));geo.setIndex(new T.BufferAttribute(idx,1));finishRoom(g,geo,ends,scene,g===11?equipmentLayer:null,null);
 
+ if(g===11)for(const m of movable)m.attr=geo.attributes.position;
  geo.setAttribute('kind',new T.BufferAttribute(types,1));
  const mat=material();if(g===10){mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-3}mats.push(mat);// Give the camera smaller batches to cull behind the visitor.
  const tiles=new Map();
@@ -532,7 +549,7 @@ async function init(){
  }
  dim=ruler(marks,$('reading'),cam,()=>{dirty=true});emergency(scene,null,null,()=>{dirty=true});courseInfo=course({scene,original:oldAV,move:visit,stop,draw:()=>{dirty=true}});
  pirChanged(0,false);
- plc=simulation({pirChanged,visitPir:i=>{
+ plc=simulation({deskAction:id=>desk.action(id),pirChanged,visitPir:i=>{
    stop();if(measureOn)setMeasure(false);$('panel').hidden=true;
    const id=zones[i][1];
    if(id>=0)spawn(id);
@@ -543,6 +560,11 @@ async function init(){
    viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});
    detailX=x;detailY=y;inspectZ=pos.z+.035;pitch=Math.atan2(-.035,Math.hypot(pos.x-x,pos.y-y));dirty=true
  }});
+ desk=reception({equipmentLayer,scene,plc,movable,stop,say,draw:()=>dirty=true,where:()=>[x,y],visit:()=>{
+  stop();electro.close();if(measureOn)setMeasure(false);$('panel').hidden=true;
+  if(jump(31.32,8.53,0)){pitch=-.16;$('place').value=''}
+ }});
+ if(back==='theke')desk.open();
  if(back==='pir'){spawn(10);plc.show(4)}
  if(back==='sps'){spawn(30);plc.show()}
  if(back==='training')spawn(30);if(back==='cardio')spawn(20);

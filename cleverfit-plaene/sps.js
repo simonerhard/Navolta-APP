@@ -4,6 +4,7 @@ import {detectorBank,validDelay,standardDelay} from './pir.js';
 const pirKey='cf-basel-pir-v1';
 const days=['Mo','Di','Mi','Do','Fr','Sa','So'],names=['P','B','G'],modes=['Aus','Hand','Auto'];
 const field=items.filter(d=>/^S[1-6]$/.test(d.id));
+const switches=items.filter(d=>/^S([1-6]|1[0-4])$/.test(d.id));
 const label=['Grundlicht 1','Grundlicht 2','Cameo','Bilder','PopPack','Geräte 1','Geräte 2','Geräte 3'];
 const buttons=['Technik · Wahlschalter','Kursraum S2','Kursraum S3','Kursraum S4','Theke S5','WC Herren S6'];
 const opt=(arr,v)=>arr.map((a,i)=>'<option value="'+i+'" '+(i===v?'selected':'')+'>'+a+'</option>').join('');
@@ -11,12 +12,12 @@ const bit=(a,v)=>'<span class="bit '+(v?'live':'')+'">'+a+' '+Number(v)+'</span>
 const wire=v=>'<span class="wire '+(v?'on':'')+'"></span>';
 const status=v=>v?'Ein':'Aus';
 const key='cf-basel-sps-zeiten-1';
-export function simulation({apply,stop,say,go,pirChanged,visitPir}){
+export function simulation({deskAction,apply,stop,say,go,pirChanged,visitPir}){
  let s=defaults(),tab=0,win=null,timer=null,history=[],last;
  try{const t=JSON.parse(localStorage.getItem(key));if(Array.isArray(t)&&t.length===2&&t.every(r=>Array.isArray(r)&&r.length===6&&r.every(v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v))))s.times=t}catch{}
  const bank=detectorBank((i,d)=>{
   pirChanged(i,d.on);
-  history.unshift(days[s.day]+' '+clock(s.minute)+' · '+d.id+' · '+d.name+' · Licht '+status(d.on)+(d.on?' · Bewegung':' · Nachlauf beendet'));
+  history.unshift(days[s.day]+' '+clock(s.minute)+' · '+d.id+' · '+d.name+' · PIR-Signal '+status(d.on)+(d.on?' · Bewegung':' · Nachlauf beendet'));
   history.length=Math.min(history.length,60)
  });
  try{const saved=JSON.parse(localStorage.getItem(pirKey));bank.sensors.forEach((d,i)=>{if(validDelay(saved?.[i]))d.delay=saved[i]})}catch{}
@@ -25,12 +26,12 @@ export function simulation({apply,stop,say,go,pirChanged,visitPir}){
   const active=bank.sensors.filter(d=>d.on);
   const current=bank.sensors[bank.room]||active[0];
   const overview=q('[data-pir-overview]');
-  if(overview)overview.textContent=current?current.id+' · '+current.name+' · '+(current.motion?'Bewegung':current.on?'Nachlauf '+current.seconds+' s':'Licht aus'):'Bewegungsmelder · alle aus';
+  if(overview)overview.textContent=current?current.id+' · '+current.name+' · '+(current.motion?'Bewegung':current.on?'Nachlauf '+current.seconds+' s':'PIR aus'):'Bewegungsmelder · alle aus';
   q('[data-tab="4"]').textContent='PIR'+(active.length?' ('+active.length+')':'');
   if(tab!==4)return;
   bank.sensors.forEach((d,i)=>{
    const out=q('#pirFlow'+i);
-   out.innerHTML=bit('Bewegung',d.motion)+wire(d.motion)+'<span class="bit '+(d.on?'live':'')+'">TOF '+d.seconds+' s</span>'+wire(d.on)+bit('Licht',d.on);
+   out.innerHTML=bit('Bewegung',d.motion)+wire(d.motion)+'<span class="bit '+(d.on?'live':'')+'">TOF '+d.seconds+' s</span>'+wire(d.on)+bit('PIR',d.on)+' '+bit('Licht',s.desk==='Auto'?d.on:s.desk!=='Aus');
    out.parentNode.classList.toggle('inside',i===bank.room)
   })
  }
@@ -68,15 +69,15 @@ export function simulation({apply,stop,say,go,pirChanged,visitPir}){
     return '<div class="card"><div class="bar between"><b>'+name+' <small>150S'+(a+1)+'</small></b><select aria-label="'+name+'" data-mode="'+i+'">'+opt(modes,s.modes[i])+'</select></div>'+
      '<div class="flow">'+bit('E0.'+(a+1),input[a+1])+' &amp; '+bit('W'+(i+1),windows[i])+wire(gate[i])+bit('UND',gate[i])+'</div>'+
      '<div class="flow">'+bit('E0.'+a,input[a])+' + '+bit('UND',gate[i])+(i===0?' + '+bit('E0.6',s.counter):'')+wire(signal)+bit(names[i],signal)+'</div></div>'
-   }).join('')+'<div class="card">'+row('Theke · 150S7 / E0.6','counter',s.counter)+'<small>'+(P?'Putzlicht hat Vorrang. Cameo und Bilder sind gesperrt.':'1 = aktiv · 0 = aus · &amp; = UND · + = ODER')+'</small></div>'+note+
+   }).join('')+'<div class="card">'+'<div class="bar between"><b>Theke · S5</b><button data-do="desk">iPad öffnen</button></div><div class="bar">'+['Betrieb','Putzlicht','Aus','Auto'].map(v=>'<button data-master="'+v+'" aria-pressed="'+(s.desk===v)+'">'+v+'</button>').join('')+'</div>'+'<small>'+(s.desk!=='Auto'?'Theke hat Vorrang vor Uhr, PIR und lokalen Schaltern. Handtests bleiben möglich.':P?'Putzlicht hat Vorrang. Cameo und Bilder sind gesperrt.':'1 = aktiv · 0 = aus · &amp; = UND · + = ODER')+'</small></div>'+note+
    '<div class="summary">'+out.map((v,i)=>'<button data-out="'+i+'" class="'+(v?'live ':'')+(s.force[i]!==null?'force':'')+'">'+addr(i)+' · '+status(v)+'<br>'+label[i]+'</button>').join('')+'</div>'+
-   '<div class="card">'+row('Kursraum · S2–S4 / 53F5','course',s.course)+'<hr style="border:0;border-top:1px solid #dde6ee">'+row('WC Herren · S6','wc',s.wc)+'</div>'+
+   '<div class="card">'+row('Kursraum · S2–S4 / 53F5','course',s.desk==='Auto'?s.course:s.desk!=='Aus')+'<hr style="border:0;border-top:1px solid #dde6ee">'+row('WC Herren · S6','wc',s.desk==='Auto'?s.wc:s.desk!=='Aus')+'</div>'+
    '<h4>Schalter im Rundgang aufsuchen</h4><div class="bar">'+buttons.map((v,i)=>'<button data-go="'+i+'">'+v+'</button>').join('')+'</div>'+
    '<p class="note">S2–S4 schalten im Test gemeinsam. S5 als Theke und S6 als lokales Licht sind Modellannahmen. S1 öffnet das Bedienfeld. Notlicht bleibt unabhängig.</p>'
   }else if(tab===1){
    const f=[bit('P',P)+' + '+bit('B',B),bit('B',B)+' &amp; '+bit('¬P',!P)];
    html=note+lines.map(([name,coil,circuits],i)=>'<div id="out'+i+'" class="card '+(s.force[i]!==null?'force':'')+'"><div class="bar between"><b>'+addr(i)+' · '+name+'</b><select aria-label="'+addr(i)+' Handtest" data-test="'+i+'">'+opt(['Logik','Test Ein','Test Aus'],s.force[i]===null?0:s.force[i]?1:2)+'</select></div>'+
-   '<div class="flow">'+(i<2?f[0]:i<4?f[1]:i===4?bit('P',P):bit('G',G))+wire(auto[i])+bit('Soll',auto[i])+' → '+bit('Ist (Sim.)',out[i])+'</div><small>'+coil+' · '+circuits+'</small></div>').join('')+
+   '<div class="flow">'+(i<5&&s.desk!=='Auto'?bit('Theke · '+s.desk,auto[i]):i<2?f[0]:i<4?f[1]:i===4?bit('P',P):bit('G',G))+wire(auto[i])+bit('Soll',auto[i])+' → '+bit('Ist (Sim.)',out[i])+'</div><small>'+coil+' · '+circuits+'</small></div>').join('')+
    '<p class="note">Die Lichtzonen sind schematisch aufgeteilt. Die Liste zeigt die beteiligten Schaltpfade. Ein Abgang kann mehrere geschaltete Zweige enthalten. 151Q5 ist vorläufig A0.1 zugeordnet. A1.1–A1.3 zeigen die logische Freigabe, der Wirksinn «Geräte Aus» ist offen. Dauerstrom für Massage und Power Plate prüfen.</p>'
   }else if(tab===2){
    html='<p class="note">Simulationsuhr oben einstellen oder mit einer Minute pro Sekunde laufen lassen. Start inklusive, Ende exklusiv. Gleiche Zeiten deaktivieren das Intervall.</p>'+s.times.map((r,j)=>'<div class="card"><b>'+(j?'Samstag und Sonntag':'Montag bis Freitag')+'</b><div class="timeRow"><span>Kanal</span><span>Ein</span><span>Aus</span></div>'+channels.map((name,i)=>'<div class="timeRow"><span>W'+(i+1)+' · '+name+'</span>'+[0,1].map(k=>'<input type="time" required aria-label="'+(j?'Wochenende ':'Werktage ')+name+(k?' Ende':' Start')+'" data-time="'+j+','+(i*2+k)+'" value="'+r[i*2+k]+'">').join('')+'</div>').join('')+'</div>').join('')+
@@ -91,7 +92,7 @@ export function simulation({apply,stop,say,go,pirChanged,visitPir}){
   if(diff.length||reason){history.unshift(days[s.day]+' '+clock(s.minute)+' · '+(reason||'Wochenzeit')+(diff.length?' · '+diff.join(', '):''));history.length=Math.min(60,history.length)}
   last=r.out;
   for(const el of document.querySelectorAll('[data-plc-state]'))el.textContent=feedback(el.dataset.plcState);
-  apply(r.out,s.course,s.wc);
+  apply(r.out,s.course,s.wc,s.desk,bank.sensors);
   btn.textContent='SPS'+(s.force.some(x=>x!==null)?' · Test':'');
   if(!panel.hidden){if(tab===4&&!reason){q('#plDay').value=s.day;q('#plTime').value=clock(s.minute)}else render()}
  }
@@ -130,10 +131,15 @@ export function simulation({apply,stop,say,go,pirChanged,visitPir}){
   bank.sensors.forEach((d,i)=>{if(index==null||index===i){d.delay=n;q('[data-delay="'+i+'"]').value=n}});
   try{localStorage.setItem(pirKey,JSON.stringify(bank.sensors.map(d=>d.delay)));msg.textContent='Lokal gespeichert · '+n+' s'}catch{msg.textContent='Für diesen Rundgang übernommen.'}
  }
- function local(k){s[k]=!s[k];const title=({counter:'Theke',course:'Kursraum',wc:'WC Herren'})[k]+' · '+status(s[k]);update(title);say('Simulation · '+title)}
+ function master(mode){
+  s.desk=mode;s.counter=mode==='Putzlicht';s.force.fill(null,0,5);update('Theke · '+mode)
+ }
+ function run(){if(timer)pause();else timer=setInterval(()=>advance(1),1000);update(timer?'Simulation gestartet':'Simulation pausiert')}
+ function local(k){if(s.desk!=='Auto'){say('Theke hat Vorrang · für lokale Schalter Auto wählen');return}s[k]=!s[k];const title=({counter:'Theke',course:'Kursraum',wc:'WC Herren'})[k]+' · '+status(s[k]);update(title);say('Simulation · '+title)}
  panel.onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const d=b.dataset,k=d.do;
+  if(k==='desk')return deskAction('pad');if(d.master)return master(d.master);
   if(d.tab!=null)return show(+d.tab);
   if(d.out!=null){show(1);q('#out'+d.out).scrollIntoView({block:'nearest'});return}
   if(d.go!=null){if(!win)hide();go(field[+d.go]);return}
@@ -143,13 +149,13 @@ export function simulation({apply,stop,say,go,pirChanged,visitPir}){
   if(k==='hide')return hide();
   if(k==='detach')return detach();
   if(k==='plus')return advance(15);
-  if(k==='run'){if(timer)pause();else timer=setInterval(()=>advance(1),1000);return render()}
+  if(k==='run')return run()
   if(k==='save'){try{localStorage.setItem(key,JSON.stringify(s.times));q('#plSaved').textContent='Auf diesem Gerät gespeichert.'}catch{q('#plSaved').textContent='Speichern im Browser nicht verfügbar.'}return}
   if(k==='reset'){pause();bank.reset();try{localStorage.removeItem(pirKey)}catch{}s=defaults();try{localStorage.removeItem(key)}catch{}update('Standardwerte');return}
   if(k==='release'){s.force.fill(null);return update('Handtests beendet')}
   if(d.case!=null){
    pause();const n=+d.case;[s.day,s.minute]=[[0,270],[0,350],[5,490],[6,1323],[0,720],[0,0]][n];
-   s.counter=n===4;s.course=s.wc=n!==5;s.modes.fill(n===5?0:2);s.force.fill(null);update('Prüffall');show(0);return
+   s.desk=n===4?'Putzlicht':n===5?'Aus':'Auto';s.counter=n===4;s.course=s.wc=n!==5;s.modes.fill(n===5?0:2);s.force.fill(null);update('Prüffall');show(0);return
   }
   if(['counter','course','wc'].includes(k))local(k)
  };
@@ -158,7 +164,7 @@ export function simulation({apply,stop,say,go,pirChanged,visitPir}){
   return selects.flatMap((group,i)=>group.some(c=>f.split(' ').includes(c))?[addr(i+5)+' · '+status(last[i+5])]:[]).join(' / ')
  }
  function click(id){
-  if(id==='S1')show();else if(['S2','S3','S4'].includes(id))local('course');else if(id==='S5')local('counter');else if(id==='S6')local('wc');else return false;
+  if(id==='S1')show();else if(['S2','S3','S4'].includes(id))local('course');else if(/^S(5|1[0-4])$/.test(id))deskAction(id);else if(id==='S6')local('wc');else return false;
   return true
  }
  function board(id){
@@ -167,5 +173,5 @@ export function simulation({apply,stop,say,go,pirChanged,visitPir}){
   s.modes[i]=(s.modes[i]+1)%3;const t=id+' · '+channels[i]+' · '+modes[s.modes[i]];update(t);say(t);return true
  }
  update('Start');
- return {motion,feedback,show,click,board,hit:i=>{const d=field.find(v=>v.mesh.includes(i));return d&&click(d.id)}}
+ return {motion,feedback,show,hide,click,board,master,run,log:update,state:()=>({mode:s.desk,time:days[s.day]+' '+clock(s.minute),running:!!timer,out:last}),hit:i=>{const d=switches.find(v=>v.mesh.includes(i));return d&&click(d.id)}}
 }
