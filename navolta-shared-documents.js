@@ -204,4 +204,5 @@ setInterval(periodicSync,30000);
 periodicSync();
 window.addEventListener("focus",periodicSync);
 window.addEventListener("navolta-app-unlocked",()=>setTimeout(periodicSync,1500));
+window.addEventListener("navolta-shared-ready",periodicSync);
 })();
