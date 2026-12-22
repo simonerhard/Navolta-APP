@@ -10,14 +10,14 @@ export function room(d){
   const z=zones.find(([name,,a,b,c,e])=>x>a&&x<c&&y>b&&y<e&&indicators.some(i=>i.room===name));
   if(z)return z[0]
  }
- return d.room
+ return ({FW17:'Vorplatz Büro 010055',FW19:'Korridor 010035',FW35:'Eingang 010095',FW37:'Vorraum 010095'})[d.id]||d.room
 }
 export function lamp(d){
  const name=room(d);
  return indicators.find(i=>i.room===name||(name==='Nebenbereich Kursraum'&&i.room==='Kursraum'))
 }
 export const coords=d=>d.id==='HFM697'?[27.265,2.95,1.4]:d.xyz;
-const outside=d=>['HFM698','HFM699','FW50','FW52','FW53','FW17','FW19','FW35','FW37'].includes(d.id);
+const outside=d=>false;
 const title=d=>d.id+' · '+room(d);
 function ring(scene){
  const m=new T.Mesh(new T.TorusGeometry(.16,.013,8,44),new T.MeshBasicMaterial({color:0xff301a,depthTest:false,depthWrite:false,toneMapped:false}));
@@ -34,13 +34,13 @@ export function modelTarget(id,scene,camera,controls,select,draw){
  if(!id.startsWith('alarm-'))return;
  const d=items.find(e=>e.id===id.slice(6)&&(['BM','FW','HFM'].includes(e.k)||e.title==='Türindikator'));
  if(!d)return;
- select();ring(scene)(d);
+ if(d.id==='HFM698'||d.id==='HFM699')d.normal=d.id==='HFM698'?2:1;select();ring(scene)(d);
  const led=lamp(d);
  if(led)scene.traverse(o=>{if(o.userData.alarmLens===led.id){o.material=o.material.clone();o.material.toneMapped=false;o.material.color.setHex(0xff1305)}});
  const pos=new T.Vector3(...coords(d)),a=(d.id==='HFM697'?1:d.normal)*Math.PI/2;
  controls.target.copy(pos);
  const delta=Number.isFinite(a)?new T.Vector3(Math.sin(a)*0.85,-Math.cos(a)*0.85,-.22):new T.Vector3(-.45,.45,-1.85);
- if(outside(d))delta.set(pos.x>51?-7:6,5,10);
+ if(pos.x>65)delta.set(-1.3,0,-1.35);if(outside(d))delta.set(pos.x>51?-7:6,5,10);
  camera.position.copy(pos).add(delta);controls.update();
  const key=document.getElementById('key');key.textContent=title(d);
  document.getElementById('result').textContent=outside(d)?'FWLP-Position ausserhalb des begehbaren Bereichs':d.k==='FW'?'FWLP · Position schematisch':'Rot markiert · '+title(d);
@@ -104,7 +104,7 @@ export function alarmTargets({dlg,scene,focus,draw,stop,show,active}){
    name.textContent=(list.childElementCount?'Folgemeldung':'Erstmeldung')+' · '+stamp.get(d)+' · '+title(d);
    route.textContent=circuit.description(d)+' · '+(led?'Türindikator '+led.id+' · '+led.room:'Kein Türindikator zugeordnet');
    node.append(name,route);
-   if(room(d)!==d.room||outside(d)){
+   if(room(d)!==d.room&&d.room!=='Ausserhalb Studio'||outside(d)){
     const hint=document.createElement('small');hint.style.color='#ffcb7e';hint.textContent=outside(d)?'Ausserhalb des Rundgangs · Lage gemäss FWLP':'FWLP abweichend · '+d.room+' · Zuordnung nach Modellposition';node.append(hint)
    }
    btn(node,'3D-Modell',()=>model(d));

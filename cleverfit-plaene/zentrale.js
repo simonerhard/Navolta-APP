@@ -1,6 +1,6 @@
 import * as T from './three.js';
 export function centrale(parent,cut,meshes){
- const group=new T.Group();parent.add(group);group.position.set(27.22,3.77,1.43);
+ const group=new T.Group();parent.add(group);group.position.set(54.595,15.01,1.43);group.rotation.z=Math.PI;
  const clip=cut?[cut]:[];
  function panel(w,h,x,y,z,depth,color){
   const o=new T.Mesh(new T.BoxGeometry(depth,w,h),new T.MeshStandardMaterial({color,roughness:.48,clippingPlanes:clip}));
@@ -22,7 +22,7 @@ export function centrale(parent,cut,meshes){
   c.fillStyle='#061a24';c.fillRect(35,148,735,385);
   text('CLEVER FIT   /   BASEL',68,210,32,'#91c2d4');
   text(title,67,305,67,accent,665);text(room,68,386,41,'white',662);
-  text(time||'Haupteingang',68,478,46,accent,655);
+  text(time||'010095 · Lift A3',68,478,46,accent,655);
   for(const [i,n] of ['Betrieb','Erkundung','Testalarm'].entries()){
    c.beginPath();c.arc(832,207+i*119,16,0,Math.PI*2);c.fillStyle=i===level?accent:'#495460';c.fill();text(n,866,217+i*119,30)
   }

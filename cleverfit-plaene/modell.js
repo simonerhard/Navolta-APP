@@ -1,3 +1,4 @@
+import {vorraum,shaft} from './vorraum.js';let liftControl;
 import {modelTarget} from './alarmziel.js';
 import {items as fireDevices} from './elektropunkte.js';
 import {centrale,manualPoint} from './zentrale.js';
@@ -89,7 +90,11 @@ function make(g,b){
   })
  }
  const obj=new T.Mesh(geo,new T.MeshStandardMaterial({flatShading:true,side:T.DoubleSide,vertexColors:true,roughness:.85,clippingPlanes:[cut]}));
- if(g===6)oldAV.push(obj);obj.userData={g,ends};meshes.push(obj);groups[g].add(obj)
+ obj.material.onBeforeCompile=s=>{
+ s.vertexShader='varying vec3 wall57;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwall57=position;');
+ s.fragmentShader='varying vec3 wall57;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(wall57.x>51.52&&wall57.y>5.8&&wall57.y<42.8||wall57.z>.095&&wall57.z<2.64&&wall57.y>18.96&&wall57.y<21.65&&(abs(wall57.x-30.16)<1.04||abs(wall57.x-32.77)<1.04)) discard;')
+ };obj.userData.existing=true;
+ if(g===6)oldAV.push(obj);obj.userData={g,ends,existing:true};meshes.push(obj);groups[g].add(obj)
 }
 const dim=ruler(markers,msg,camera,draw);
 function resetMeasure(){dim.reset(measure)}
@@ -101,8 +106,11 @@ function height(){
 }
 function tap(e){
  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
- const hits=ray.intersectObjects(boardOnly?boardGroup.children:meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant);const hit=hits.find(h=>h.object.isSprite)||hits[0];
+ const hits=ray.intersectObjects(boardOnly?boardGroup.children:meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant&&!(h.object.userData.existing&&(shaft(h.point)||h.point.x>51.52&&h.point.y>5.8&&h.point.y<42.8)));const hit=hits.find(h=>h.object.isSprite)||hits[0];
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
+ if(!measure&&liftControl?.(hit.object.userData))return;
+ if(!measure&&hit.object.userData.alarm?.id!=='HFM697'&&hit.object.userData.alarm){location.href='rundgang.html#'+(hit.point.y>30?'treppe3':hit.point.x<0?'treppe5':'treppe11');return}
+ if(!measure&&hit.object.userData.horn){location.href='rundgang.html#horn';return}
  if(!measure&&(hit.object.userData.bmz||hit.object.userData.alarm)){
   location.href='rundgang.html#'+(hit.object.userData.bmz?'bmz':'handmelder');return
  }
@@ -177,6 +185,7 @@ async function init(){
   group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
  electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&(groups[8].visible||groups[3].visible),stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);const a=(d.normal??d.face?.[3])*Math.PI/2;camera.position.copy(p).add(Number.isFinite(a)&&d.face?.[3]!==4?(d.id==='PIR1'||d.id==='SD35'?v(-.66,0,.06):v(1.28*Math.sin(a),-1.28*Math.cos(a),.32)):d.ceiling?v(.5,-1,-1.25):v(.55,-1.05,2.65));controls.update();draw()}});
+ liftControl=vorraum(groups[8],cut,meshes,draw,s=>msg.textContent=s);
  centrale(groups[8],cut,meshes);
  manualPoint(groups[8],fireDevices.find(d=>d.id==='HFM697'),cut,meshes);
  try{await wallArt(T,groups[11],gl,cut)}catch(err){console.warn(err)}
@@ -226,8 +235,8 @@ async function init(){
   activate('');electro.close();visibility([5,7,8,10,11,13]);el('cut').value=6;height()
  },draw);
  if(id==='bmz'){
-  visibility([5,7,8,10,11]);el('key').textContent='Brandmeldezentrale · Eingang';
-  controls.target.set(27.38,3.77,1.43);camera.position.set(28.8,3.77,1.62);controls.update();el('tour').href='rundgang.html#bmz';draw()
+  visibility([5,7,8,10,11]);el('key').textContent='BMZ · 010095 bei Lift A3';
+  controls.target.set(54.43,15.01,1.43);camera.position.set(52.95,15.01,1.62);controls.update();el('tour').href='rundgang.html#bmz';draw()
  }
  if(id==='navolta'||id==='circle'){
   visibility([3,5,7,10,11,13]);if(id==='navolta'){
