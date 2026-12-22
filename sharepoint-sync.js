@@ -131,6 +131,13 @@ async function resolveFolder(){
  filePath="https://graph.microsoft.com/v1.0/drives/"+encodeURIComponent(drive)+"/items/"+encodeURIComponent(folder)+":/"+encodeURIComponent(cfg.snapshotFile)+":";
  return filePath;
 }
+// Gemeinsame Microsoft-Graph-Schnittstelle fuer Dokumente im selben GL-Ordner.
+window.NAVOLTA_SHARED_GRAPH={
+ async folder(){await resolveFolder();if(!drive||!folder)throw Error("SharePoint-Ordner konnte nicht bestimmt werden");return {drive,folder}},
+ request:graph,
+ ready(){return ready&&!blocked&&sessionStorage.getItem("navolta-sp-local-only")!=="yes"},
+ account(){return account?.username||""}
+};
 async function metadata(){const u=await resolveFolder();try{const r=await graph(u);return await r.json()}catch(e){if(e.status===404)return null;throw e}}
 async function remoteState(){const m=await metadata();if(!m)return {meta:null,state:null};const r=await graph((await resolveFolder())+"/content");const d=await r.json();if(!valid(d))throw Error("Zentrale JSON-Datei ist nicht im erwarteten Navolta-Format. Keine Daten wurden überschrieben.");return {meta:m,state:normalize(d)}}
 async function saveRemote(v,oldMeta){
