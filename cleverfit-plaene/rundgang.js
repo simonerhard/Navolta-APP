@@ -74,7 +74,9 @@ function readSurface(e){
  if(!measureOn){
    if(!hit)return;
    const u=hit.object.userData;
+   if(u.bay!=null){desk.shade(u.bay);e.stopImmediatePropagation();return}
    if(u.tablet){desk.open();e.stopImmediatePropagation();return}
+   if(u.g===7&&desk?.pane(hit.point)){e.stopImmediatePropagation();return}
    if(plc?.hit(u.appliance??u.elIndex?.[hit.face?.a])){e.stopImmediatePropagation();return}
    if(u.anchor){say(u.anchor.id+' · '+({NL:'Notleuchte',P:'Fluchtwegzeichen',W:'Exit-Würfel'}[u.anchor.type]));e.stopImmediatePropagation()}else if(u.course||u.pendant){courseInfo(hit);e.stopImmediatePropagation()}else if(u.station){detailNav.show(60+u.station);e.stopImmediatePropagation()}else if(u.lounge){say(u.lounge[hit.instanceId]);e.stopImmediatePropagation()}else if(u.audio){audioInfo(u.audio);e.stopImmediatePropagation()}else if(u.mirror){window.cfBook(12);e.stopImmediatePropagation()}else if(u.appliance!==undefined&&electro.pick(u.appliance))e.stopImmediatePropagation();else if(u.elIndex&&pickLamp(u.elIndex[hit.face.a],labels[8][u.elIndex[hit.face.a]],hit.point))e.stopImmediatePropagation();else if(u.devices){electro.device(u.devices[hit.instanceId]);e.stopImmediatePropagation()}
    else if(u.elIndex&&electro.pick(u.elIndex[hit.face.a]))e.stopImmediatePropagation();
@@ -256,7 +258,8 @@ let timer;
 function say(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2000)}
 locations.push(['Wandbild · Training',30.62,14.66,Math.PI/2],['Wandbild · Cardio',6.30,24.4,-2.46],['Wandbilder · Lounge',45.2,3.96,0]);
 function free(a,b){if(a>34.74&&a<37.00&&b>=19.65&&b<20.07)return false;if(gear.group.visible&&inLounge(a,b))return false;
- if(a<.1||a>=54||b<0||b>=46||data[4*(Math.floor(b*24)*1296+Math.floor(a*24))]<59)return false;
+ const passage=desk?.passage(a,b);
+ if(a<.1||a>=54||b<0||b>=46||(!passage&&data[4*(Math.floor(b*24)*1296+Math.floor(a*24))]<59))return false;
  if(entries.some(d=>(!d.open||d.amount<.8)&&atDoor(d,a,b)))return false;
  if(equipmentLayer.visible&&desk?.blocked(a,b))return false;
  if(gear.group.visible)for(const q of gear.boxes){const dx=a-q.x,dy=b-q.y;if(Math.abs(dx*q.c+dy*q.s)<q.w+.22&&Math.abs(dy*q.c-dx*q.s)<q.h+.22)return false}
@@ -498,7 +501,7 @@ function make(g,b){
  if(glass.length){const panes=new T.BufferGeometry();panes.setAttribute('position',geo.attributes.position);panes.setIndex(glass);
  const glassMat=new T.MeshBasicMaterial({color:0x8cc4db,transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide});
  glassMat.onBeforeCompile=s=>{s.uniforms.doors={value:doors};s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=position;');s.fragmentShader='varying vec3 wp;uniform sampler2D doors;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(wp.z>.10&&wp.z<(wp.y<2.4?2.64:wp.x>51.0?2.78:2.15)&&texture2D(doors,wp.xy/vec2(54.,46.)).r>.5)discard;')};
- const glassObj=new T.Mesh(panes,glassMat);glassObj.userData.bim=true;(g===11?equipmentLayer:scene).add(glassObj)}
+ const glassObj=new T.Mesh(panes,glassMat);glassObj.userData.bim=true;glassObj.userData.g=g;(g===11?equipmentLayer:scene).add(glassObj)}
 }
 async function init(){
  gl=new T.WebGLRenderer({canvas:world,antialias:true});gl.toneMapping=T.NeutralToneMapping;gl.toneMappingExposure=1.55;cam.up.set(0,0,1);size();gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap;gl.shadowMap.autoUpdate=false;gl.shadowMap.needsUpdate=true;
@@ -560,10 +563,14 @@ async function init(){
    viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});
    detailX=x;detailY=y;inspectZ=pos.z+.035;pitch=Math.atan2(-.035,Math.hypot(pos.x-x,pos.y-y));dirty=true
  }});
- desk=reception({equipmentLayer,scene,plc,movable,stop,say,draw:()=>dirty=true,where:()=>[x,y],visit:()=>{
+ desk=reception({gateView:()=>{
+  stop();electro.close();$('panel').hidden=true;if(measureOn)setMeasure(false);
+  if(jump(30.16,6.04,-Math.PI/2)){pitch=-.34;$('place').value=''}
+ },controls:()=>{detailNav.show(7);electro.close()},equipmentLayer,scene,plc,movable,stop,say,draw:()=>dirty=true,where:()=>[x,y],visit:()=>{
   stop();electro.close();if(measureOn)setMeasure(false);$('panel').hidden=true;
   if(jump(31.32,8.53,0)){pitch=-.16;$('place').value=''}
  }});
+ if(back==='schalter')desk.controls();if(back==='fenster')desk.windows();if(back==='wand')$('leave').click();
  if(back==='theke')desk.open();
  if(back==='pir'){spawn(10);plc.show(4)}
  if(back==='sps'){spawn(30);plc.show()}

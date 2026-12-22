@@ -1,3 +1,4 @@
+import {facade,bays,bayName} from './fenster.js';
 import {switchboard} from './sgk.js';
 import {equipment} from './geraete.js';
 import {ruler,emergency} from './messen.js';
@@ -33,7 +34,7 @@ async function read(file){
 }
 function make(g,b){
  const head=new Uint32Array(b,0,2),pos=new Float32Array(head[0]*3),idx=new Uint32Array(head[1]*3),color=new Uint8Array(pos.length),ends=[];
- let j=8,k=0,m=0;
+ const panes=[];let j=8,k=0,m=0;
  while(j<b.byteLength){
   const [n,ni,nc]=new Uint32Array(b,j,3),[x,y,z,s,t,u]=new Float32Array(b,j+12,6);j+=36;
   const q=new Uint16Array(b,j,n*3);j+=n*6;const ix=new Uint16Array(b,j,ni);j+=ni*2;if(j%4)j+=2;
@@ -42,6 +43,7 @@ function make(g,b){
    const shade=.69+.31*(rgba[0]+rgba[1]+rgba[2])/765;
    const base=new T.Color(colors[g]).multiplyScalar(shade);
    for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
+   if(g===7&&labels[g][ends.length]==='Glas'){panes.push(...idx.subarray(m-ni,m));idx.fill(0,m-ni,m)}
    if(g===8&&((ends.length>=3744&&ends.length<=3753)||(ends.length>=3761&&ends.length<=3765)||ends.length===3775))idx.fill(0,m-ni,m);
    if(g===11&&stationParts(ends.length))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
@@ -56,6 +58,29 @@ function make(g,b){
  }
  if(k!==pos.length||m!==idx.length||ends.length!==labels[g].length)throw Error('Modellprüfung '+g);
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));geo.setAttribute('color',new T.BufferAttribute(color,3,true));geo.setIndex(new T.BufferAttribute(idx,1));finishRoom(g,geo,ends,scene,groups[g],cut);
+ if(g===7){
+  const gl=new T.BufferGeometry();gl.setAttribute('position',geo.attributes.position);gl.setIndex(panes);
+  const sheet=new T.Mesh(gl,new T.MeshBasicMaterial({color:0x96c4de,transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide,clippingPlanes:[cut]}));
+  sheet.userData={g,ends:[Infinity]};groups[g].add(sheet);meshes.push(sheet);const blinds=facade(groups[g],cut);
+  const panel=document.createElement('dialog'),btn=document.createElement('button');btn.textContent='Storen';btn.id='sun44';el('gym32').after(btn);
+  panel.style.cssText='width:min(360px,92vw);margin:auto;padding:18px;border:none;border-radius:14px;color:#0b304b;background:white;font:14px system-ui';
+  panel.innerHTML='<b>Storen · Simulation</b><p>Die Belegung der Fenster ist eine Modellannahme.</p><select aria-label="Fenstergruppe" style="display:block;width:100%;background:#e5eff7;color:#133750;padding:9px"><option value="all">Alle Fenster</option><option value="A">S10 · Front / Seite</option><option value="B">S11 · Lounge / Büro</option>'+bays.map((_,i)=>'<option value="'+i+'">'+bayName(i)+'</option>').join('')+'</select><p><button>Auf</button> <button>Ab</button> <button>Schliessen</button></p>';
+  document.body.append(panel);btn.onclick=()=>panel.showModal();
+  const position=bays.map(()=>0);
+  let handle=0;
+  panel.querySelectorAll('button').forEach((b,k)=>b.onclick=()=>{
+   panel.close();if(k===2)return;
+   boxes[7].checked=groups[7].visible=true;
+   const key=panel.querySelector('select').value,start=performance.now(),from=position.slice();
+   cancelAnimationFrame(handle);
+   function frame(now){
+    const t=Math.min(1,(now-start)/1500);
+    blinds.forEach((fn,i)=>{if(key==='all'||key==='A'&&i<16||key==='B'&&i>=16||key===String(i)){position[i]=from[i]+(k-from[i])*t;fn(position[i])}});
+    draw();if(t<1)handle=requestAnimationFrame(frame)
+   }
+   handle=requestAnimationFrame(frame)
+  })
+ }
  const obj=new T.Mesh(geo,new T.MeshStandardMaterial({flatShading:true,side:T.DoubleSide,vertexColors:true,roughness:.85,clippingPlanes:[cut]}));
  if(g===6)oldAV.push(obj);obj.userData={g,ends};meshes.push(obj);groups[g].add(obj)
 }
