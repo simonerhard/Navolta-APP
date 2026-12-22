@@ -1,6 +1,6 @@
 /* Navolta AG – Gemeinsame Dokumentenablage für Simon / Fitim.
    Originaldateien nach Microsoft SharePoint (GL); lokal bestehende Dokumente
-   bleiben unangetastet und koennen bewusst migriert werden. */
+   werden nach erfolgreicher Anmeldung automatisch in dieselbe Ablage übertragen. */
 (function(){
 "use strict";
 const ROOT="Navolta-App-Dokumente";
@@ -94,13 +94,47 @@ async function localFiles(area,project){
  return all.filter(x=>x.area===area&&String(x.project||"")===String(project||""));
 }
 function localFileMarker(area,project,file){return "navolta-shared-migrated:"+area+":"+project+":"+(file.id??file.name)}
+let automaticRunning=false,lastAutoCheck=0;
+async function automaticImport(){
+ if(automaticRunning||!window.NAVOLTA_SHARED_GRAPH?.ready?.())return;
+ automaticRunning=true;
+ let uploaded=0,errors=[];
+ try{
+  const [docs,tasks]=await Promise.all([queryDB("navolta-documents-v3"),queryDB("navolta-task-documents")]);
+  const entries=[
+   ...docs.filter(f=>f.area&&f.blob instanceof Blob).map(f=>({area:String(f.area),project:String(f.project||""),file:f})),
+   ...tasks.filter(f=>f.taskId&&f.blob instanceof Blob).map(f=>({area:"task",project:String(f.taskId),file:f}))
+  ];
+  for(const {area,project,file} of entries){
+   const marker=localFileMarker(area,project,file);
+   if(localStorage.getItem(marker)==="yes")continue;
+   try{
+    const name=file.name||"Dokument";
+    const original=new File([file.blob],name,{type:file.type||file.blob.type||"application/octet-stream"});
+    // Deterministic name for migration: repeated browser sessions cannot create duplicates.
+    const token="local-"+String(file.id??"none").replace(/[^a-zA-Z0-9_-]/g,"_");
+    const prefix=await keyPrefix(area,project);
+    const cloud=await cloudFiles(area,project);
+    const already=cloud.some(x=>x.name===prefix+token+"__"+scrub(name));
+    if(!already)await putShared(area,project,original,token);
+    localStorage.setItem(marker,"yes");
+    uploaded++;
+   }catch(error){errors.push((file.name||"Dokument")+": "+error.message)}
+  }
+  lastAutoCheck=Date.now();
+  if(uploaded&&modal.classList.contains("visible"))await refresh();
+  if(errors.length)msg("Einige lokale Dokumente sind noch nicht gemeinsam verfügbar: "+errors.slice(0,2).join("; "),true);
+ }catch(error){
+  lastAutoCheck=Date.now();console.warn("Navolta Dokumenten-Abgleich:",error);
+ }finally{automaticRunning=false}
+}
 const css=document.createElement("style");
 css.textContent='#nv-shared-modal{position:fixed;inset:0;z-index:970000;background:#061b31ac;display:none;align-items:center;justify-content:center;padding:14px;font:13px Arial,sans-serif}#nv-shared-modal.visible{display:flex}#nv-shared-modal .nv-shared-card{background:#fff;max-width:850px;width:100%;max-height:90vh;overflow:auto;padding:22px;border-radius:13px;color:#203b50;box-shadow:0 8px 32px #0004}#nv-shared-modal h2{margin:0 0 7px;font-size:19px}#nv-shared-modal .nv-shared-h{display:flex;align-items:center;justify-content:space-between;gap:8px}#nv-shared-modal .nv-shared-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}#nv-shared-modal button{background:#125e98;color:#fff;border:0;border-radius:7px;padding:8px 12px;cursor:pointer}#nv-shared-modal button.secondary{background:#5f7389}#nv-shared-modal button:disabled{opacity:.5}#nv-shared-modal .nv-doc-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #e2eaf0}#nv-shared-modal small{display:block;color:#61788e;margin-top:3px}#nv-shared-modal .nv-message{margin:8px 0;padding:9px;background:#eff6fc;border-radius:5px;color:#2b5d7d}#nv-shared-modal .nv-warning{background:#fff5e9;color:#945b1c;padding:9px;margin:8px 0}';
 document.head.append(css);
 const originalOpen=window.nvDocOpen;
 const originalTaskOpen=window.openTaskDocs;
 const modal=document.createElement("div");modal.id="nv-shared-modal";
-modal.innerHTML='<section class="nv-shared-card" role="dialog" aria-modal="true" aria-label="Gemeinsame Dokumentenablage"><div class="nv-shared-h"><h2>Navolta – Gemeinsame Dokumente</h2><button id="nv-shared-close" class="secondary">Schliessen ×</button></div><div id="nv-shared-target"></div><div class="nv-shared-actions"><label>Dokumente auswählen <input id="nv-shared-files" type="file" multiple></label><button id="nv-shared-upload">In SharePoint ablegen</button><button id="nv-shared-refresh" class="secondary">Aktualisieren</button><button id="nv-shared-migrate" class="secondary">Lokale Dokumente übertragen</button><button id="nv-shared-local" class="secondary">Lokale Ablage anzeigen</button></div><p id="nv-shared-message" class="nv-message">Bereit</p><div id="nv-shared-list"></div><div id="nv-local-list"></div></section>';
+modal.innerHTML='<section class="nv-shared-card" role="dialog" aria-modal="true" aria-label="Gemeinsame Dokumentenablage"><div class="nv-shared-h"><h2>Navolta – Gemeinsame Dokumente</h2><button id="nv-shared-close" class="secondary">Schliessen ×</button></div><div id="nv-shared-target"></div><div class="nv-shared-actions"><label>Dokumente auswählen <input id="nv-shared-files" type="file" multiple></label><button id="nv-shared-upload">In SharePoint ablegen</button><button id="nv-shared-refresh" class="secondary">Aktualisieren</button></div><p id="nv-shared-message" class="nv-message">Bereit</p><div id="nv-shared-list"></div><div id="nv-local-list"></div></section>';
 document.body.append(modal);
 const $=id=>document.getElementById(id);
 $("nv-shared-close").onclick=()=>modal.classList.remove("visible");
@@ -124,9 +158,8 @@ async function refresh(){
   const localArea=$("nv-local-list");localArea.replaceChildren();
   const left=local.filter(f=>localStorage.getItem(localFileMarker(current.area,current.project,f))!=="yes");
   if(left.length){
-   const d=document.createElement("div");d.className="nv-warning";d.textContent=left.length+" bisher nur lokal gespeicherte Dokumente gefunden. Diese Dateien sieht die andere Person erst nach «Lokale Dokumente übertragen». Originale bleiben lokal erhalten.";localArea.append(d);
+   const d=document.createElement("div");d.className="nv-warning";d.textContent=left.length+" lokale Dokumente werden bei aktiver Microsoft-Verbindung automatisch in SharePoint übertragen. Bis dahin bleiben sie sicher in diesem Browser erhalten.";localArea.append(d);
   }
-  $("nv-shared-migrate").disabled=current.area==="all"||!left.length;
   msg("Verbunden: "+(window.NAVOLTA_SHARED_GRAPH?.account()||"Microsoft 365")+". Beide Benutzer sehen dieselben SharePoint-Dokumente, sofern sie Zugriff auf den Geschäftsleitungsordner besitzen.");
  }catch(e){msg("Gemeinsame Dokumente nicht abrufbar: "+e.message,true);$("nv-shared-list").textContent="Bitte Microsoft 365-Anmeldung und Zugriff auf den SharePoint-Ordner prüfen."}
 }
@@ -134,22 +167,11 @@ async function view(area,project){
  current={area:String(area||"general"),project:String(project||"")};
  const all=current.area==="all";
  $("nv-shared-upload").disabled=all;
- $("nv-shared-migrate").disabled=all;
- $("nv-shared-local").disabled=all;
  $("nv-shared-files").disabled=all;
  $("nv-shared-target").textContent="Bereich: "+current.area+" · Projekt / Zuordnung: "+(current.project||"Allgemein");
  modal.classList.add("visible");await refresh();
 }
 $("nv-shared-refresh").onclick=()=>refresh();
-$("nv-shared-local").onclick=()=>{
- if(current.area==="all")return;
- modal.classList.remove("visible");
- if(current.area==="task"){
-  const i=data.tasks.findIndex(t=>String(t.docId||"")===current.project);
-  if(i>=0&&typeof originalTaskOpen==="function")return originalTaskOpen(i);
- }else if(typeof originalOpen==="function")return originalOpen(current.area,current.project);
- alert("Lokale Ablage für diesen Bereich nicht gefunden.");
-};
 $("nv-shared-upload").onclick=async()=>{
  if(busy)return;const files=Array.from($("nv-shared-files").files);if(!files.length){msg("Bitte eine oder mehrere Dateien auswählen.",true);return}
  busy=true;$("nv-shared-upload").disabled=true;
@@ -159,22 +181,6 @@ $("nv-shared-upload").onclick=async()=>{
  }catch(e){msg("Upload unterbrochen nach "+success+" Dateien: "+e.message,true)}
  finally{busy=false;$("nv-shared-upload").disabled=false}
 };
-$("nv-shared-migrate").onclick=async()=>{
- if(busy)return;
- const docs=(await localFiles(current.area,current.project)).filter(f=>localStorage.getItem(localFileMarker(current.area,current.project,f))!=="yes");
- if(!docs.length){msg("Keine lokalen Dokumente zu übertragen.");return}
- if(!confirm(docs.length+" lokale Datei(en) in die gemeinsame SharePoint-Ablage übertragen? Lokale Originale bleiben erhalten."))return;
- busy=true;$("nv-shared-migrate").disabled=true;let count=0;
- try{for(const f of docs){
-  if(!(f.blob instanceof Blob)){msg("Datei konnte nicht gelesen werden: "+f.name,true);continue}
-  msg("Übertrage lokale Datei: "+f.name);
-  const original=new File([f.blob],f.name||"Dokument",{type:f.type||f.blob.type||"application/octet-stream"});
-  await putShared(current.area,current.project,original,"lokal-"+String(f.id)+"-"+Date.now());
-  localStorage.setItem(localFileMarker(current.area,current.project,f),"yes");count++;
- }await refresh();msg(count+" lokale Datei(en) in SharePoint übernommen. Originale wurden beibehalten.");
- }catch(e){msg("Übertragung unterbrochen ("+count+" Dateien): "+e.message,true)}
- finally{busy=false;$("nv-shared-migrate").disabled=false}
-};
 // Alte Ablage erhalten, aber alle neuen Dateiaktionen auf den zentralen SharePoint-Dialog leiten.
 window.nvDocOpen=view;
 window.openTaskDocs=async function(i){
@@ -182,12 +188,20 @@ window.openTaskDocs=async function(i){
  if(!t.docId){t.docId="task-"+(crypto.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2));localStorage.setItem("navolta-v1",JSON.stringify(data))}
  await view("task",t.docId);
 };
-window.NAVOLTA_SHARED_DOCS={open:view,refresh,upload:putShared};
+window.NAVOLTA_SHARED_DOCS={open:view,refresh,upload:putShared,automaticImport};
 const nav=document.getElementById("nav");
 if(nav&&!nav.querySelector("#nv-open-shared-documents")){
  const btn=document.createElement("button");btn.id="nv-open-shared-documents";btn.textContent="📁 Gemeinsame Dokumente";
  btn.addEventListener("click",()=>view("all",""));nav.appendChild(btn);
 }
-setInterval(()=>{if(modal.classList.contains("visible")&&!busy)refresh()},60000);
-window.addEventListener("focus",()=>{if(modal.classList.contains("visible")&&!busy)refresh()});
+// App-Dateien werden ausschliesslich ueber die App-Oberflaeche angezeigt.
+function periodicSync(){
+ if(!window.NAVOLTA_SHARED_GRAPH?.ready?.())return;
+ if(Date.now()-lastAutoCheck>30000)automaticImport();
+ if(modal.classList.contains("visible")&&!busy)refresh();
+}
+setInterval(periodicSync,30000);
+periodicSync();
+window.addEventListener("focus",periodicSync);
+window.addEventListener("navolta-app-unlocked",()=>setTimeout(periodicSync,1500));
 })();
