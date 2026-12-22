@@ -9,7 +9,27 @@ import {electrical} from './elektro.js';let electro;
 import {wallArt} from './wandbilder.js';
 import {parts} from './dispo.js';
 import {simulation} from './sps.js';
+import {zones,pirShader} from './pir.js';
 let doors,plc;
+const pirLevels=new Float32Array(zones.length);
+function pirChanged(i,on){
+ pirLevels[i]=Number(on);
+ if(i===0)for(const o of equipmentLayer.children){
+  if(o.userData.g===11&&o.userData.ends?.[0]===Infinity&&o.userData.bim&&o.material?.isMeshStandardMaterial){
+   for(const front of o.children){
+    if(!front.material?.color)continue;
+    front.userData.dayColor??=front.material.color.clone();
+    front.material.color.copy(front.userData.dayColor).multiplyScalar(on?1:.055)
+   }
+   o.material.color.setScalar(on?1:.055);o.material.emissive.setHex(on?0x1b2024:0x050608);
+  }
+ }
+ if(i===0)for(const o of scene.children){
+  if(o.userData.g===8&&[3003,3008].includes(o.userData.appliance)&&o.material?.isMeshBasicMaterial)o.material.color.setHex(on?0xfffce9:0x414749)
+ }
+ dirty=true
+}
+
 const lightState=new T.Vector4(1,1,1,1),zoneState=new T.Vector4(0,1,1,1);
 function switchLight(out,course,wc){
  lightState.set(...out.slice(0,4).map(Number));
@@ -315,7 +335,7 @@ function loop(now){
   for(let j=0;j<steps;j++){const u=fx*dt/steps,v=fy*dt/steps;if(free(x+u,y))x+=u;if(free(x,y+v))y+=v}
   phase+=Math.hypot(x-ax,y-ay)*(sprinting()?2.35:4.45);dirty=true
  }
- moveDoors(dt);if(!dirty)return;dirty=false;
+ moveDoors(dt);plc.motion(now,x,y,yaw,pitch);if(!dirty)return;dirty=false;
  if((fx||fy)&&Math.hypot(fx,fy)<.004){fx=fy=0}
  
  const bob=$('bob').checked?Math.min(1,Math.hypot(fx,fy))*.014:0;
@@ -354,10 +374,10 @@ function finish(g,name){
 function material(){
  const m=new T.MeshStandardMaterial({flatShading:true,vertexColors:true,roughness:.68,side:T.DoubleSide});
  m.onBeforeCompile=s=>{
- s.uniforms.plLight={value:lightState};s.uniforms.plZone={value:zoneState};
+ s.uniforms.pirLevels={value:pirLevels};s.uniforms.plLight={value:lightState};s.uniforms.plZone={value:zoneState};
  s.uniforms.doors={value:doors};s.uniforms.lightWalk={value:texture};s.uniforms.furn={value:shadow};s.uniforms.showGear={value:+gear.group.visible};m.userData.shader=s;
  s.vertexShader='attribute float kind; varying float k; varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=position;k=kind;');
- s.fragmentShader=`varying float k; varying vec3 wp; uniform sampler2D doors; uniform sampler2D lightWalk; uniform sampler2D furn; uniform float showGear; uniform vec4 plLight; uniform vec4 plZone;
+ s.fragmentShader=`varying float k; varying vec3 wp; uniform sampler2D doors; uniform sampler2D lightWalk; uniform sampler2D furn; uniform float showGear; uniform vec4 plLight; uniform vec4 plZone; uniform float pirLevels[${zones.length}];
  float grain(vec2 p){vec3 t=fract(vec3(p.xyx)*.1031);t+=dot(t,t.yzx+33.33);return fract((t.x+t.y)*t.z);}
  `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  if(wp.z>.10&&wp.z<(wp.y<2.4?2.64:wp.x>51.0?2.78:2.15)&&texture2D(doors,wp.xy/vec2(54.,46.)).r>.5)discard;vec3 wn=abs(normalize(cross(dFdx(wp),dFdy(wp))));
@@ -385,6 +405,9 @@ function material(){
  float mainLine=wp.y>25.0?plLight.x:plLight.y;
  float localOn=courseRoom?plZone.y:(men?plZone.z:1.);
  float general=courseRoom||men?localOn:clamp(.72*mainLine+.28*plLight.z+.5*plZone.x,0.,1.);
+ float pirLight=-1.;
+ ${pirShader}
+ if(pirLight>=0.){general=pirLight;localOn=pirLight;mainLine=pirLight;}
  outgoingLight*=mix(.046+.07*daylight,1.,general);
  float tint=.5+.5*sin(wp.x*.48+wp.y*.25);
  vec3 neon=mix(vec3(.12,.045,.86),vec3(.95,.035,.08),smoothstep(.27,.73,tint));
@@ -396,7 +419,7 @@ function material(){
  }
  if(k>3.5&&k<4.5)outgoingLight=mix(vec3(.026),vec3(2.8,2.55,2.2),courseRoom||men?localOn:mainLine);
  if(k>4.5&&k<5.5)outgoingLight=mix(vec3(.035),vec3(.89,.10,.46),plZone.w);
- if(k>5.5)outgoingLight=mix(vec3(.025),vec3(1.65,1.52,1.27),plLight.w*localOn);
+ if(k>5.5)outgoingLight=mix(vec3(.025),vec3(1.65,1.52,1.27),(pirLight>=0.?pirLight:plLight.w*localOn));
  #include <opaque_fragment>`);
  };
  return m
@@ -508,12 +531,19 @@ async function init(){
   if(jump(a,b,Math.atan2(u-a,v-b))){pitch=Math.atan2(h-.07-Number($('eye').value),Math.hypot(u-a,v-b));$('place').value='';say(view==='rail'?'Lichtseile · schematisch':'Kursraum · Audio')}
  }
  dim=ruler(marks,$('reading'),cam,()=>{dirty=true});emergency(scene,null,null,()=>{dirty=true});courseInfo=course({scene,original:oldAV,move:visit,stop,draw:()=>{dirty=true}});
- plc=simulation({apply:switchLight,say,stop,go:d=>{
+ pirChanged(0,false);
+ plc=simulation({pirChanged,visitPir:i=>{
+   stop();if(measureOn)setMeasure(false);$('panel').hidden=true;
+   const id=zones[i][1];
+   if(id>=0)spawn(id);
+   else if(jump(15.8,40,Math.PI/2))$('place').value='';
+ },apply:switchLight,say,stop,go:d=>{
    stop();electro.close();if(measureOn)setMeasure(false);
    const pos=new T.Vector3(...d.xyz);
    viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});
    detailX=x;detailY=y;inspectZ=pos.z+.035;pitch=Math.atan2(-.035,Math.hypot(pos.x-x,pos.y-y));dirty=true
  }});
+ if(back==='pir'){spawn(10);plc.show(4)}
  if(back==='sps'){spawn(30);plc.show()}
  if(back==='training')spawn(30);if(back==='cardio')spawn(20);
  if(back==='kursraum')visit('front');
