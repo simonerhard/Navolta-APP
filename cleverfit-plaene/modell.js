@@ -1,3 +1,6 @@
+import {items as fireDevices} from './elektropunkte.js';
+import {centrale,manualPoint} from './zentrale.js';
+import {wallArt} from './wandbilder.js';
 import {studio,planter} from './studio.js';
 import {sanitation} from './wasser.js';
 import {sprintLane} from './rasen.js';
@@ -99,6 +102,9 @@ function tap(e){
  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
  const hits=ray.intersectObjects(boardOnly?boardGroup.children:meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant);const hit=hits.find(h=>h.object.isSprite)||hits[0];
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
+ if(!measure&&(hit.object.userData.bmz||hit.object.userData.alarm)){
+  location.href='rundgang.html#'+(hit.object.userData.bmz?'bmz':'handmelder');return
+ }
  if(!measure&&hit.object.userData.sgk){window.showSGK();return}
  if(!measure&&(hit.object.userData.course||hit.object.userData.pendant)){courseInfo(hit);return}
  if(hit.object.userData.devices){
@@ -170,6 +176,9 @@ async function init(){
   group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
  electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&(groups[8].visible||groups[3].visible),stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);const a=(d.normal??d.face?.[3])*Math.PI/2;camera.position.copy(p).add(Number.isFinite(a)&&d.face?.[3]!==4?(d.id==='PIR1'||d.id==='SD35'?v(-.66,0,.06):v(1.28*Math.sin(a),-1.28*Math.cos(a),.32)):d.ceiling?v(.5,-1,-1.25):v(.55,-1.05,2.65));controls.update();draw()}});
+ centrale(groups[8],cut,meshes);
+ manualPoint(groups[8],fireDevices.find(d=>d.id==='HFM697'),cut,meshes);
+ try{await wallArt(T,groups[11],gl,cut)}catch(err){console.warn(err)}
  studio(groups[11],groups[11],cut,draw);sanitation(groups[13],cut);
  sprintLane(groups[10],cut,meshes);const gym=equipment(T,groups[3],cut);
  meshes.push(...gym.group.children);
@@ -212,6 +221,10 @@ async function init(){
  el('mode').add(new Option('Standschrank','sgk'));
  el('mode').onchange=()=>{if(el('mode').value==='sgk')showBoard();else {const was=boardOnly;visibility(presets[el('mode').selectedIndex]);if(was)fit()}};
  if(id==='technik'||/^uv[0-9]*$/.test(id))showBoard();
+ if(id==='bmz'){
+  visibility([5,7,8,10,11]);el('key').textContent='Brandmeldezentrale · Eingang';
+  controls.target.set(27.38,3.77,1.43);camera.position.set(28.8,3.77,1.62);controls.update();el('tour').href='rundgang.html#bmz';draw()
+ }
  if(id==='navolta'||id==='circle'){
   visibility([3,5,7,10,11,13]);if(id==='navolta'){
    el('key').textContent='Navolta · Trainingsbereich';controls.target.set(32.85,10.21,1.94);camera.position.set(32.15,14.55,2.05)

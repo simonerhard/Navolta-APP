@@ -573,6 +573,20 @@ async function init(){
  locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2],['Küche · S30 ohne Fronten',35.94,25.21,Math.PI],['G-002 · Kraftgeräte',26.54,31.55,1.09],['G-002 · Zirkel',25.1,10.02,0],['G-002 · Hantelbänke',45.6,36.8,1.68],['G-002 · Ski-Ergometer',23.7,5.45,Math.PI]);
  locations.push(['Selecta · Lounge',45.229,5.28,0],['Sprintrasen · 10 m',20.42,5.446,-Math.PI/2]);
  const tours={
+  bmz:['Brandmeldezentrale · Eingang',28.52,3.77,-Math.PI/2,-.23],
+  trockner:['Handtrockner · WC Herren',45.34,14.18,Math.PI,-.68],
+  trocknerd:['Handtrockner · WC Damen',45.34,20.47,0,-.68],
+  trocknerg:['Handtrockner · Garderobe Herren',44.74,11.53,0,-.68],
+  trocknergd:['Handtrockner · Garderobe Damen',44.74,23.10,Math.PI,-.68],
+  hs:['Wandbild · HS',48.21,31.23,Math.PI/2,.025],
+  kraftbild:['Wandbild · Kraft',26.44,20.65,Math.PI/2,0],
+  fitnessbild:['Wandbild · Fitness',31.8,24.35,Math.PI/2,0],
+  zirkelbild:['Wandbild · Zirkel',16.32,17.16,-Math.PI/2,0],
+  kursbild:['Wandbild · Kurs',9.43,17.63,Math.PI/2,.12],
+  massagebild:['Wandbild · Massage',36.25,16.02,-Math.PI/2,-.2],
+  raumteiler:['Lounge · Raumteiler',35.58,4.92,1.78,-.19],
+  abfall:['Lounge · Abfallmöbel',41.73,5.75,0,-.55],
+  handmelder:['Handmelder · Eingang',28.53,3.11,-1.68,-.22],
   empfang:['Empfang · Theke',29.52,5.18,.51,-.16],
   lavabo:['Lavabo · WC Herren',44.54,14.36,Math.PI,-.39],
   lavabodamen:['Lavabo · WC Damen',44.54,20.27,0,-.39],
@@ -679,7 +693,7 @@ async function init(){
  if(back==='sps'){spawn(30);plc.show()}
  if(back==='training')spawn(30);if(back==='cardio')spawn(20);
  if(back==='kursraum')visit('front');
- bma=alarm(scene,{draw:()=>dirty=true,stop,log:t=>plc.log(t),say,focus:(pos,title,normal)=>{
+ bma=alarm(scene,{entrance:()=>{if(measureOn)setMeasure(false);$('panel').hidden=true;spawn(tourStart)},draw:()=>dirty=true,stop,log:t=>plc.log(t),say,focus:(pos,title,normal)=>{
   stop();electro.close();if(measureOn)setMeasure(false);inspectZ=0;
   viewDetector({pos,normal,btn:{title}})
  }});

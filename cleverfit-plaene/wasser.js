@@ -57,15 +57,43 @@ export function sanitation(root,cut,walk){
   d.led.material=new T.MeshBasicMaterial({color:0x68d5ef});
  }
  const {draw,where,say}=walk;
+ const dryers=[];
+ for(const [x,y,s,label] of [[44.741,22.052,1,'Garderobe Damen'],[45.341,21.442,-1,'WC Damen'],[45.341,13.187,1,'WC Herren'],[44.741,12.577,-1,'Garderobe Herren']]){
+  const d={kind:4,x,y,s,label:'Trockner · '+label,start:-1,length:8};
+  d.led=mesh(d,new T.BoxGeometry(.064,.009,.009),new T.MeshBasicMaterial({color:0x68d5ef}),x,y+s*.006,.93);
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(6*40),3));
+  d.air=new T.LineSegments(g,new T.LineBasicMaterial({color:0xc4f3ff,transparent:true,opacity:.74,depthWrite:false}));
+  d.air.visible=false;d.air.frustumCulled=false;d.air.userData.decor=true;root.add(d.air);dryers.push(d);sites.push(d)
+ }
+ function fan(d){
+  if(d.start>=0){
+   d.start=-1;d.air.visible=false;d.led.material.color.setHex(0x68d5ef);draw();return
+  }
+  sound();d.start=performance.now();d.air.visible=true;d.led.material.color.setHex(0x55ff87);draw()
+ }
+ function air(d,t){
+  const a=d.air.geometry.attributes.position;
+  for(let i=0;i<40;i++){
+   const f=(i*.618+t*1.75)%1;
+   for(let j=0;j<2;j++){
+    const v=f+j*.135;
+    a.setXYZ(i*2+j,d.x+.011*(i%20-9.5)+.006*Math.sin(v*7+i),d.y+d.s*(-.086+.038*Math.sin(i*1.43)+v*.04),1.024+.205*v)
+   }
+  }
+  a.needsUpdate=true;draw()
+ }
  const button=document.createElement('button');button.hidden=true;button.id='flow52';button.style.cssText='position:fixed;bottom:23%;left:50%;transform:translateX(-50%);z-index:5;background:#064862;border:1px solid #83e4f5;max-width:90vw;padding:10px 15px;white-space:nowrap;border-radius:22px';document.body.append(button);
- let active=null,ac,channel;
+ let active=null,ac,channel,motor;
  function sound(){
   try{
    if(!ac){
     ac=new AudioContext();const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),p=b.getChannelData(0);
     for(let i=0;i<p.length;i++)p[i]=Math.random()*2-1;
     const src=ac.createBufferSource(),filter=ac.createBiquadFilter();src.buffer=b;src.loop=true;filter.type='bandpass';filter.frequency.value=1600;filter.Q.value=.36;
-    channel=ac.createGain();channel.gain.value=0;src.connect(filter).connect(channel).connect(ac.destination);src.start()
+    channel=ac.createGain();channel.gain.value=0;src.connect(filter).connect(channel).connect(ac.destination);src.start();
+    const wind=ac.createBiquadFilter();wind.type='lowpass';wind.frequency.value=640;
+    motor=ac.createGain();motor.gain.value=0;src.connect(wind).connect(motor).connect(ac.destination);
+    const hum=ac.createOscillator(),level=ac.createGain();hum.frequency.value=172;level.gain.value=.065;hum.connect(level).connect(motor);hum.start()
    }
    ac.resume().catch(()=>{})
   }catch{}
@@ -88,6 +116,7 @@ export function sanitation(root,cut,walk){
  }
  function toggle(d){
   if(!d)return;
+  if(d.kind===4)return fan(d);
   if(d.start>=0){if(!d.kind||d.kind===3)end(d);return}
   sound();if(!d.jets)particles(d);
   if(d.stream)d.stream.visible=true;d.jets.visible=d.drops.visible=true;d.start=performance.now();d.led.material.color.setHex(0x39ffa5);draw()
@@ -131,12 +160,14 @@ export function sanitation(root,cut,walk){
   A.needsUpdate=B.needsUpdate=true;d.drops.visible=kind!==0||t>.54;draw()
  }
  function tick(now){
-  const [x,y,yaw,available]=where();let best=Infinity,gain=0;active=null;
+  const [x,y,yaw,available]=where();let best=Infinity,gain=0,blow=0;active=null;
   for(const d of sites){
    const dx=d.x-x,dy=d.y-y,r=Math.hypot(dx,dy);
    if(d.start>=0){
     const t=(now-d.start)/1000;
-    if(t>=d.length)end(d);
+    if(d.kind===4){
+     if(t>=d.length)fan(d);else{air(d,t);blow+=.29*Math.min(1,t*6,(d.length-t)*4)/(1+r*r*.7)}
+    }else if(t>=d.length)end(d);
     else{animate(d,t);gain+=(d.kind===3?.045:.105)*Math.min(1,(d.length-t)*2)/(1+r*r*.55)}
    }
    const limit=d.kind===0?1.95:d.kind===1?1.43:1.65;
@@ -147,17 +178,24 @@ export function sanitation(root,cut,walk){
    const dot=(dx*Math.sin(yaw)+dy*Math.cos(yaw))/Math.max(.01,r);
    if(dot>.36&&r-dot<best){best=r-dot;active=d}
   }
+  if(motor)motor.gain.setTargetAtTime(Math.min(.34,blow),ac.currentTime,.07);
   if(channel)channel.gain.setTargetAtTime(Math.min(.16,gain),ac.currentTime,.09);
   button.hidden=!active;button.style.bottom=active?.kind?'19%':'23%';
   if(active){
    const running=active.start>=0;
-   const text=active.kind===3?active.label+(running?' · Aus':' · Ein'):active.label+' · '+(running?(active.kind?'Spült …':'Aus · '+Math.ceil(active.length-(now-active.start)/1000)+' s'):(active.kind?'Spülen':'Ein'));
+   const text=active.kind===4?active.label+(running?' · Stopp · '+Math.ceil(active.length-(now-active.start)/1000)+' s':' · Start'):active.kind===3?active.label+(running?' · Aus':' · Ein'):active.label+' · '+(running?(active.kind?'Spült …':'Aus · '+Math.ceil(active.length-(now-active.start)/1000)+' s'):(active.kind?'Spülen':'Ein'));
    if(button.textContent!==text)button.textContent=text;
    button.disabled=running&&(active.kind===1||active.kind===2)
   }
  }
  function hit(u,p){
   if(u.mirror)return false;
+  const dryer=u.water?.kind===4?u.water:u.g===13&&dryers.find(d=>Math.abs(p.x-d.x)<.155&&(d.y-p.y)*d.s>-.012&&(d.y-p.y)*d.s<.205&&p.z>.365&&p.z<1.05);
+  if(dryer){
+   const [x,y,,available]=where();if(!available)return false;
+   if(Math.hypot(x-dryer.x,y-dryer.y)>2.5||(y-dryer.y)*dryer.s<0)say('Bitte vor den Handtrockner gehen');else fan(dryer);
+   return true
+  }
   const tap=u.water?.kind===3?u.water:sites.find(d=>d.kind===3&&u.g===d.g&&p.z>d.z-.09&&p.z<d.h+.13&&Math.abs(p.x-d.x)<.26&&Math.abs(p.y-d.y)<.26);
   if(tap){
    const [x,y,,available]=where();
@@ -167,7 +205,7 @@ export function sanitation(root,cut,walk){
    return true
   }
   if(u.g!==13)return false;
-  const d=u.water||sites.find(d=>Math.abs(p.x-d.x)<(d.kind?.235:.42)&&(p.y-d.y)*d.s>-.02&&(p.y-d.y)*d.s<(d.kind?.62:.35)&&p.z>.22&&p.z<(d.kind?1.19:2.25));
+  const d=u.water||sites.find(d=>d.kind<3&&Math.abs(p.x-d.x)<(d.kind?.235:.42)&&(p.y-d.y)*d.s>-.02&&(p.y-d.y)*d.s<(d.kind?.62:.35)&&p.z>.22&&p.z<(d.kind?1.19:2.25));
   if(!d)return false;
   const [x,y]=where();if(Math.hypot(d.x-x,d.y-y)>2.8||d.s*(y-d.y)<0){say('Bitte näher an die Armatur gehen');return true}
   toggle(d);return true

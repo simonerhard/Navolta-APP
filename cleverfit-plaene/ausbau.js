@@ -219,10 +219,25 @@ const furniture={"2785": 0, "127": 2, "824": 2, "1150": 1, "1214": 2, "2375": 2,
 let cabinet;
 export function finishRoom(g,geo,ends,scene,group,cut){
  // S25: retain the BIM location of the fire blanket, with a transparent cover.
+ // Unterkante der kompletten Löscherbaugruppen auf Oberkante Fertigboden.
+ if(g===10){
+  const pos=geo.attributes.position,idx=geo.index.array;
+  for(const [dz,ids] of [
+   [.151,[888,889,1175,2480,2492,2647,2731,2792,2890,2937,3041,3072,3093,3606,3657,3660]],
+   [1.19,[887,892,1176,2482,2491,2648,2733,2794,2891,2939,3040,3071,3092,3608,3659,3662]]
+  ]){
+   const vertices=new Set();
+   for(const i of ids)for(let k=ends[i-1]*3;k<ends[i]*3;k++)vertices.add(idx[k]);
+   for(const j of vertices)pos.setZ(j,pos.getZ(j)-dz)
+  }
+ }
  if(g===10||g===11){
   const ix=geo.index.array,col=geo.attributes.color;
   const palette=g===10?[[[2647,2648,2649],0xe61016],[[2480,2481,2482],0x1c2127]]:
-   [[[4189,4186,4187,4192,4193],0x282733],[[4126,4140,4188],0xfaf4e5]];
+   [[[4189,4186,4187,4192,4193],0x282733],[[4126,4140,4188],0xfaf4e5],
+   [[2397,4194,4195,4198,3962,4201,4202,4203,4204,4205,4206,4207],0x20232b],
+   [[4196],0xc30b20],[[2138,2139,2140,3084],0xbac4cd],
+   [[2183,2184,2185,2186,2187,2393,2624,2625,2786,2787,2788,2789,2790,2791,2922,2923,2924,3118,3119,3124,3129,3174],0x343844]];
   for(const [ids,hex] of palette){
    const c=new T.Color(hex);
    for(const id of ids)for(let k=3*ends[id-1];k<3*ends[id];k++)col.setXYZ(ix[k],c.r,c.g,c.b)
@@ -232,6 +247,24 @@ export function finishRoom(g,geo,ends,scene,group,cut){
     const o=new T.Mesh(new T.BoxGeometry(w,d,h),new T.MeshBasicMaterial({color,clippingPlanes:cut?[cut]:[],toneMapped:false}));
     o.position.set(x,y,z);o.userData.decor=true;(group||scene).add(o)
    };
+   const surface=(o,x,y,z)=>{
+    o.position.set(x,y,z);o.userData.decor=true;(group||scene).add(o)
+   };
+   for(const [i,x] of [40.953,41.702,42.451].entries()){
+    const edge=new T.Mesh(new T.TorusGeometry(.104,.007,8,48),new T.MeshStandardMaterial({color:0xe6edf1,roughness:.3,metalness:.45,clippingPlanes:cut?[cut]:[]}));
+    surface(edge,x,7.632,.812);
+    const bowl=new T.Mesh(new T.CylinderGeometry(.10,.1,.09,40,1,true),new T.MeshBasicMaterial({color:0x16191d,side:T.DoubleSide,clippingPlanes:cut?[cut]:[]}));
+    bowl.rotation.x=Math.PI/2;surface(bowl,x,7.632,.766);
+    surface(new T.Mesh(new T.CircleGeometry(.101,40),new T.MeshBasicMaterial({color:0x08090b,clippingPlanes:cut?[cut]:[]})),x,7.632,.723);
+    const cv=document.createElement('canvas');cv.width=512;cv.height=165;
+    const ctx=cv.getContext('2d');ctx.fillStyle='#1b2027';ctx.fillRect(0,0,512,165);
+    ctx.fillStyle=['#48aadb','#d0d6de','#e40e28'][i];ctx.fillRect(0,0,512,16);
+    ctx.fillStyle='#fff';ctx.font='bold 70px Arial';ctx.textAlign='center';ctx.fillText(['PET','ALU','ABFALL'][i],256,118);
+    const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+    const plaque=new T.Mesh(new T.PlaneGeometry(.31,.10),new T.MeshBasicMaterial({map,toneMapped:false,clippingPlanes:cut?[cut]:[]}));
+    plaque.rotation.x=Math.PI/2;surface(plaque,x,7.249,.558)
+   }
+   add(41.71,7.251,.784,2.26,.009,.016,0xd40b24);
    for(const [x,y,w,d] of [[31.105,7.324,3.334,.009],[29.174,8.34,.009,1.5],[33.035,8.04,.009,.9]]){
     add(x,y,.585,w,d,.939,0xf4ecda);
     add(x,y,1.042,w+.003,d+.003,.016,0xb1dcff);
