@@ -1,7 +1,8 @@
+import {spatial} from './klang.js';
 import {turnstile} from './drehkreuz.js';
 import {facade,bays,bayName} from './fenster.js';
 import * as T from './three.js';
-export function reception({turnView,controls,gateView,equipmentLayer,scene,plc,movable,stop,say,draw,where,visit}){
+export function reception({speakers,pose,turnView,controls,gateView,equipmentLayer,scene,plc,movable,stop,say,draw,where,visit}){
  const ui=document.createElement('dialog');
  ui.id='ipad';
  const modes=['Betrieb','Putzlicht','Aus','Auto'];
@@ -38,11 +39,11 @@ export function reception({turnView,controls,gateView,equipmentLayer,scene,plc,m
  #musicPanel iframe{display:block;width:100%;border:0;border-radius:12px;margin:10px 0}
  #ipad #musicToggle{color:#10271f;background:#64ec9a;border:0}
  #musicPanel [role=alert]{color:#ffce95}
- </style><header><b>Empfang · iPad</b><output id="simClock"></output><button id="musicToggle" aria-controls="musicPanel" aria-expanded="false">♫ Spotify</button><button id="leave">Zur Theke</button><button id="closePad">Schliessen</button></header>
+ </style><header><b>Empfang · iPad</b><output id="simClock"></output><button id="musicToggle" aria-controls="musicPanel" aria-expanded="false">♫ Raumklang</button><button id="leave">Zur Theke</button><button id="closePad">Schliessen</button></header>
  <section id="musicPanel" hidden>
- <div class="row"><strong>Musik im Rundgang</strong><a id="listenOut" target="_blank" rel="noopener noreferrer">In Spotify öffnen ↗</a><button id="musicEnd">Musik beenden</button></div>
+ <div class="row"><strong>Spotify · ohne Raumklang</strong><a href="https://open.spotify.com/playlist/37i9dQZF1DX76Wlfdnj7AP" id="listenOut" target="_blank" rel="noopener noreferrer">In Spotify öffnen ↗</a><button id="musicEnd">Player beenden</button></div>
  <div id="playerSlot"></div>
- <form id="musicForm" class="row"><input aria-label="Spotify-Link" type="url" placeholder="Spotify-Link einfügen" required><button class="go">Laden</button><button type="button" id="beastMode">Beast Mode</button></form>
+ <form id="musicForm" class="row"><input aria-label="Spotify-Link" type="url" placeholder="Spotify-Link einfügen" required><button class="go">Laden</button><button type="button" id="beastMode">Beast Mode laden</button></form>
  <small role="alert"></small><small>Playlist, Album oder Titel teilen und Link kopieren. Zum Starten im Player auf Play tippen. Nur zum privaten Hören. Bei einer Hörprobe «In Spotify öffnen» wählen.</small>
  </section>
  <main><section><div class="row"><strong>3D-Modell · Live</strong><select aria-label="Kamera">${cameras.map(([n],i)=>'<option value="'+i+'">'+n+'</option>').join('')}</select></div>
@@ -194,6 +195,7 @@ export function reception({turnView,controls,gateView,equipmentLayer,scene,plc,m
  gateBtn.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:18%;background:#083650;color:white;border:1px solid #8acbdb;z-index:5;border-radius:10px;padding:11px';
  gateBtn.onclick=()=>drive(1);
  function tick(dt){
+  sound.tick();
   const [x,y]=where();
   turn.update(x,y,equipmentLayer.visible);
   gateBtn.hidden=!(equipmentLayer.visible&&direct.hidden&&!ui.open&&Math.abs(y-6.03)<.88&&Math.abs(x-28.8)<1.76&&document.getElementById('measurement').hidden);
@@ -222,11 +224,13 @@ export function reception({turnView,controls,gateView,equipmentLayer,scene,plc,m
  ui.onkeydown=e=>e.stopPropagation();
  q('#leave').onclick=()=>{ui.close();visit()};
  const music=q('#musicPanel'),slot=q('#playerSlot'),urlField=q('#musicForm input');
+ const sound=spatial(ui,speakers,pose);
  const training='playlist/37i9dQZF1DX76Wlfdnj7AP';
  function musicPanel(show){
   music.hidden=!show;q('#musicToggle').setAttribute('aria-expanded',String(show));ui.scrollTop=0
  }
  function playLink(path){
+  sound.stop();
   const frame=document.createElement('iframe');
   frame.title='Spotify Musikplayer';frame.height='152';
   frame.allow='autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
@@ -234,9 +238,9 @@ export function reception({turnView,controls,gateView,equipmentLayer,scene,plc,m
   q('#listenOut').href='https://open.spotify.com/'+path;
   slot.replaceChildren(frame);q('#musicPanel [role=alert]').textContent='';urlField.value='';
  }
- q('#musicToggle').onclick=()=>{if(!slot.firstChild)playLink(training);musicPanel(music.hidden)};
+ q('#musicToggle').onclick=()=>{musicPanel(music.hidden)};
  q('#beastMode').onclick=()=>playLink(training);
- q('#musicEnd').onclick=()=>{slot.replaceChildren();musicPanel(false)};
+ q('#musicEnd').onclick=()=>{slot.replaceChildren()};
  q('#musicForm').onsubmit=e=>{
   e.preventDefault();
   const match=urlField.value.trim().match(/^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?((?:playlist|album|track)\/[A-Za-z0-9]{22})\/?(?:[?#].*)?$/);

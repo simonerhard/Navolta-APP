@@ -55,7 +55,7 @@ window.makeAudio=(T,scene,meshes,cut,update)=>{
  }
  btn.onclick=()=>{state(!on);group.visible=on;if(on&&meshes&&cut.constant<3.75){const h=document.getElementById('cut');h.value=6;h.dispatchEvent(new Event('input'))}update()};
  if(location.hash==='#audio')btn.click();
- return info
+ info.points=items.map(d=>({...d,z:d.t===2?3.48:3.38}));return info
 };
 })();
 window.sectionList=(x,y,back)=>{

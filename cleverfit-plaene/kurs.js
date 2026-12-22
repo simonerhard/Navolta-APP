@@ -26,7 +26,9 @@ export function course({scene,original,meshes,cut,groups,move,draw,stop}){
  cyl(11,17.63,3.925,.026,.25,steel);cyl(11,17.63,4.035,.094,.03,black);
  for(let i=-6;i<=6;i++)box(10.798,17.63+i*.026,3.715,.005,.009,.073,black);
  for(const [x,r,col] of [[11.21,.073,black],[11.227,.055,0x175378],[11.244,.032,0x80dafd]])cyl(x,17.63,3.7,r,.032,col).rotation.z=Math.PI/2;
+ const speakers=[];
  function speaker(x,y,z,sub=false){
+  speakers.push({id:'KR'+(speakers.length+1),x,y,z,t:sub?1:0});
   const body=box(x,y,z,sub?.59:.41,sub?.66:.4,sub?.64:.72,black);
   body.rotation.order='ZYX';body.rotation.z=Math.atan2(17.63-y,6-x);body.rotation.y=.17;
   const front=sub?.30:.212;
@@ -85,5 +87,5 @@ export function course({scene,original,meshes,cut,groups,move,draw,stop}){
  }
  document.getElementById('kursBtn').onclick=info;
  dlg.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{dlg.close();if(b.dataset.view==='rail')wire.checked=true;update();move(b.dataset.view)});
- return info
+ info.points=speakers;return info
 }

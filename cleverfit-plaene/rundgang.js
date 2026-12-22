@@ -607,7 +607,7 @@ async function init(){
    viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});
    detailX=x;detailY=y;inspectZ=pos.z+.035;pitch=Math.atan2(-.035,Math.hypot(pos.x-x,pos.y-y));dirty=true
  }});
- desk=reception({turnView:()=>{
+ desk=reception({speakers:[...audioInfo.points,...courseInfo.points],pose:()=>[x,y,inspectZ||.07+Number($('eye').value),yaw],turnView:()=>{
   stop();electro.close();$('panel').hidden=true;if(measureOn)setMeasure(false);
   if(jump(30.98,6.178,Math.PI/2)){pitch=-.54;$('place').value=''}
  },gateView:()=>{
@@ -634,7 +634,7 @@ async function init(){
  for(const id of ['keysDesk','theke','electric','meter','spsBtn'])$(id).addEventListener('click',badges.close,true);
  if(back==='wellness')badges.open('A6');if(back==='badge')badges.open('A2');
  if(back==='drehkreuz')desk.controls();if(back==='schalter')desk.controls();if(back==='fenster')desk.windows();if(back==='wand')$('leave').click();
- if(back==='theke')desk.open();
+ if(back==='theke'||back==='raumklang')desk.open();if(back==='raumklang')document.getElementById('musicToggle').click();
  if(back==='pir'){spawn(10);plc.show(4)}
  if(back==='sps'){spawn(30);plc.show()}
  if(back==='training')spawn(30);if(back==='cardio')spawn(20);

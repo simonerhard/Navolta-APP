@@ -1,0 +1,10 @@
+<!doctype html><html lang="de-CH"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Spotify · Clever Fit Basel</title>
+<body style="background:#11283a;color:white;font:18px system-ui;padding:8vw"><h2>Spotify · Rundgang</h2><p>Bitte kehre zum Rundgang zurück. Falls keine Verbindung besteht, lasse Pop-ups zu und verbinde Spotify nochmals.</p>
+<script>
+const query=new URLSearchParams(location.search);
+history.replaceState(null,'',location.pathname);
+if(window.opener){
+ window.opener.postMessage({kind:'cf-login',code:query.get('code'),state:query.get('state')},location.origin);
+ window.close()
+}
+</script></body></html>
