@@ -151,7 +151,8 @@ $("nv-shared-migrate").onclick=async()=>{
  try{for(const f of docs){
   if(!(f.blob instanceof Blob)){msg("Datei konnte nicht gelesen werden: "+f.name,true);continue}
   msg("Übertrage lokale Datei: "+f.name);
-  await putShared(current.area,current.project,f.blob,"lokal-"+String(f.id)+"-"+Date.now());
+  const original=new File([f.blob],f.name||"Dokument",{type:f.type||f.blob.type||"application/octet-stream"});
+  await putShared(current.area,current.project,original,"lokal-"+String(f.id)+"-"+Date.now());
   localStorage.setItem(localFileMarker(current.area,current.project,f),"yes");count++;
  }await refresh();msg(count+" lokale Datei(en) in SharePoint übernommen. Originale wurden beibehalten.");
  }catch(e){msg("Übertragung unterbrochen ("+count+" Dateien): "+e.message,true)}
