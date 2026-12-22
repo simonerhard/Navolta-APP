@@ -19,7 +19,7 @@ export function selecta(group,meshes,clip){
   function shade(x,w,...colors){const t=g.createLinearGradient(x,0,x+w,0);colors.forEach((c,i)=>t.addColorStop(i/(colors.length-1),c));return t}
   f(g,rect,text,shade);
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
-  part(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:alpha,depthWrite:!alpha,clippingPlanes:clip}),x,y,z).rotation.x=Math.PI/2
+  const plane=part(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:alpha,depthWrite:!alpha,clippingPlanes:clip}),x,y,z);plane.rotation.x=Math.PI/2;return plane
  }
  box(0,7.17,1.781,.872,.035,.027,black);
  box(0,7.54,.898,.872,.766,1.745,coal);
@@ -28,7 +28,7 @@ export function selecta(group,meshes,clip){
   r(0,0,858,116,s(0,858,'#b6001b','#ee1024','#cf0018'));t('Selecta',429,62,95,'white','italic 900')
  });
  box(-.089,7.143,1.04,.666,.035,1.20,black);
- face(-.089,7.121,1.04,.63,1.16,(g,r,t,s)=>{
+ const goods=face(-.089,7.121,1.04,.63,1.16,(g,r,t,s)=>{
   const colors=['#eb8615','#c63427','#41844b','#4153a2','#c0965e','#187f97','#912962','#cc4b1c'];
   const labels=['CRISP','SALZ','NUTS','POWER','HAFeR','MINT','BERRY','CACAO'];
   for(let j=0;j<6;j++){
@@ -69,9 +69,10 @@ export function selecta(group,meshes,clip){
  box(.334,7.095,.896,.123,.04,.063,steel);box(.334,7.071,.896,.098,.013,.017,black);
  box(0,7.135,.239,.858,.05,.392,coal);
  box(-.087,7.104,.293,.644,.028,.224,black);
- box(-.087,7.09,.315,.607,.017,.155,mat(0x303943));
- box(-.087,7.065,.244,.58,.032,.016,steel);
- face(-.087,7.078,.319,.4,.056,(g,r,t)=>{r(0,0,400,56,'#232d36');t('A U S G A B E    ↓',200,28,24)});
+ const flap=box(-.087,7.09,.315,.607,.017,.155,mat(0x303943));
+ const grip=box(-.087,7.065,.244,.58,.032,.016,steel);
+ const sign=face(-.087,7.078,.319,.4,.056,(g,r,t)=>{r(0,0,400,56,'#232d36');t('A U S G A B E    ↓',200,28,24)});
  for(let i=0;i<7;i++)box(.331,7.101,.24+i*.02,.112,.01,.009,black);
- box(0,7.106,.11,.846,.025,.065,black)
+ box(0,7.106,.11,.846,.025,.065,black);
+ return {cx,sd,goods,group,cover:[flap,grip,sign]}
 }

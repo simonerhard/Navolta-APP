@@ -79,6 +79,6 @@ export function stations(scene,groups,meshes,cut,draw){
    const panel=add(new T.PlaneGeometry(1.184,.973),new T.MeshBasicMaterial({map,clippingPlanes:clip}),0,7.949,1.512);panel.rotation.x=Math.PI/2
   }
  }
- selecta(group,meshes,clip);
- stationMode(active)
+ const machine=selecta(group,meshes,clip);
+ stationMode(active);return machine
 }

@@ -12,6 +12,7 @@ import {parts} from './dispo.js';
 import {simulation} from './sps.js';
 import {zones,pirShader} from './pir.js';
 import {reception} from './theke.js';
+import {snackShop} from './snacks.js';let vending;
 import {badgeSystem} from './badge.js';
 import {runtime,units} from './wellness.js';
 let badges,updateBeds;
@@ -84,7 +85,7 @@ function readSurface(e){
    if(!hit)return;
    const u=hit.object.userData;
    if(u.turf){say(u.turf);e.stopImmediatePropagation();return}
-   if(u.snack){electro.open(u.snack);e.stopImmediatePropagation();return}
+   if(u.snack){vending.hit(hit.point);e.stopImmediatePropagation();return}
    if(u.bay!=null){desk.shade(u.bay);e.stopImmediatePropagation();return}
    if(badges?.hit(u,u.appliance??u.elIndex?.[hit.face?.a])){e.stopImmediatePropagation();return}
    if(u.tablet){desk.open();e.stopImmediatePropagation();return}
@@ -384,7 +385,7 @@ function loop(now){
   for(let j=0;j<steps;j++){const u=fx*dt/steps,v=fy*dt/steps;if(free(x+u,y))x+=u;if(free(x,y+v))y+=v;desk?.advance(x,y)}
   phase+=Math.hypot(x-ax,y-ay)*(sprinting()?2.35:4.45);dirty=true
  }
- updateBeds?.(now);badges?.tick(now);desk?.tick(dt);moveDoors(dt);plc.motion(now,x,y,yaw,pitch);if(!dirty)return;dirty=false;
+ vending?.tick(dt);updateBeds?.(now);badges?.tick(now);desk?.tick(dt);moveDoors(dt);plc.motion(now,x,y,yaw,pitch);if(!dirty)return;dirty=false;
  if((fx||fy)&&Math.hypot(fx,fy)<.004){fx=fy=0}
  
  const bob=$('bob').checked?Math.min(1,Math.hypot(fx,fy))*.014:0;
@@ -545,7 +546,7 @@ async function init(){
  for(let j=108;j<=154;j++)for(let i=215;i<=465;i++)data[4*(j*1296+i)]=255;
  sprintLane(scene);
  texture=new T.CanvasTexture(floorMap);texture.flipY=false;
- scene.add(equipmentLayer);stations(equipmentLayer,null,null,null,()=>{dirty=true});furnish(equipmentLayer);gear=equipment(T,scene);const sh=document.createElement('canvas');sh.width=1296;sh.height=1104;const sc=sh.getContext('2d');sc.fillStyle='white';sc.fillRect(0,0,1296,1104);
+ scene.add(equipmentLayer);const machine=stations(equipmentLayer,null,null,null,()=>{dirty=true});furnish(equipmentLayer);gear=equipment(T,scene);const sh=document.createElement('canvas');sh.width=1296;sh.height=1104;const sc=sh.getContext('2d');sc.fillStyle='white';sc.fillRect(0,0,1296,1104);
  for(const q of gear.boxes){sc.save();sc.translate(q.x*24,q.y*24);sc.rotate(Math.atan2(q.s,q.c));sc.filter='blur(6px)';sc.fillStyle='#555';sc.fillRect(-q.w*24,-q.h*24,q.w*48,q.h*48);sc.restore()}
  shadow=new T.CanvasTexture(sh);shadow.flipY=false;
  doors=await new T.TextureLoader().loadAsync('tueren.png');doors.flipY=false;doors.magFilter=doors.minFilter=T.NearestFilter;doors.generateMipmaps=false;
@@ -624,7 +625,16 @@ async function init(){
   stop();electro.close();if(measureOn)setMeasure(false);$('panel').hidden=true;
   if(jump(31.32,8.53,0)){pitch=-.16;$('place').value=''}
  }});
- badges=badgeSystem({sessions,showLogic:()=>plc.show(5),scene:equipmentLayer,entries,stop,draw:()=>{dirty=true},log:t=>plc.log(t),grant:()=>desk.grant(),
+ vending=snackShop(machine,{
+  focus:()=>{stop();badges.close();electro.close();$('panel').hidden=true;
+   if(!equipmentLayer.visible)document.querySelector('.toggleEquipment').click();
+   if(jump(45.229,innerWidth<innerHeight?5.42:5.70,0)){
+    pitch=Math.atan2(.935-.07-Number($('eye').value),7.1-y);$('place').value=locations.findIndex(a=>a[0]==='Selecta · Lounge')
+   }
+  },away:()=>!equipmentLayer.visible||measureOn||Math.hypot(x-45.229,y-5.55)>.65||Math.cos(yaw)<.62,
+  electrical:()=>electro.open(machine.sd),badge:()=>badges.present('A8'),draw:()=>dirty=true,log:t=>plc.log(t)
+ });
+ badges=badgeSystem({vending,sessions,showLogic:()=>plc.show(5),scene:equipmentLayer,entries,stop,draw:()=>{dirty=true},log:t=>plc.log(t),grant:()=>desk.grant(),
   enabled:()=>equipmentLayer.visible&&!measureOn&&$('panel').hidden&&!document.querySelector('dialog[open]'),
   where:()=>[x,y,yaw],showGear:()=>{if(!equipmentLayer.visible)document.querySelector('.toggleEquipment').click()},
   showDoor:d=>{if(!d.open)toggleDoor(d,true)},
@@ -639,6 +649,7 @@ async function init(){
   }
  });
  for(const id of ['keysDesk','theke','electric','meter','spsBtn'])$(id).addEventListener('click',badges.close,true);
+ if(back==='selecta')vending.open();
  if(back==='wellness')badges.open('A6');if(back==='badge')badges.open('A2');
  if(back==='drehkreuz')desk.controls();if(back==='schalter')desk.controls();if(back==='fenster')desk.windows();if(back==='wand')$('leave').click();
  if(back==='theke'||back==='raumklang')desk.open();if(back==='raumklang')document.getElementById('musicToggle').click();

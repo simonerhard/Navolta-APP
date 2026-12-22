@@ -1,9 +1,9 @@
 import * as T from './three.js';
 import {unit,clockLeft,valid} from './wellness.js';
 import {items} from './elektropunkte.js';
-export function badgeSystem({sessions,showLogic,scene,entries,go,showDoor,grant,log,draw,stop,showGear,where,enabled}){
+export function badgeSystem({vending,sessions,showLogic,scene,entries,go,showDoor,grant,log,draw,stop,showGear,where,enabled}){
  const readers=items.filter(d=>/Badge/i.test(d.title));
- const names=['Drehkreuz · Eingang','Drehkreuz · Ausgang','Massage','Solarium 2','Solarium 1','Training · Lesetest','Lounge · Wasserwahl','Wasser rechts','Wasser links'];
+ const names=['Drehkreuz · Eingang','Drehkreuz · Ausgang','Massage','Solarium 2','Solarium 1','Training · Lesetest','Lounge · Wasser / Selecta','Wasser rechts','Wasser links'];
  const doors={A4:2,A5:1,A6:0};
  const extra=[[3,37.72,18.64],[4,37.72,20.72],[5,37.72,24.73],[7,39.64,18.35],[10,47.99,4.73],[13,16.61,41.71]];
  const mounts=new Map(),taps=new Map();
@@ -53,7 +53,7 @@ export function badgeSystem({sessions,showLogic,scene,entries,go,showDoor,grant,
  <div><button id="present45">Badge vorhalten</button><button id="stop45" hidden>Wasser stoppen</button><button id="turn45" hidden>Durchgehen</button></div>
  <div id="beds46" hidden style="flex-wrap:wrap"><label>Laufzeit <input id="seconds46" type="number" min="1" max="3600" step="1" style="width:63px;font:inherit;padding:7px;border-radius:6px" value="30"> s</label><button id="start46">Badge · Start</button><button id="end46">Stopp</button><button id="see46">Zum Gerät</button><button id="logic46">SPS</button></div>
  <small id="time46" hidden></small>
- <div id="choice45"  hidden><button>Wasser links</button><button>Wasser rechts</button></div>
+ <div id="choice45"  hidden><button>Wasser links</button><button>Wasser rechts</button><button id="selecta51">Selecta</button></div>
  <small id="result45" role="status">Leser auswählen und «Zum Leser» antippen.</small><small>Nur Modell · Funktionen der Leser sind angenommen.</small>`;
  const quick=document.createElement('button');quick.id='badgeNear';quick.hidden=true;document.body.append(ui,quick);
  const q=s=>ui.querySelector(s),sel=q('select'),output=q('#result45');
@@ -127,17 +127,22 @@ export function badgeSystem({sessions,showLogic,scene,entries,go,showDoor,grant,
  function present(id,move=false){
   if(!id)return false;
   if(flow)finish();
+  if(id==='A8'&&vending.active()){
+   close();until=performance.now()+1600;mounts.get(id)?.material.color.setHex(0x20ff93);
+   vending.pay();draw();return true
+  }
   open(id);if(move)locate(id);
   until=performance.now()+1600;
   for(const [key,m] of mounts)m.material.color.setHex(key===id?0x20ff93:0x42c8ff);
   if(id==='A2'||id==='A3'){if(!grant()){output.textContent='Durchgang bereits aktiv.';return true}q('#turn45').hidden=false;output.textContent=tag(id)+' · 1 Durchgang frei. Geradeaus gehen.'}
   else if(id in doors){const d=entries[doors[id]];showDoor(d);note(id+' · '+d.name+' · Tür freigegeben. Nach dem Durchgang sperrt sie automatisch.')}
-  else if(id==='A8'){q('#choice45').hidden=false;note('A8 · Wasserstation wählen')}
+  else if(id==='A8'){q('#choice45').hidden=false;note('A8 · Wasserstation oder Selecta wählen')}
   else if(id==='A9'||id==='A10')pour(id==='A9'?1:0);
   else note('A7 · Badge erkannt. Verbraucher im Plan offen.');
   draw();return true
  }
  q('#choice45').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>pour(i));
+ q('#selecta51').onclick=()=>{close();showGear();vending.open()};
  q('#turn45').onclick=()=>{locate(sel.value);close()};
  q('#stop45').onclick=finish;q('#dismiss45').onclick=close;
  q('#visit45').onclick=()=>{locate(sel.value);reset();output.textContent='Bereit · '+tag(sel.value)};
@@ -162,7 +167,7 @@ export function badgeSystem({sessions,showLogic,scene,entries,go,showDoor,grant,
    if(d<best&&(dx*Math.sin(yaw)+dy*Math.cos(yaw)>.15*d||d<.43)){closest=id;best=d}
   }
   if(closest!==near){near=closest;if(near)quick.textContent='Badge · '+tag(near)}
-  quick.hidden=!near||!ui.hidden||!enabled()||!document.getElementById('deskKeys').hidden
+  quick.hidden=vending.active()||!near||!ui.hidden||!enabled()||!document.getElementById('deskKeys').hidden
  }
  return {viewBed,open,close,present,tick,hit:(u,i)=>present(u.badge||taps.get(i))}
 }
