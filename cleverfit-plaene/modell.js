@@ -1,3 +1,4 @@
+import {sprintLane} from './rasen.js';
 import {facade,bays,bayName} from './fenster.js';
 import {switchboard} from './sgk.js';
 import {equipment} from './geraete.js';
@@ -47,7 +48,7 @@ function make(g,b){
    if(g===8&&((ends.length>=3744&&ends.length<=3753)||(ends.length>=3761&&ends.length<=3765)||ends.length===3775))idx.fill(0,m-ni,m);
    if(g===11&&stationParts(ends.length))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
-   if(g===10&&(ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);
+   if(g===10&&((ends.length>=3279&&ends.length<=3282)||ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);
    const shift=g===8?shifts.get(ends.length):null,shelf=g===11&&[4172,4183].includes(ends.length),side=g===11&&[4159,4173].includes(ends.length);ends.push(m/3);
    for(let h=0;h<n*3;h+=3){
     const X=q[h]*s+x,Y=q[h+1]*t+y,Z=q[h+2]*u+z;
@@ -106,7 +107,7 @@ function tap(e){
  if(!measure&&hit.object.userData.station){detailNav.show(60+hit.object.userData.station);return}
  if(!measure&&hit.object.userData.audio){audioInfo(hit.object.userData.audio);return}
  if(!measure&&hit.object.userData.anchor){const a=hit.object.userData.anchor;msg.textContent=a.id+' · '+({NL:'Notleuchte',P:'Fluchtwegzeichen',W:'Exit-Würfel'}[a.type]);return}
- const {g,ends}=hit.object.userData,raw=hit.object.userData.snack?'Selecta · Snackautomat':hit.object.userData.sgk?'Standverteiler und Kabelweg':hit.object.userData.station?'Getränkestation · Darstellung nach Handbuch':hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
+ const {g,ends}=hit.object.userData,raw=hit.object.userData.turf?hit.object.userData.turf:hit.object.userData.snack?'Selecta · Snackautomat':hit.object.userData.sgk?'Standverteiler und Kabelweg':hit.object.userData.station?'Getränkestation · Darstellung nach Handbuch':hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
  if(!measure&&hit.object.userData.mirror){window.cfBook(12);return}
  if(!measure&&g===8&&electro?.pick(hit.object.userData.appliance??ends.findIndex(i=>i>hit.faceIndex)))return;
  if(!measure&&g===8&&/^Stromschiene/i.test(raw)&&hit.point.z>2){
@@ -167,13 +168,13 @@ async function init(){
   group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
  electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&(groups[8].visible||groups[3].visible),stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);const a=(d.normal??d.face?.[3])*Math.PI/2;camera.position.copy(p).add(Number.isFinite(a)&&d.face?.[3]!==4?(d.id==='PIR1'||d.id==='SD35'?v(-.66,0,.06):v(1.28*Math.sin(a),-1.28*Math.cos(a),.32)):d.ceiling?v(.5,-1,-1.25):v(.55,-1.05,2.65));controls.update();draw()}});
- const gym=equipment(T,groups[3],cut);
+ sprintLane(groups[10],cut,meshes);const gym=equipment(T,groups[3],cut);
  meshes.push(...gym.group.children);
- gym.group.name='gymCAD';const gymButton=el('gym32');gymButton.textContent=groups[3].visible?'Geräte ✓':'Geräte';
+ const footprints=groups[3].children.filter(o=>o.isLineSegments);for(const lines of footprints)lines.visible=false;gym.group.name='gymCAD';const gymButton=el('gym32');gymButton.textContent=groups[3].visible?'Geräte ✓':'Geräte';
  gymButton.onclick=()=>{
   const on=!gym.group.visible||!groups[3].visible;
   if(on)groups[3].visible=boxes[3].checked=true;
-  gym.group.visible=on;gymButton.textContent=on?'Geräte ✓':'Geräte';draw()
+  gym.group.visible=on;for(const lines of footprints)lines.visible=!on;gymButton.textContent=on?'Geräte ✓':'Geräte';draw()
  };
  stations(scene,groups,meshes,cut,draw);furnish(groups[11],cut,meshes);
  reflectScene=install(scene,groups,meshes,cut);
@@ -208,6 +209,9 @@ async function init(){
  el('mode').add(new Option('Standschrank','sgk'));
  el('mode').onchange=()=>{if(el('mode').value==='sgk')showBoard();else {const was=boardOnly;visibility(presets[el('mode').selectedIndex]);if(was)fit()}};
  if(id==='technik'||/^uv[0-9]*$/.test(id))showBoard();
+ if(id==='rasen'){
+  visibility([3,5,7,10,11]);el('key').textContent='Sprintrasen · 10 m';controls.target.set(14.064,5.446,.08);camera.position.set(15.1,-1.5,9.6);el('cut').value=2.5;height();controls.update();el('tour').href='rundgang.html#rasen';draw()
+ }
  if(id==='training'||id==='cardio'){
   visibility([3,5,7,10,11]);if(id==='cardio'){controls.target.set(7.9,27.7,.55);camera.position.set(14.4,17,8)}else{controls.target.set(32,32,1);camera.position.set(23,23,8.4)}controls.update();el('key').textContent='Trainingsgeräte · G-002';el('tour').href='rundgang.html?plan=1#'+id;draw()
  }

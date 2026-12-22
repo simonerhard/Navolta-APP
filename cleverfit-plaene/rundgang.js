@@ -1,3 +1,4 @@
+import {sprintLane} from './rasen.js';
 import {ruler,emergency} from './messen.js';
 import {course} from './kurs.js';let courseInfo;const oldAV=[];
 import {stations,stationMode,stationParts} from './getraenke.js';
@@ -82,6 +83,7 @@ function readSurface(e){
  if(!measureOn){
    if(!hit)return;
    const u=hit.object.userData;
+   if(u.turf){say(u.turf);e.stopImmediatePropagation();return}
    if(u.snack){electro.open(u.snack);e.stopImmediatePropagation();return}
    if(u.bay!=null){desk.shade(u.bay);e.stopImmediatePropagation();return}
    if(badges?.hit(u,u.appliance??u.elIndex?.[hit.face?.a])){e.stopImmediatePropagation();return}
@@ -92,7 +94,7 @@ function readSurface(e){
    else if(u.elIndex&&electro.pick(u.elIndex[hit.face.a]))e.stopImmediatePropagation();
    return
  }
- if(hit){const u=hit.object.userData,i=u.elIndex?.[hit.face.a];dim.pick(hit,u.g,i,u.snack?'Selecta · Snackautomat':labels[u.g]?.[i])}else say('Bitte eine Modellfläche antippen')
+ if(hit){const u=hit.object.userData,i=u.elIndex?.[hit.face.a];dim.pick(hit,u.g,i,u.turf?u.turf:u.snack?'Selecta · Snackautomat':labels[u.g]?.[i])}else say('Bitte eine Modellfläche antippen')
 }
 function projectMarkers(){
  if(!markersOn)return;
@@ -301,14 +303,14 @@ function spawn(i){if(detailNav)electro?.close();const [,a,b,d]=locations[i];let 
  if(!free(a,b))for(let j=-15;j<=15;j++)for(let k=-15;k<=15;k++){
  const r=j*j+k*k;if(r>=best)continue;
  if(free(a+j*.09,b+k*.09)){best=r;X=a+j*.09;Y=b+k*.09}}
- if(jump(X,Y,d)){$('place').value=i;if(i===23)pitch=.13;if(i===9)pitch=-.14;if(i===3)pitch=-.23;kitchenView(i===29);if(i>=27||i===10)pitch=-.17;if(i===20)pitch=-.24;if(i===30)pitch=-.14;if(locations[i][0]==='Selecta · Lounge')pitch=-.34}}
+ if(jump(X,Y,d)){$('place').value=i;if(i===23)pitch=.13;if(i===9)pitch=-.14;if(i===3)pitch=-.23;kitchenView(i===29);if(i>=27||i===10)pitch=-.17;if(i===20)pitch=-.24;if(i===30)pitch=-.14;if(locations[i][0]==='Selecta · Lounge')pitch=-.34;if(locations[i][0]==='Sprintrasen · 10 m')pitch=-.44}}
 function miniMap(){
  mini=document.createElement('canvas');mini.width=432;mini.height=368;const m=mini.getContext('2d'),im=m.createImageData(432,368);
  for(let j=0;j<368;j++)for(let i=0;i<432;i++){
   const k=4*(i+j*432),h=4*(3*i+(367-j)*3*1296);
   im.data.set(data[h]?[185,208,216,240]:[12,31,44,192],k)
  }
- m.putImageData(im,0,0)
+ m.putImageData(im,0,0);m.fillStyle="#339457";m.fillRect(70,316,85,16);m.fillStyle="white";for(let i=0;i<=10;i++)m.fillRect(153-8*i,318,1,12)
  if(gear.group.visible)for(const q of gear.boxes){m.save();m.translate(q.x*8,368-q.y*8);m.rotate(-Math.atan2(q.s,q.c));m.fillStyle='#728893';m.fillRect(-q.w*8,-q.h*8,q.w*16,q.h*16);m.restore()}
 }
 function drawMap(){
@@ -491,7 +493,7 @@ function make(g,b){
    if(/^Glas$/.test(name)){for(let h=0;h<ni;h++)glass.push(ix[h]+start);m+=ni}else for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
    if(g===11&&(stationParts(ends.length)||id===4052||id===4053))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
-   if(g===10&&(ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);
+   if(g===10&&(ends.length===3153||(ends.length>=3279&&ends.length<=3282)||ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);
    const shift=g===8?shifts.get(ends.length):null,shelf=g===11&&[4172,4183].includes(ends.length),side=g===11&&[4159,4173].includes(ends.length);ends.push(m/3);
    for(let h=0;h<n*3;h+=3){
     const X=q[h]*s+x,Y=q[h+1]*t+y,Z=q[h+2]*u+z;
@@ -539,7 +541,10 @@ async function init(){
  const hemi=new T.HemisphereLight(0xfff5e9,0xc6d4e1,2.35);hemi.position.set(0,0,1);scene.add(hemi);
  for(const [x,y,z,l,c] of [[-6,-9,8,1.85,0xfff1dc],[4,6,3,.99,0xdbeafa]]){const d=new T.DirectionalLight(c,l);d.position.set(x+26,y+23,z+32);d.target.position.set(26,23,0);scene.add(d,d.target);if(x<0){d.castShadow=true;d.shadow.mapSize.set(2048,2048);Object.assign(d.shadow.camera,{left:-33,right:33,top:33,bottom:-33,near:.5,far:75});d.shadow.camera.updateProjectionMatrix();d.shadow.normalBias=.025;d.shadow.bias=-.0004}}
  const img=new Image();img.src='raum.png';await img.decode();floorMap.width=1296;floorMap.height=1104;
- const p=floorMap.getContext('2d');p.drawImage(img,0,0);data=p.getImageData(0,0,1296,1104).data;texture=new T.CanvasTexture(floorMap);texture.flipY=false;
+ const p=floorMap.getContext('2d');p.drawImage(img,0,0);data=p.getImageData(0,0,1296,1104).data;// The older navigation mask cut across the continuous turf surface.
+ for(let j=108;j<=154;j++)for(let i=215;i<=465;i++)data[4*(j*1296+i)]=255;
+ sprintLane(scene);
+ texture=new T.CanvasTexture(floorMap);texture.flipY=false;
  scene.add(equipmentLayer);stations(equipmentLayer,null,null,null,()=>{dirty=true});furnish(equipmentLayer);gear=equipment(T,scene);const sh=document.createElement('canvas');sh.width=1296;sh.height=1104;const sc=sh.getContext('2d');sc.fillStyle='white';sc.fillRect(0,0,1296,1104);
  for(const q of gear.boxes){sc.save();sc.translate(q.x*24,q.y*24);sc.rotate(Math.atan2(q.s,q.c));sc.filter='blur(6px)';sc.fillStyle='#555';sc.fillRect(-q.w*24,-q.h*24,q.w*48,q.h*48);sc.restore()}
  shadow=new T.CanvasTexture(sh);shadow.flipY=false;
@@ -555,12 +560,12 @@ async function init(){
  $('cross').onclick=()=>{stop();window.sectionList(x,y,back)};
  reflectScene=install(scene);pickLamp=lightingPanel($('lamps'),stop);
  locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2],['Küche · S30 ohne Fronten',35.94,25.21,Math.PI],['G-002 · Kraftgeräte',26.54,31.55,1.09],['G-002 · Zirkel',25.1,10.02,0],['G-002 · Hantelbänke',45.6,36.8,1.68],['G-002 · Ski-Ergometer',23.7,5.45,Math.PI]);
- locations.push(['Selecta · Lounge',45.229,5.28,0]);
+ locations.push(['Selecta · Lounge',45.229,5.28,0],['Sprintrasen · 10 m',20.42,5.446,-Math.PI/2]);
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;
  electro=electrical({scene,canvas:world,cam,walk:true,simulation:()=>plc,switchAction:id=>id.startsWith('A')?(electro.close(),badges.present(id,true)):plc.click(id),draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>{viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});if(d.id==='PIR1'||d.id==='SD35'){detailX=x;detailY=y;inspectZ=pos.z+.06;pitch=Math.atan2(-.06,Math.hypot(pos.x-x,pos.y-y))}if(d.station){stationMode(d.station);detailX=x;detailY=y;inspectZ=.49;pitch=Math.atan2(pos.z-inspectZ,Math.hypot(pos.x-x,pos.y-y))}}});
  const cutRoom=[0,4,4,3,3,2,2,2,2,2,18,27,17,17,16,12,13,28,15,14,22,11,11,5,11,11,6,6,9,10,10,0,0,22,22,22,22,0,20,20,23,21,21,23,23,23,23,23,22];
- miniMap();spawn(/^S([1-9]|[1-3]\d|4[0-8])$/.test(back)?cutRoom[+back.slice(1)]:back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:back==='selecta'?locations.length-1:back==='wellness'?7:0);input();
+ miniMap();spawn(/^S([1-9]|[1-3]\d|4[0-8])$/.test(back)?cutRoom[+back.slice(1)]:back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:back==='rasen'?locations.length-1:back==='selecta'?locations.length-2:back==='wellness'?7:0);input();
  detailNav=navigation($('place'),true,([a,b,z,u,v,h],title,s)=>{
   let best,score=Infinity;
   for(let j=-18;j<=18;j++)for(let k=-18;k<=18;k++){
