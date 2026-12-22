@@ -33,7 +33,7 @@ function valid(d){return d&&["navolta-local-snapshot-v1",schema].includes(d.sche
 function normalize(d){const v={};for(const k of K)v[k]=d?.values?.[k]??null;return v}
 function status(t,kind=""){const e=$("nvsp-status");if(e){e.textContent=t;e.dataset.kind=kind}const dot=$("nvsp-dot");if(dot)dot.textContent=kind==="err"?"●":kind==="ok"?"●":"◌"}
 function pause(msg){blocked=true;ready=false;const e=$("nvsp-cover");if(e)e.hidden=false;status(msg,"err")}
-function enable(){blocked=false;ready=true;const e=$("nvsp-cover");if(e)e.hidden=true}
+function enable(){blocked=false;ready=true;const e=$("nvsp-cover");if(e)e.hidden=true;window.dispatchEvent(new Event("navolta-shared-ready"))}
 function fmtErr(e){return String(e?.message||e).slice(0,420)}
 const h=(s)=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const box=document.createElement("div");
