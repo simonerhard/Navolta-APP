@@ -1,3 +1,5 @@
+import {studio,planter} from './studio.js';
+import {sanitation} from './wasser.js';
 import {sprintLane} from './rasen.js';
 import {facade,bays,bayName} from './fenster.js';
 import {switchboard} from './sgk.js';
@@ -107,7 +109,7 @@ function tap(e){
  if(!measure&&hit.object.userData.station){detailNav.show(60+hit.object.userData.station);return}
  if(!measure&&hit.object.userData.audio){audioInfo(hit.object.userData.audio);return}
  if(!measure&&hit.object.userData.anchor){const a=hit.object.userData.anchor;msg.textContent=a.id+' · '+({NL:'Notleuchte',P:'Fluchtwegzeichen',W:'Exit-Würfel'}[a.type]);return}
- const {g,ends}=hit.object.userData,raw=hit.object.userData.turf?hit.object.userData.turf:hit.object.userData.snack?'Selecta · Snackautomat':hit.object.userData.sgk?'Standverteiler und Kabelweg':hit.object.userData.station?'Getränkestation · Darstellung nach Handbuch':hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
+ const {g,ends}=hit.object.userData,raw=hit.object.userData.water?hit.object.userData.water.label:hit.object.userData.turf?hit.object.userData.turf:hit.object.userData.snack?'Selecta · Snackautomat':hit.object.userData.sgk?'Standverteiler und Kabelweg':hit.object.userData.station?'Getränkestation · Darstellung nach Handbuch':hit.object.userData.lounge?.[hit.instanceId]||(hit.object.userData.mirror?'Spiegel':labels[g][ends.findIndex(i=>i>hit.faceIndex)]),part=(!raw||/product-|[0-9a-f]{16}|^Teil$/i.test(raw))?names[g]:raw;
  if(!measure&&hit.object.userData.mirror){window.cfBook(12);return}
  if(!measure&&g===8&&electro?.pick(hit.object.userData.appliance??ends.findIndex(i=>i>hit.faceIndex)))return;
  if(!measure&&g===8&&/^Stromschiene/i.test(raw)&&hit.point.z>2){
@@ -168,6 +170,7 @@ async function init(){
   group.add(new T.LineSegments(geo,new T.LineBasicMaterial({color:0x486478,clippingPlanes:[cut]})))
  }
  electro=electrical({scene,canvas,cam:camera,walk:false,draw,measuring:()=>measure,limit:()=>cut.constant,visible:()=>!kind&&(groups[8].visible||groups[3].visible),stop:()=>{if(kind)activate('');if(!groups[8].visible){groups[8].visible=boxes[8].checked=true}el('layers').hidden=true},focus:(p,d)=>{if(!p){el('cut').value=6;height();return}el('cut').value=Math.min(5.95,p.z+.38);height();controls.target.copy(p);const a=(d.normal??d.face?.[3])*Math.PI/2;camera.position.copy(p).add(Number.isFinite(a)&&d.face?.[3]!==4?(d.id==='PIR1'||d.id==='SD35'?v(-.66,0,.06):v(1.28*Math.sin(a),-1.28*Math.cos(a),.32)):d.ceiling?v(.5,-1,-1.25):v(.55,-1.05,2.65));controls.update();draw()}});
+ studio(groups[11],groups[11],cut,draw);sanitation(groups[13],cut);
  sprintLane(groups[10],cut,meshes);const gym=equipment(T,groups[3],cut);
  meshes.push(...gym.group.children);
  const footprints=groups[3].children.filter(o=>o.isLineSegments);for(const lines of footprints)lines.visible=false;gym.group.name='gymCAD';const gymButton=el('gym32');gymButton.textContent=groups[3].visible?'Geräte ✓':'Geräte';
@@ -209,6 +212,14 @@ async function init(){
  el('mode').add(new Option('Standschrank','sgk'));
  el('mode').onchange=()=>{if(el('mode').value==='sgk')showBoard();else {const was=boardOnly;visibility(presets[el('mode').selectedIndex]);if(was)fit()}};
  if(id==='technik'||/^uv[0-9]*$/.test(id))showBoard();
+ if(id==='navolta'||id==='circle'){
+  visibility([3,5,7,10,11,13]);if(id==='navolta'){
+   el('key').textContent='Navolta · Trainingsbereich';controls.target.set(32.85,10.21,1.94);camera.position.set(32.15,14.55,2.05)
+  }else{
+   el('key').textContent='Zirkel · Trinkflaschen';controls.target.set(25.2,14.40,.86);camera.position.set(23.7,16.1,1.75)
+  }
+  controls.update();el('tour').href='rundgang.html#'+id;draw()
+ }
  if(id==='rasen'){
   visibility([3,5,7,10,11]);el('key').textContent='Sprintrasen · 10 m';controls.target.set(14.064,5.446,.08);camera.position.set(15.1,-1.5,9.6);el('cut').value=2.5;height();controls.update();el('tour').href='rundgang.html#rasen';draw()
  }

@@ -1,3 +1,5 @@
+import {studio,planter} from './studio.js';
+import {sanitation} from './wasser.js';
 import {sprintLane} from './rasen.js';
 import {ruler,emergency} from './messen.js';
 import {course} from './kurs.js';let courseInfo;const oldAV=[];
@@ -12,7 +14,7 @@ import {parts} from './dispo.js';
 import {simulation} from './sps.js';
 import {zones,pirShader} from './pir.js';
 import {reception} from './theke.js';
-import {snackShop} from './snacks.js';let vending;
+import {snackShop} from './snacks.js';let vending,water;
 import {badgeSystem} from './badge.js';
 import {runtime,units} from './wellness.js';
 let badges,updateBeds;
@@ -84,6 +86,7 @@ function readSurface(e){
  if(!measureOn){
    if(!hit)return;
    const u=hit.object.userData;
+   if(water?.hit(u,hit.point)){e.stopImmediatePropagation();return}
    if(u.turf){say(u.turf);e.stopImmediatePropagation();return}
    if(u.snack){vending.hit(hit.point);e.stopImmediatePropagation();return}
    if(u.bay!=null){desk.shade(u.bay);e.stopImmediatePropagation();return}
@@ -235,7 +238,7 @@ function nearestDoor(){
  let best=Infinity;activeDoor=null;
  for(const d of entries){
   const dx=d.a-x,dy=d.b-y,r=Math.hypot(dx,dy),cos=(dx*Math.sin(yaw)+dy*Math.cos(yaw))/Math.max(.01,r);
-  if(r>2.35||cos<.35&&r>.65)continue;
+  if(r>2.35||(cos<0&&d.name.startsWith('WC '))||cos<.35&&r>.65)continue;
   const score=r+1.7*(1-cos);if(score<best&&visibleDoor(d)){best=score;activeDoor=d}
  }
  doorButton.hidden=!activeDoor;doorButton.style.top=inspectZ?'82%':x>34&&x<37.7&&y>19.65&&y<21.92?'76%':x>34&&x<37.7&&y>21.95&&y<26.4?'82%':'';
@@ -288,7 +291,7 @@ const back=location.hash.slice(1);if(/^(map|technik|cardio|training|kursraum|pow
 let timer;
 function say(t){$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2000)}
 locations.push(['Wandbild · Training',30.62,14.66,Math.PI/2],['Wandbild · Cardio',6.30,24.4,-2.46],['Wandbilder · Lounge',45.2,3.96,0]);
-function free(a,b){if(equipmentLayer.visible&&a>44.60&&a<45.86&&b>6.88&&b<8.02)return false;if(a>34.74&&a<37.00&&b>=19.65&&b<20.07)return false;if(gear.group.visible&&inLounge(a,b))return false;
+function free(a,b){if(equipmentLayer.visible&&a>44.60&&a<45.86&&b>6.88&&b<8.02)return false;if(a>34.74&&a<37.00&&b>=19.65&&b<20.07)return false;if(gear.group.visible&&(inLounge(a,b)||planter(a,b)))return false;
  const passage=desk?.passage(a,b);
  if(a<.1||a>=54||b<0||b>=46||(!passage&&data[4*(Math.floor(b*24)*1296+Math.floor(a*24))]<59))return false;
  if(entries.some(d=>(!d.open||d.amount<.8)&&atDoor(d,a,b)))return false;
@@ -304,7 +307,7 @@ function spawn(i){if(detailNav)electro?.close();const [,a,b,d]=locations[i];let 
  if(!free(a,b))for(let j=-15;j<=15;j++)for(let k=-15;k<=15;k++){
  const r=j*j+k*k;if(r>=best)continue;
  if(free(a+j*.09,b+k*.09)){best=r;X=a+j*.09;Y=b+k*.09}}
- if(jump(X,Y,d)){$('place').value=i;if(i===23)pitch=.13;if(i===9)pitch=-.14;if(i===3)pitch=-.23;kitchenView(i===29);if(i>=27||i===10)pitch=-.17;if(i===20)pitch=-.24;if(i===30)pitch=-.14;if(locations[i][0]==='Selecta · Lounge')pitch=-.34;if(locations[i][0]==='Sprintrasen · 10 m')pitch=-.44}}
+ if(jump(X,Y,d)){$('place').value=i;if(i===23)pitch=.13;if(i===9)pitch=-.14;if(i===3)pitch=-.23;kitchenView(i===29);if(i>=27||i===10)pitch=-.17;if(i===20)pitch=-.24;if(i===30)pitch=-.14;if(locations[i][0]==='Selecta · Lounge')pitch=-.34;if(locations[i][0]==='Sprintrasen · 10 m')pitch=-.44;if(locations[i].length===5)pitch=locations[i][4]}}
 function miniMap(){
  mini=document.createElement('canvas');mini.width=432;mini.height=368;const m=mini.getContext('2d'),im=m.createImageData(432,368);
  for(let j=0;j<368;j++)for(let i=0;i<432;i++){
@@ -385,7 +388,7 @@ function loop(now){
   for(let j=0;j<steps;j++){const u=fx*dt/steps,v=fy*dt/steps;if(free(x+u,y))x+=u;if(free(x,y+v))y+=v;desk?.advance(x,y)}
   phase+=Math.hypot(x-ax,y-ay)*(sprinting()?2.35:4.45);dirty=true
  }
- vending?.tick(dt);updateBeds?.(now);badges?.tick(now);desk?.tick(dt);moveDoors(dt);plc.motion(now,x,y,yaw,pitch);if(!dirty)return;dirty=false;
+ water?.tick(now);vending?.tick(dt);updateBeds?.(now);badges?.tick(now);desk?.tick(dt);moveDoors(dt);plc.motion(now,x,y,yaw,pitch);if(!dirty)return;dirty=false;
  if((fx||fy)&&Math.hypot(fx,fy)<.004){fx=fy=0}
  
  const bob=$('bob').checked?Math.min(1,Math.hypot(fx,fy))*.014:0;
@@ -403,6 +406,7 @@ async function read(file){
 }
 const palette=[0x747879,0x555555,0x888888,0x666666,0x676e70,0xc1c0bc,0x333637,0xa7a49e,0x272829,0x37393c,0xbbb4aa,0x63534a,0x7c8585,0x898f92,0x505458,0x292b2f];
 function finish(g,name){
+ if(g===13&&name.startsWith('CADFIX'))return 0xf4f8fb;
  if(name==='Brandmelder')return 0xfffef6;
  if(name==='Brandmeldesignalisation')return 0xde3632;
  if(name==='Solarium')return 0x555367;
@@ -492,6 +496,7 @@ function make(g,b){
    const start=k/3;if(elIndex)elIndex.fill(ends.length,start,start+n);
    const id=ends.length;if(g===11&&id===4059)movable.push({id,pos,start,n});if(g===8&&((id>=3744&&id<=3753)||(id>=3761&&id<=3765)||id===3775)){m+=ni;k+=n*3;ends.push(0);continue}
    if(/^Glas$/.test(name)){for(let h=0;h<ni;h++)glass.push(ix[h]+start);m+=ni}else for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
+   if(g===13&&id>=266&&id<=271)idx.fill(0,m-ni,m);
    if(g===11&&(stationParts(ends.length)||id===4052||id===4053))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
    if(g===10&&(ends.length===3153||(ends.length>=3279&&ends.length<=3282)||ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);
@@ -555,6 +560,8 @@ async function init(){
   const art=await wallArt(T,scene,gl);
   $('murals').onchange=e=>{art.visible=e.target.checked;dirty=true}
  }catch(e){console.warn(e);$('murals').disabled=true;say('Wandbilder konnten nicht geladen werden')}
+ studio(equipmentLayer,scene.getObjectByName('Wandbilder')||scene,null,()=>dirty=true);
+ water=sanitation(scene,null,{draw:()=>dirty=true,say,where:()=>[x,y,yaw,!measureOn&&$('panel').hidden&&!document.querySelector('dialog[open]')]});
  labels=JSON.parse(new TextDecoder().decode(await read('labels')));
  await Promise.all([0,4,5,6,7,8,9,10,11,12,13,14,15].map(async g=>{make(g,await read('cf'+g));document.querySelector('progress').value++}));
  window.addEventListener('bookopen',stop);audioInfo=window.makeAudio(T,scene,null,null,()=>{dirty=true});
@@ -562,11 +569,14 @@ async function init(){
  reflectScene=install(scene);pickLamp=lightingPanel($('lamps'),stop);
  locations.push(['Föhnplatz Herren · S11',42.6,11.18,.2],['Föhnplatz Damen · S17',42.6,23.45,Math.PI-.2],['Küche · S30 ohne Fronten',35.94,25.21,Math.PI],['G-002 · Kraftgeräte',26.54,31.55,1.09],['G-002 · Zirkel',25.1,10.02,0],['G-002 · Hantelbänke',45.6,36.8,1.68],['G-002 · Ski-Ergometer',23.7,5.45,Math.PI]);
  locations.push(['Selecta · Lounge',45.229,5.28,0],['Sprintrasen · 10 m',20.42,5.446,-Math.PI/2]);
+ const tours={navolta:['Navolta · Trainingsbereich',32.48,13.66,3.035,-.036],circle:['Zirkel · Trinkflaschen',24.16,15.55,2.405,-.43],dusche:['Dusche Herren · Armatur',49.163,15.15,0,-.13],duschedamen:['Dusche Damen · Armatur',49.163,19.30,Math.PI,-.13],wc:['WC Herren · Spülung',44.818,15.72,0,-.94],wcdamen:['WC Damen · Spülung',44.818,18.76,Math.PI,-.94],wciv:['WC barrierefrei · Spülung',40.88,15.72,.15,-.76]};
+ const tourStart=locations.length;
+ locations.push(...Object.values(tours));
  for(const [i,[name]] of locations.entries())$('place').add(new Option(name,i));
  $('place').add(new Option('Freie Position',''));$('place').lastChild.disabled=true;
  electro=electrical({scene,canvas:world,cam,walk:true,simulation:()=>plc,switchAction:id=>id.startsWith('A')?(electro.close(),badges.present(id,true)):plc.click(id),draw:()=>{dirty=true},measuring:()=>measureOn,visible:()=>true,stop:()=>{stop();$('panel').hidden=true;if(measureOn)setMeasure(false)},focus:(pos,d)=>{viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});if(d.id==='PIR1'||d.id==='SD35'){detailX=x;detailY=y;inspectZ=pos.z+.06;pitch=Math.atan2(-.06,Math.hypot(pos.x-x,pos.y-y))}if(d.station){stationMode(d.station);detailX=x;detailY=y;inspectZ=.49;pitch=Math.atan2(pos.z-inspectZ,Math.hypot(pos.x-x,pos.y-y))}}});
  const cutRoom=[0,4,4,3,3,2,2,2,2,2,18,27,17,17,16,12,13,28,15,14,22,11,11,5,11,11,6,6,9,10,10,0,0,22,22,22,22,0,20,20,23,21,21,23,23,23,23,23,22];
- miniMap();spawn(/^S([1-9]|[1-3]\d|4[0-8])$/.test(back)?cutRoom[+back.slice(1)]:back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:back==='rasen'?locations.length-1:back==='selecta'?locations.length-2:back==='wellness'?7:0);input();
+ miniMap();spawn(/^S([1-9]|[1-3]\d|4[0-8])$/.test(back)?cutRoom[+back.slice(1)]:back==='technik'?9:back==='eingang'?1:back==='wandbilder'?24:back==='cardiobild'?25:back==='loungebild'?26:Object.hasOwn(tours,back)?tourStart+Object.keys(tours).indexOf(back):back==='rasen'?tourStart-1:back==='selecta'?tourStart-2:back==='wellness'?7:0);input();
  detailNav=navigation($('place'),true,([a,b,z,u,v,h],title,s)=>{
   let best,score=Infinity;
   for(let j=-18;j<=18;j++)for(let k=-18;k<=18;k++){
