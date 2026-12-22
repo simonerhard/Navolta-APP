@@ -32,8 +32,17 @@ const recipient=(x.address||'').replace(/,\s*/g,'\n');
 const project=(x.project||'').trim();
 const originalLines=(x.description||'').trim().split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
 const fixed=[['Arbeitsgattung',x.workCategory],['Elektroengineering CR',x.engineeringCR],['Auftragsumfang',x.scope],['Vertreter',x.representative]];
-const description=[...fixed.filter(([,value])=>String(value||'').trim()).map(([label,value])=>label+': '+String(value).trim()),
- ...originalLines.filter(line=>!fixed.some(([label,value])=>String(value||'').trim()&&line.toLowerCase().startsWith(label.toLowerCase()+':'))).map(v=>/^[^:]{2,45}:\s*\S/.test(v)?v:'Beschrieb: '+v)].join('\n');
+const recognized={},otherLines=[];
+for(const line of originalLines){
+ const item=fixed.find(([label])=>line.toLowerCase().startsWith(label.toLowerCase()+':'));
+ if(item)recognized[item[0]]=line.slice(item[0].length+1).trim();
+ else otherLines.push(line);
+}
+const description=[...fixed.map(([label,value])=>{
+ const text=String(value||'').trim()||recognized[label]||'';
+ return text?label+': '+text:'';
+}).filter(Boolean),
+...otherLines.map(v=>/^[^:]{2,45}:\s*\S/.test(v)?v:'Beschrieb: '+v)].join('\n');
 const manager=/philippe\s*blum|p\.?\s*blum/i.test(x.manager||'')?'Simon Erhard':(x.manager||'Simon Erhard');
 const conditions=[
 ['Preisstabilität','Die vereinbarten Preise bleiben bis zur Bauvollendung unverändert.'],
