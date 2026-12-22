@@ -1,6 +1,7 @@
 import * as T from './three.js';
+import {unit,clockLeft,valid} from './wellness.js';
 import {items} from './elektropunkte.js';
-export function badgeSystem({scene,entries,go,showDoor,grant,log,draw,stop,showGear,where,enabled}){
+export function badgeSystem({sessions,showLogic,scene,entries,go,showDoor,grant,log,draw,stop,showGear,where,enabled}){
  const readers=items.filter(d=>/Badge/i.test(d.title));
  const names=['Drehkreuz · Eingang','Drehkreuz · Ausgang','Massage','Solarium 2','Solarium 1','Training · Lesetest','Lounge · Wasserwahl','Wasser rechts','Wasser links'];
  const doors={A4:2,A5:1,A6:0};
@@ -28,6 +29,7 @@ export function badgeSystem({scene,entries,go,showDoor,grant,log,draw,stop,showG
   else if(d.id==='A7')marker(d.id,x-.085,y,z,Math.PI/2);
   else marker(d.id,x,Math.min(y,7.07),z,0)
  }
+ for(const [key,index] of Object.entries(doors))entries[index].reader=key;
  const toolbar=document.createElement('button');toolbar.id='badgeBtn';toolbar.textContent='Badge';
  document.getElementById('theke').after(toolbar);
  const ui=document.createElement('aside');ui.id='badge45';ui.hidden=true;
@@ -43,14 +45,45 @@ export function badgeSystem({scene,entries,go,showDoor,grant,log,draw,stop,showG
  </style><div><b>Virtueller Badge · Simulation</b><button id="dismiss45">Schliessen</button></div>
  <div><select aria-label="Badgeleser">${readers.map((r,i)=>'<option value="'+r.id+'">'+r.id+' · '+names[i]+'</option>').join('')}</select><button id="visit45">Zum Leser</button></div>
  <div><button id="present45">Badge vorhalten</button><button id="stop45" hidden>Wasser stoppen</button><button id="turn45" hidden>Durchgehen</button></div>
- <div id="choice45" hidden><button>Wasser links</button><button>Wasser rechts</button></div>
+ <div id="beds46" hidden style="flex-wrap:wrap"><label>Laufzeit <input id="seconds46" type="number" min="1" max="3600" step="1" style="width:63px;font:inherit;padding:7px;border-radius:6px" value="30"> s</label><button id="start46">Badge · Start</button><button id="end46">Stopp</button><button id="see46">Zum Gerät</button><button id="logic46">SPS</button></div>
+ <small id="time46" hidden></small>
+ <div id="choice45"  hidden><button>Wasser links</button><button>Wasser rechts</button></div>
  <small id="result45" role="status">Leser auswählen und «Zum Leser» antippen.</small><small>Nur Modell · Funktionen der Leser sind angenommen.</small>`;
  const quick=document.createElement('button');quick.id='badgeNear';quick.hidden=true;document.body.append(ui,quick);
  const q=s=>ui.querySelector(s),sel=q('select'),output=q('#result45');
  let near='',until=0,flow=null;
  const tag=id=>names[readers.findIndex(d=>d.id===id)];
+ const input=q('#seconds46');
+ function bedUI(){
+  const d=unit(sel.value);
+  q('#beds46').hidden=q('#time46').hidden=!d;
+  q('#present45').textContent=d?'Badge · Nur Tür':'Badge vorhalten';
+  if(!d)return;
+  input.value=d.seconds;refreshBed()
+ }
+ function refreshBed(){
+  const d=unit(sel.value);if(!d||ui.hidden)return;
+  const live=d.until>0;
+  const label=d.name+' · '+d.circuit+' · '+(live?'Ein · '+clockLeft(d):'Aus · '+(sessions.power?d.reason:'A1.1 gesperrt'))+' · Echtzeit';
+  if(q('#time46').textContent!==label)q('#time46').textContent=label;
+  input.disabled=live;q('#end46').hidden=!live;q('#start46').hidden=live
+ }
+ function viewBed(d){showGear();go(...d.camera)}
+ input.onchange=()=>{const d=unit(sel.value);if(d&&valid(input.valueAsNumber))d.seconds=input.valueAsNumber};
+ q('#start46').onclick=()=>{
+  const d=unit(sel.value);if(!d)return;
+  if(!valid(input.valueAsNumber)){output.textContent='Bitte 1 bis 3600 ganze Sekunden eingeben.';return}
+  d.seconds=input.valueAsNumber;
+  present(d.id,false);
+  if(sessions.start(d)){viewBed(d);output.textContent='Badge erkannt · '+d.name+' gestartet.'}
+  else output.textContent='Tür freigegeben. Start gesperrt. Prüfe in der SPS den Ausgang A1.1.';
+  refreshBed()
+ };
+ q('#end46').onclick=()=>{const d=unit(sel.value);if(d){sessions.end(d,'Stopp');refreshBed();output.textContent=d.name+' gestoppt.'}};
+ q('#see46').onclick=()=>viewBed(unit(sel.value));
+ q('#logic46').onclick=()=>{close();showLogic()};
  function reset(){q('#choice45').hidden=q('#turn45').hidden=true}
- function open(id){stop();document.getElementById('deskKeys').hidden=true;ui.hidden=false;quick.hidden=true;reset();if(id)sel.value=id;output.textContent='Bereit · '+tag(sel.value)}
+ function open(id){stop();document.getElementById('deskKeys').hidden=true;ui.hidden=false;quick.hidden=true;reset();if(id)sel.value=id;bedUI();output.textContent='Bereit · '+tag(sel.value)}
  function close(){ui.hidden=true}
  function locate(id){
   const r=readers.find(d=>d.id===id);if(!r)return;
@@ -102,11 +135,13 @@ export function badgeSystem({scene,entries,go,showDoor,grant,log,draw,stop,showG
  q('#turn45').onclick=()=>{locate(sel.value);close()};
  q('#stop45').onclick=finish;q('#dismiss45').onclick=close;
  q('#visit45').onclick=()=>{locate(sel.value);reset();output.textContent='Bereit · '+tag(sel.value)};
- sel.onchange=()=>{reset();output.textContent='Auswahl · '+tag(sel.value)};
+ sel.onchange=()=>{reset();bedUI();output.textContent='Auswahl · '+tag(sel.value)};
  q('#present45').onclick=()=>present(sel.value,true);
  toolbar.onclick=()=>ui.hidden?open(near):close();
  quick.onclick=()=>present(near);
  function tick(now){
+  refreshBed();
+  if(!ui.hidden&&unit(sel.value)&&!unit(sel.value).until&&output.textContent.endsWith('gestartet.'))output.textContent=unit(sel.value).reason;
   if(until&&now>until){until=0;mounts.forEach(m=>m.material.color.setHex(0x42c8ff));draw()}
   if(flow){
    const t=flow.t=Math.min(1,Math.max(0,(now-flow.start)/6000)),h=.003+t*.14;
@@ -122,5 +157,5 @@ export function badgeSystem({scene,entries,go,showDoor,grant,log,draw,stop,showG
   if(closest!==near){near=closest;if(near)quick.textContent='Badge · '+tag(near)}
   quick.hidden=!near||!ui.hidden||!enabled()||!document.getElementById('deskKeys').hidden
  }
- return {open,close,present,tick,hit:(u,i)=>present(u.badge||taps.get(i))}
+ return {viewBed,open,close,present,tick,hit:(u,i)=>present(u.badge||taps.get(i))}
 }

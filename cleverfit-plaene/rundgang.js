@@ -12,7 +12,13 @@ import {simulation} from './sps.js';
 import {zones,pirShader} from './pir.js';
 import {reception} from './theke.js';
 import {badgeSystem} from './badge.js';
-let badges;
+import {runtime,units} from './wellness.js';
+let badges,updateBeds;
+const activeBeds=new T.Vector3();
+const sessions=runtime((d,reason)=>{
+ activeBeds.setComponent(d.i,+!!d.until);dirty=true;desk?.invalidate();
+ plc?.log(reason);if(!d.until)say(reason)
+});
 let doors,plc,desk,masterMode='Auto';
 const movable=[];
 
@@ -189,7 +195,10 @@ function visibleDoor(d){
  }
  return true
 }
-function toggleDoor(d){
+function toggleDoor(d,badge=false){
+ if(!d.open&&d.reader&&!badge){
+  badges.open(d.reader);say('Gesperrt · Badge am Leser '+d.reader+' vorhalten');return
+ }
  if(d.open&&atDoor(d,x,y)){say('Bitte einen Schritt aus der Tür gehen');return}
  if(!d.open&&!d.amount)d.dir=normal(d,x,y)>0?-1:1;
  d.open=!d.open;dirty=true;
@@ -211,7 +220,7 @@ function nearestDoor(){
   const score=r+1.7*(1-cos);if(score<best&&visibleDoor(d)){best=score;activeDoor=d}
  }
  doorButton.hidden=!activeDoor;doorButton.style.top=inspectZ?'82%':x>34&&x<37.7&&y>19.65&&y<21.92?'76%':x>34&&x<37.7&&y>21.95&&y<26.4?'82%':'';
- if(activeDoor)doorButton.textContent=activeDoor.name+' · '+(activeDoor.open?'Schliessen':'Öffnen')
+ if(activeDoor)doorButton.textContent=activeDoor.name+' · '+(activeDoor.open?'Schliessen':activeDoor.reader?'Badge erforderlich':'Öffnen')
 }
 
 import {switchboard} from './sgk.js';
@@ -357,7 +366,7 @@ function loop(now){
   for(let j=0;j<steps;j++){const u=fx*dt/steps,v=fy*dt/steps;if(free(x+u,y))x+=u;if(free(x,y+v))y+=v;desk?.advance(x,y)}
   phase+=Math.hypot(x-ax,y-ay)*(sprinting()?2.35:4.45);dirty=true
  }
- badges?.tick(now);desk?.tick(dt);moveDoors(dt);plc.motion(now,x,y,yaw,pitch);if(!dirty)return;dirty=false;
+ updateBeds?.(now);badges?.tick(now);desk?.tick(dt);moveDoors(dt);plc.motion(now,x,y,yaw,pitch);if(!dirty)return;dirty=false;
  if((fx||fy)&&Math.hypot(fx,fy)<.004){fx=fy=0}
  
  const bob=$('bob').checked?Math.min(1,Math.hypot(fx,fy))*.014:0;
@@ -396,10 +405,10 @@ function finish(g,name){
 function material(){
  const m=new T.MeshStandardMaterial({flatShading:true,vertexColors:true,roughness:.68,side:T.DoubleSide});
  m.onBeforeCompile=s=>{
- s.uniforms.pirLevels={value:pirLevels};s.uniforms.plLight={value:lightState};s.uniforms.plZone={value:zoneState};
+ s.uniforms.activeBeds={value:activeBeds};s.uniforms.pirLevels={value:pirLevels};s.uniforms.plLight={value:lightState};s.uniforms.plZone={value:zoneState};
  s.uniforms.doors={value:doors};s.uniforms.lightWalk={value:texture};s.uniforms.furn={value:shadow};s.uniforms.showGear={value:+gear.group.visible};m.userData.shader=s;
  s.vertexShader='attribute float kind; varying float k; varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=position;k=kind;');
- s.fragmentShader=`varying float k; varying vec3 wp; uniform sampler2D doors; uniform sampler2D lightWalk; uniform sampler2D furn; uniform float showGear; uniform vec4 plLight; uniform vec4 plZone; uniform float pirLevels[${zones.length}];
+ s.fragmentShader=`varying float k; varying vec3 wp; uniform sampler2D doors; uniform sampler2D lightWalk; uniform sampler2D furn; uniform float showGear; uniform vec4 plLight; uniform vec4 plZone; uniform vec3 activeBeds; uniform float pirLevels[${zones.length}];
  float grain(vec2 p){vec3 t=fract(vec3(p.xyx)*.1031);t+=dot(t,t.yzx+33.33);return fract((t.x+t.y)*t.z);}
  `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  if(wp.z>.10&&wp.z<(wp.y<2.4?2.64:wp.x>51.0?2.78:2.15)&&texture2D(doors,wp.xy/vec2(54.,46.)).r>.5)discard;vec3 wn=abs(normalize(cross(dFdx(wp),dFdy(wp))));
@@ -437,10 +446,12 @@ function material(){
  outgoingLight+=localOn*plLight.z*zone*neon*(.013+.16*smoothstep(2.5,3.9,wp.z)*(.16+stripe)+.036*floorFade*stripe);
  if(wp.x>34.0&&wp.x<37.67&&wp.y>8.17&&wp.y<14.85){
  float lightBed=exp(-2.8*abs(wp.x-35.6)-2.*abs(wp.z-.83));
- outgoingLight+=plZone.w*(vec3(.65,.024,.32)*lightBed+vec3(.09,.03,.14)*smoothstep(1.,3.,wp.z));
+ outgoingLight+=(wp.y<11.38?activeBeds.x:wp.y<14.55?activeBeds.y:0.)*(vec3(.65,.024,.32)*lightBed+vec3(.09,.03,.14)*smoothstep(1.,3.,wp.z));
  }
  if(k>3.5&&k<4.5)outgoingLight=mix(vec3(.026),vec3(2.8,2.55,2.2),courseRoom||men?localOn:mainLine);
- if(k>4.5&&k<5.5)outgoingLight=mix(vec3(.035),vec3(.89,.10,.46),plZone.w);
+ if(k>4.5&&k<5.5)outgoingLight=mix(vec3(.035),vec3(1.3,.13,.82),wp.y<11.38?activeBeds.x:activeBeds.y);
+ if(wp.x>34.15&&wp.x<35.35&&wp.y>15.1&&wp.y<17.4&&wp.z>.35&&wp.z<.68)
+  outgoingLight+=activeBeds.z*vec3(.02,.43,.54);
  if(k>5.5)outgoingLight=mix(vec3(.025),vec3(1.65,1.52,1.27),(pirLight>=0.?pirLight:plLight.w*localOn));
  #include <opaque_fragment>`);
  };
@@ -555,7 +566,22 @@ async function init(){
  }
  dim=ruler(marks,$('reading'),cam,()=>{dirty=true});emergency(scene,null,null,()=>{dirty=true});courseInfo=course({scene,original:oldAV,move:visit,stop,draw:()=>{dirty=true}});
  pirChanged(0,false);
- plc=simulation({deskAction:id=>desk.action(id),pirChanged,visitPir:i=>{
+ const indicator=new T.Group();equipmentLayer.add(indicator);
+ const strip=new T.Mesh(new T.BoxGeometry(.022,.25,.028),new T.MeshBasicMaterial({color:0x14fff1}));indicator.add(strip);
+ const massageLamp=new T.Mesh(new T.BoxGeometry(.04,1.99,.023),new T.MeshBasicMaterial({color:0x04deca}));massageLamp.position.set(35.24,16.25,.59);indicator.add(massageLamp);
+ indicator.visible=false;
+ const statusEl=document.createElement('div');document.body.append(statusEl);statusEl.hidden=true;
+ statusEl.style.cssText='position:fixed;left:50%;top:25%;transform:translateX(-50%);padding:8px 13px;background:#10283de8;color:white;border-radius:8px;pointer-events:none;font:bold 13px system-ui;z-index:4;white-space:nowrap';
+ function beds(now){
+  sessions.tick(now);
+  const current=x>34.08&&x<37.65&&y>8.13&&y<17.48?units[y<11.38?0:y<14.56?1:2]:null;
+  statusEl.hidden=!current||measureOn||!equipmentLayer.visible;
+  if(current){const label=current.name+' · '+(current.until?'Ein · '+Math.max(0,Math.ceil((current.until-now)/1000))+' s':'Aus');if(statusEl.textContent!==label)statusEl.textContent=label}
+  indicator.visible=!!units[2].until;
+  if(indicator.visible){const v=16.24+.84*Math.sin(now*.0027);if(!strip.position.x||Math.abs(v-strip.position.y)>.014){strip.position.set(35.258,v,.49);dirty=true}}
+ }
+ updateBeds=beds;
+ plc=simulation({sessions,seeBed:d=>badges.viewBed(d),deskAction:id=>desk.action(id),pirChanged,visitPir:i=>{
    stop();if(measureOn)setMeasure(false);$('panel').hidden=true;
    const id=zones[i][1];
    if(id>=0)spawn(id);
@@ -576,10 +602,10 @@ async function init(){
   stop();electro.close();if(measureOn)setMeasure(false);$('panel').hidden=true;
   if(jump(31.32,8.53,0)){pitch=-.16;$('place').value=''}
  }});
- badges=badgeSystem({scene:equipmentLayer,entries,stop,draw:()=>{dirty=true},log:t=>plc.log(t),grant:()=>desk.grant(),
+ badges=badgeSystem({sessions,showLogic:()=>plc.show(5),scene:equipmentLayer,entries,stop,draw:()=>{dirty=true},log:t=>plc.log(t),grant:()=>desk.grant(),
   enabled:()=>equipmentLayer.visible&&!measureOn&&$('panel').hidden&&!document.querySelector('dialog[open]'),
   where:()=>[x,y,yaw],showGear:()=>{if(!equipmentLayer.visible)document.querySelector('.toggleEquipment').click()},
-  showDoor:d=>{if(!d.open)toggleDoor(d)},
+  showDoor:d=>{if(!d.open)toggleDoor(d,true)},
   go:(a,b,u,v,h)=>{
    stop();electro.close();if(measureOn)setMeasure(false);$('panel').hidden=true;
    let best,score=Infinity;
@@ -591,7 +617,7 @@ async function init(){
   }
  });
  for(const id of ['keysDesk','theke','electric','meter','spsBtn'])$(id).addEventListener('click',badges.close,true);
- if(back==='badge')badges.open('A2');
+ if(back==='wellness')badges.open('A6');if(back==='badge')badges.open('A2');
  if(back==='drehkreuz')desk.controls();if(back==='schalter')desk.controls();if(back==='fenster')desk.windows();if(back==='wand')$('leave').click();
  if(back==='theke')desk.open();
  if(back==='pir'){spawn(10);plc.show(4)}

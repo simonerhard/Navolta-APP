@@ -45,12 +45,6 @@ function make(g,b){
    for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
    if(g===7&&labels[g][ends.length]==='Glas'){panes.push(...idx.subarray(m-ni,m));idx.fill(0,m-ni,m)}
    if(g===8&&((ends.length>=3744&&ends.length<=3753)||(ends.length>=3761&&ends.length<=3765)||ends.length===3775))idx.fill(0,m-ni,m);
-   if(g===3&&[32,173,301,302,303,304].includes(ends.length)){
-    for(let t=m-ni;t<m;t+=3){
-     const v=idx[t]*3;
-     if(pos[v]<12.1&&pos[v+1]>13.3&&pos[v+1]<21.65)idx.fill(0,t,t+3)
-    }
-   }
    if(g===11&&stationParts(ends.length))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
    if(g===10&&(ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);
@@ -163,7 +157,7 @@ async function init(){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(pos,3));
  if(group===groups[3]){
    const keep=[];for(let i=0;i<pos.length;i+=6){
-    if(pos[i]<12.1&&pos[i+1]>13.3&&pos[i+1]<21.65&&pos[i+2]<.11)continue;
+    if(pos[i]>8.81&&pos[i]<12.62&&pos[i+1]>21.82&&pos[i+1]<22.78&&pos[i+2]<.11)continue;
     if(pos[i]>40.34&&pos[i]<47.82&&pos[i+1]>2.21&&pos[i+1]<5.82)continue;
     for(let j=0;j<6;j++)keep.push(pos[i+j])
    }

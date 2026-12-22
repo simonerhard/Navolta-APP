@@ -1,6 +1,7 @@
 import {channels,lines,addr,defaults,mins,clock,evaluate} from './sps-logik.js';
 import {items} from './elektropunkte.js';
 import {detectorBank,validDelay,standardDelay} from './pir.js';
+import {units,clockLeft} from './wellness.js';
 const pirKey='cf-basel-pir-v1';
 const days=['Mo','Di','Mi','Do','Fr','Sa','So'],names=['P','B','G'],modes=['Aus','Hand','Auto'];
 const field=items.filter(d=>/^S[1-6]$/.test(d.id));
@@ -12,7 +13,7 @@ const bit=(a,v)=>'<span class="bit '+(v?'live':'')+'">'+a+' '+Number(v)+'</span>
 const wire=v=>'<span class="wire '+(v?'on':'')+'"></span>';
 const status=v=>v?'Ein':'Aus';
 const key='cf-basel-sps-zeiten-1';
-export function simulation({deskAction,apply,stop,say,go,pirChanged,visitPir}){
+export function simulation({sessions,seeBed,deskAction,apply,stop,say,go,pirChanged,visitPir}){
  let s=defaults(),tab=0,win=null,timer=null,history=[],last;
  try{const t=JSON.parse(localStorage.getItem(key));if(Array.isArray(t)&&t.length===2&&t.every(r=>Array.isArray(r)&&r.length===6&&r.every(v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v))))s.times=t}catch{}
  const bank=detectorBank((i,d)=>{
@@ -35,7 +36,20 @@ export function simulation({deskAction,apply,stop,say,go,pirChanged,visitPir}){
    out.parentNode.classList.toggle('inside',i===bank.room)
   })
  }
+ function liveBeds(){
+  if(panel.hidden||![0,5].includes(tab))return;
+  const caption=q('[data-well]');
+  if(caption){const on=units.filter(d=>d.until);caption.textContent=on.length?on.map(d=>d.name+' '+clockLeft(d)).join(' · '):'Solarien und Massage · alle aus'}
+  if(tab===5)for(const d of units){
+   const row=q('#bed'+d.i);if(!row)continue;
+   const label=clockLeft(d)+' · '+d.reason;
+   if(row.dataset.state===label)continue;
+   row.dataset.state=label;
+   row.innerHTML=bit(d.id,!!d.until)+wire(d.until)+bit('Timer '+clockLeft(d),!!d.until)+' &amp; '+bit('A1.1',sessions.power)+wire(d.until)+bit('Ein',!!d.until);
+  }
+ }
  function motion(now,x,y,yaw,pitch){
+  liveBeds();
   if(bank.tick(now,x,y,yaw,pitch)){
    if(!panel.hidden&&tab===3&&history[0]!==lastLog)render();
    else livePir()
@@ -52,7 +66,7 @@ export function simulation({deskAction,apply,stop,say,go,pirChanged,visitPir}){
  document.body.append(panel);
  panel.innerHTML='<div class="bar title"><b>LOGO! · Simulation</b><button data-do="detach">Abtrennen</button><button data-do="hide" aria-label="Simulation ausblenden">−</button></div>'+
  '<div class="bar clock"><select aria-label="Wochentag" id="plDay">'+opt(days,0)+'</select><input aria-label="Simulationszeit" id="plTime" type="time" required><button data-do="run">Start ×60</button><button data-do="plus">+15 min</button></div>'+
- '<div class="tabs">'+['Logik','Abgänge','Zeiten','Verlauf','PIR'].map((t,i)=>'<button data-tab="'+i+'">'+t+'</button>').join('')+'</div><div class="body"></div>'+
+ '<div class="tabs">'+['Logik','Abgänge','Zeiten','Verlauf','PIR','Geräte'].map((t,i)=>'<button data-tab="'+i+'">'+t+'</button>').join('')+'</div><div class="body"></div>'+
  '<div class="bar bottom"><span>Nur Modell · keine Anlagenverbindung</span><button data-do="reset">Standardwerte</button></div>';
  const q=a=>panel.querySelector(a),body=q('.body');
  function render(){
@@ -64,7 +78,7 @@ export function simulation({deskAction,apply,stop,say,go,pirChanged,visitPir}){
   const note=forced?'<div class="warn">Handtest aktiv · Orange markierte Ausgänge sind übersteuert. <button data-do="release">Freigeben</button></div>':'';
   let html='';
   if(tab===0){
-   html='<button data-do="pir" data-pir-overview></button>'+channels.map((name,i)=>{
+   html='<button data-well data-tab="5" class="primary" style="width:100%;margin-bottom:5px"></button><button data-do="pir" data-pir-overview></button>'+channels.map((name,i)=>{
     const a=2*i,signal=[P,B,G][i];
     return '<div class="card"><div class="bar between"><b>'+name+' <small>150S'+(a+1)+'</small></b><select aria-label="'+name+'" data-mode="'+i+'">'+opt(modes,s.modes[i])+'</select></div>'+
      '<div class="flow">'+bit('E0.'+(a+1),input[a+1])+' &amp; '+bit('W'+(i+1),windows[i])+wire(gate[i])+bit('UND',gate[i])+'</div>'+
@@ -82,15 +96,18 @@ export function simulation({deskAction,apply,stop,say,go,pirChanged,visitPir}){
   }else if(tab===2){
    html='<p class="note">Simulationsuhr oben einstellen oder mit einer Minute pro Sekunde laufen lassen. Start inklusive, Ende exklusiv. Gleiche Zeiten deaktivieren das Intervall.</p>'+s.times.map((r,j)=>'<div class="card"><b>'+(j?'Samstag und Sonntag':'Montag bis Freitag')+'</b><div class="timeRow"><span>Kanal</span><span>Ein</span><span>Aus</span></div>'+channels.map((name,i)=>'<div class="timeRow"><span>W'+(i+1)+' · '+name+'</span>'+[0,1].map(k=>'<input type="time" required aria-label="'+(j?'Wochenende ':'Werktage ')+name+(k?' Ende':' Start')+'" data-time="'+j+','+(i*2+k)+'" value="'+r[i*2+k]+'">').join('')+'</div>').join('')+'</div>').join('')+
     '<button data-do="save" class="primary">Wochenzeiten lokal speichern</button><p id="plSaved" role="status"></p><h4>Prüffälle · Automatik</h4><div class="bar">'+['Mo 04:30','Mo 05:50','Sa 08:10','So 22:03','Mo 12:00 · Theke','Alles aus'].map((t,i)=>'<button data-case="'+i+'">'+t+'</button>').join('')+'</div><p class="note">Prüffälle lösen Handtests und verwenden die eingestellten Wochenzeiten. Standardwerte setzen die Uhr auf Montag 12:00 und löschen gespeicherte Wochenzeiten.</p>'
+  }else if(tab===5){
+   html='<b>Badge und Laufzeit</b><p class="note">Der Badge setzt den Timer. A1.1 muss freigegeben sein. Bei Zeitablauf, Stopp oder fehlender Freigabe schaltet das Gerät aus. Die Laufzeiten zählen in Echtzeit.</p>'+units.map(d=>
+   '<div class="card"><div class="bar between"><b>'+d.name+' · '+d.circuit+'</b><b>'+status(!!d.until)+'</b></div><div class="flow" id="bed'+d.i+'"></div><p>'+d.reason+' · Soll '+d.seconds+' s</p><div class="bar"><button data-see="'+d.id+'">Zum Gerät</button><button data-end="'+d.id+'" '+(d.until?'':'disabled')+'>Stopp</button></div></div>').join('')+'<p class="note">Funktionssimulation · keine reale Anlagensteuerung</p>'
   }else if(tab===4)html=pirPage();else html='<b>Letzte Schaltvorgänge</b>'+history.map(t=>'<div class="history">'+t+'</div>').join('');
   const scroll=body.scrollTop;
   body.innerHTML=html+'<div class="bar"><a target="_blank" rel="noopener" href="'+new URL('technik/CleverFit_Basel_Siemens_LOGO_Vorabzug.pdf',location.href)+'">LOGO! · Vorabzug ↗</a><a target="_blank" rel="noopener" href="'+new URL('uv.pdf#page=29',location.href)+'">Schema ↗</a></div>';
-  body.scrollTop=scroll;lastLog=history[0];livePir();
+  body.scrollTop=scroll;lastLog=history[0];livePir();liveBeds();
  }
  function update(reason){
   const r=evaluate(s),diff=r.out.flatMap((v,i)=>last?.[i]===v?[]:[addr(i)+' '+status(v)]);
   if(diff.length||reason){history.unshift(days[s.day]+' '+clock(s.minute)+' · '+(reason||'Wochenzeit')+(diff.length?' · '+diff.join(', '):''));history.length=Math.min(60,history.length)}
-  last=r.out;
+  last=r.out;sessions.supply(r.out[5]);
   for(const el of document.querySelectorAll('[data-plc-state]'))el.textContent=feedback(el.dataset.plcState);
   apply(r.out,s.course,s.wc,s.desk,bank.sensors);
   btn.textContent='SPS'+(s.force.some(x=>x!==null)?' · Test':'');
@@ -140,6 +157,8 @@ export function simulation({deskAction,apply,stop,say,go,pirChanged,visitPir}){
   const b=e.target.closest('button');if(!b)return;
   const d=b.dataset,k=d.do;
   if(k==='desk')return deskAction('pad');if(d.master)return master(d.master);
+  if(d.end)return sessions.end(units.find(v=>v.id===d.end),'Stopp');
+  if(d.see){if(!win)hide();seeBed(units.find(v=>v.id===d.see));return}
   if(d.tab!=null)return show(+d.tab);
   if(d.out!=null){show(1);q('#out'+d.out).scrollIntoView({block:'nearest'});return}
   if(d.go!=null){if(!win)hide();go(field[+d.go]);return}
@@ -151,7 +170,7 @@ export function simulation({deskAction,apply,stop,say,go,pirChanged,visitPir}){
   if(k==='plus')return advance(15);
   if(k==='run')return run()
   if(k==='save'){try{localStorage.setItem(key,JSON.stringify(s.times));q('#plSaved').textContent='Auf diesem Gerät gespeichert.'}catch{q('#plSaved').textContent='Speichern im Browser nicht verfügbar.'}return}
-  if(k==='reset'){pause();bank.reset();try{localStorage.removeItem(pirKey)}catch{}s=defaults();try{localStorage.removeItem(key)}catch{}update('Standardwerte');return}
+  if(k==='reset'){pause();sessions.reset();bank.reset();try{localStorage.removeItem(pirKey)}catch{}s=defaults();try{localStorage.removeItem(key)}catch{}update('Standardwerte');return}
   if(k==='release'){s.force.fill(null);return update('Handtests beendet')}
   if(d.case!=null){
    pause();const n=+d.case;[s.day,s.minute]=[[0,270],[0,350],[5,490],[6,1323],[0,720],[0,0]][n];

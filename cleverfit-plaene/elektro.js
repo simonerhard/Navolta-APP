@@ -1,7 +1,7 @@
 import {stationMode} from './getraenke.js';
 import {kitchenView} from './ausbau.js';
 import {items as allItems} from './elektropunkte.js';
-const items=allItems.filter(d=>!/^FIT([1-9]|1[0-7])$/.test(d.id));
+const items=allItems.filter(d=>!['G14','G20'].includes(d.id));
 import {parts} from './dispo.js';
 import * as T from './three.js';
 const groups={
