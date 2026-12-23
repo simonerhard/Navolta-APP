@@ -1,3 +1,4 @@
+import {mount,mountBox,projectionMesh} from './montage.js';
 import * as T from './three.js';
 import './planregister.js';
 import {items as bim} from './elektropunkte.js';
@@ -31,6 +32,17 @@ export function installation(scene,start,draw,focus,meshes,cut){
  <small>Die P-Nummern dienen der Navigation. Positionen aus dem Rasterplan, Höhen aus dem Modell oder schematisch. Bestehende BIM- und FWLP-Objekte separat prüfen.</small>`;
  panel.hidden=true;document.body.append(panel);
  const [trade,list]=panel.querySelectorAll('select'),[objects,info,only,projection,search]=panel.querySelectorAll('input'),[close,go,toPlan]=panel.querySelectorAll('button'),card=panel.querySelector('main');
+ const options=document.createElement('div');
+ options.innerHTML=`<select id="bodenwahl" aria-label="Bodenplan"><option value="auto">Boden · automatisch</option><option value="ist">400 · Starkstrom</option><option value="isw">500 · Schwachstrom</option><option value="iba">300 · Brandmeldeanlage</option><option value="mix">300 + 400 + 500 zusammen</option></select>
+ <label><input id="durch" type="checkbox" checked>Auch über Geräten</label>
+ <label><input id="dosen" type="checkbox">Alle 42 Dosen</label>
+ <small id="lageInfo"></small><small style="font-weight:700"><span style="color:#ad302b">● P1–7, 39</span> · <span style="color:#005ba1">● P8–25, 40</span> · <span style="color:#006e55">● NLA</span> · Modellfarben</small>`;
+ search.before(options);
+ const choice=options.querySelector('#bodenwahl'),through=options.querySelector('#durch'),allBoxes=options.querySelector('#dosen'),status=options.querySelector('#lageInfo');
+ through.checked=true;choice.value='auto';
+ choice.onchange=()=>{projection.checked=true;only.checked=false;update()};
+ through.onchange=()=>{projection.checked=true;update()};
+ allBoxes.onchange=()=>{if(allBoxes.checked){info.checked=true;objects.checked=true;only.checked=false;for(let i=0;i<42;i++)build(i)}update()};
  const query=new URLSearchParams(location.search),ls=window.cfSpeakers?.find(d=>d.id===query.get('ls'));
  const coords=ls?[ls.x,ls.y,ls.z]:(query.get('focus')||'').split(',').map(Number);
  const direct=Object.hasOwn(titles,start);
@@ -45,8 +57,8 @@ export function installation(scene,start,draw,focus,meshes,cut){
  trade.value=direct?start:'all';
  const position=d=>d.device?build(d.point-1).group.position.clone():vec(...d.xyz);
  const img=new Image();img.onload=()=>{if(active)render()};img.src='belege.webp';
- const tray=[];scene.updateMatrixWorld(true);
- scene.traverse(o=>{if(o.isMesh&&o.userData.g===0&&(o.userData.existing||o.userData.bim))tray.push(o)});
+ 
+ 
  const nodes=new Map();
  let active=direct;
  function build(i){
@@ -62,13 +74,9 @@ export function installation(scene,start,draw,focus,meshes,cut){
    const near=bim.filter(d=>d.k===type&&d.xyz&&Math.hypot(d.xyz[0]-x,d.xyz[1]-y)<.19);
    if(near.length===1&&near[0].xyz[2]>.1){z=near[0].xyz[2];source='Höhenbezug in der Nähe · '+near[0].id}
   }
-  if(t<3){
-   const r=new T.Raycaster(vec(x,y,2.15),vec(0,0,1),0,2.5);
-   const hit=r.intersectObjects(tray,false)[0];
-   if(hit){z=hit.point.z-.025;source='Unterkante BIM-Trasse'}
-   else source='Kein Trassentreffer · Höhe schematisch'
-  }
-  group.position.set(x,y,z);group.rotation.z=ori*Math.PI/2;scene.add(group);
+  const rail=t<3?mount(x,y):null;
+  if(rail){z=rail.z;source=rail.matched?'Seitliche Schiene · BIM-Trasse · Montage angenähert':'Kein Trassentreffer · Schiene und Höhe schematisch'}
+  group.position.set(rail?.x??x,rail?.y??y,z);group.rotation.z=rail?.angle??ori*Math.PI/2;scene.add(group);
   function part(geometry,color,X=0,Y=0,Z=0){
    const m=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness:.62,clippingPlanes:cut?[cut]:[]}));
    group.add(m);m.position.set(X,Y,Z);parts.push(m);
@@ -78,9 +86,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
   if(exact){
    const halo=part(new T.TorusGeometry(.125,.007,6,32),c);halo.userData.decor=true;halo.raycast=()=>{};if(z>1&&z<2.6)halo.rotation.x=Math.PI/2;
   }else if(t<3){
-   box(.09,.09,.046,0xd5dfe4);box(.09,.09,.004,0xf7fafc,0,0,-.023);box(.059,.018,.002,c,0,0,-.026);
-   for(const a of [-1,1])for(const b of [-1,1])part(new T.CylinderGeometry(.003,.003,.002,8),0x596674,.034*a,.034*b,-.026).rotation.x=Math.PI/2;
-   for(const a of [-1,1])part(new T.CylinderGeometry(.011,.011,.018,12),0x607585,0,a*.052,0);
+   mountBox(box,part,T,c,f,rail.matched);
   }else if(t===3||n==='Access Point'){
    part(new T.CylinderGeometry(.076,.061,.046,24),0xf9fbff).rotation.x=Math.PI/2;
    part(new T.CylinderGeometry(.059,.053,.018,24),n==='Alarmgeber'?c:0x586270,0,0,-.027).rotation.x=Math.PI/2;
@@ -91,11 +97,21 @@ export function installation(scene,start,draw,focus,meshes,cut){
   }
   const cv=document.createElement('canvas');cv.width=512;cv.height=104;
   const ctx=cv.getContext('2d');ctx.fillStyle='#0b2b43';ctx.fillRect(0,0,512,104);ctx.fillStyle='#'+c.toString(16).padStart(6,'0');ctx.fillRect(0,0,13,104);
-  ctx.fillStyle='white';ctx.font='bold 32px sans-serif';ctx.fillText('P'+(i+1)+' · '+n,25,40,470);ctx.font='28px sans-serif';ctx.fillStyle='#a6e9ff';ctx.fillText(f+(t<3?' · '+w:''),25,83,468);
+  ctx.fillStyle='white';ctx.font='bold 32px sans-serif';ctx.fillText('P'+(i+1)+' · '+n,25,40,470);ctx.font='28px sans-serif';ctx.fillStyle='#a6e9ff';ctx.fillText(t<3?'Von '+f:f,25,83,468);
   const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;
   const label=new T.Sprite(new T.SpriteMaterial({map:texture,depthTest:false,depthWrite:false,clippingPlanes:cut?[cut]:[]}));label.renderOrder=880;
   label.scale.set(.99,.201,1);label.position.z=z>2.6?-.24:.24;group.add(label);
-  const node={group,label,source,parts};nodes.set(i,node);return node
+  let pad,guide;
+  if(rail){
+   pad=new T.Mesh(new T.CircleGeometry(.095,24),new T.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,depthTest:false,toneMapped:false}));
+   pad.position.set(x,y,.103);pad.renderOrder=410;pad.userData={floorBox:true,planInfo:()=>{select(i);go.click()}};scene.add(pad);
+   const rim=new T.Mesh(new T.RingGeometry(.072,.084,24),new T.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false,depthTest:false}));
+   rim.renderOrder=411;rim.userData.decor=true;pad.add(rim);
+   const geo=new T.BufferGeometry().setFromPoints([pad.position,vec(x,y,rail.z-.11),group.position]);
+   guide=new T.Line(geo,new T.LineDashedMaterial({color:0x00bacc,dashSize:.09,gapSize:.045,transparent:true,depthWrite:false,depthTest:false}));
+   guide.computeLineDistances();guide.userData.decor=true;guide.renderOrder=430;scene.add(guide)
+  }
+  const node={group,label,source,parts,rail,pad,guide};nodes.set(i,node);return node
  }
  // One screen-facing locator for the current junction box, including distant views.
  const markerCanvas=document.createElement('canvas');markerCanvas.width=markerCanvas.height=192;
@@ -106,42 +122,79 @@ export function installation(scene,start,draw,focus,meshes,cut){
  const tex=new T.CanvasTexture(markerCanvas);tex.colorSpace=T.SRGBColorSpace;
  const locator=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false,sizeAttenuation:false,toneMapped:false}));
  locator.raycast=()=>{};locator.renderOrder=2000;locator.visible=false;locator.frustumCulled=false;locator.userData.decor=true;scene.add(locator);
+ const foot=new T.Mesh(new T.RingGeometry(.16,.207,48),new T.MeshBasicMaterial({color:0x00eafa,transparent:true,depthWrite:false,depthTest:false,side:T.DoubleSide,toneMapped:false}));
+ foot.userData.decor=true;foot.visible=false;foot.renderOrder=1700;foot.raycast=()=>{};scene.add(foot);
  let tick=0;
  function pulse(){
-  cancelAnimationFrame(tick);locator.visible=false;
-  if(!active||!current?.xyz||!objects.checked){draw();return}
+  cancelAnimationFrame(tick);foot.visible=locator.visible=false;
+  if(!active||!current?.xyz){draw();return}
   locator.position.copy(position(current));locator.visible=true;
+  foot.position.copy(current.device&&build(current.point-1).pad?build(current.point-1).pad.position:locator.position);foot.position.z=.109;foot.visible=projection.checked;
   const start=performance.now(),still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   function step(now){
    const elapsed=now-start,p=still?0:(1-Math.cos(elapsed*Math.PI/550))/2;
    locator.scale.setScalar((meshes ? .052:.10)*(1+.68*p));
-   locator.material.opacity=1-.58*p;draw();
+   foot.scale.setScalar(1+p);foot.material.opacity=locator.material.opacity=1-.58*p;draw();
    if(elapsed<5500)tick=requestAnimationFrame(step);
-   else{locator.visible=false;draw()}
+   else{foot.visible=locator.visible=false;draw()}
   }
   step(start)
  }
 
+ scene.userData.pickDose=ray=>{
+  if(!projection.checked)return false;
+  const pads=[...nodes.values()].map(n=>n.pad).filter(p=>p?.visible);
+  const hit=ray.intersectObjects(pads,false)[0];if(!hit)return false;
+  if(!through.checked){
+   const other=[];scene.traverseVisible(o=>{if(o.isMesh&&!o.userData.decor&&!o.userData.floorBox)other.push(o)});
+   if(ray.intersectObjects(other,false)[0]?.distance<hit.distance-.005)return false
+  }
+  hit.object.userData.planInfo();return true
+ };
  const overlays=new Map();
  function sync(){
   const k=current?.k||trade.value;
-  if(titles[k]&&projection.checked&&!overlays.has(k)){
-   const texture=new T.TextureLoader().load(k+'-lage.webp',draw);
-   texture.colorSpace=T.SRGBColorSpace;
-   const floor=new T.Mesh(new T.PlaneGeometry(8500/157.5,6820/157.5),new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));
-   floor.position.set((5000-901)/157.5,(7652-4090)/157.5,.04);
-   floor.userData.decor=true;floor.raycast=()=>{};scene.add(floor);overlays.set(k,floor)
+  const automatic=titles[k]?k:trade.value==='Audio'?'isw':trade.value==='FWLP'?'iba':'ist';
+  const layers=choice.value==='mix'?['ist','isw','iba']:[choice.value==='auto'?automatic:choice.value];
+  status.textContent=projection.checked?'Boden · '+layers.map(key=>titles[key]).join(' / ')+(through.checked?' · durchgehend':' · verdeckbar'):'';
+  if(projection.checked)for(const key of layers)if(!overlays.has(key)){
+   const floor=projectionMesh(T,key,draw,msg=>{if(msg)status.textContent=msg});
+   scene.add(floor);overlays.set(key,floor)
   }
-  for(const [p,obj] of overlays)obj.visible=active&&projection.checked&&k===p;
-
-  for(const [i,{group,label,parts}] of nodes){
+  for(const [p,obj] of overlays){
+   obj.visible=active&&projection.checked&&layers.includes(p);
+   obj.material.depthTest=!through.checked;
+   obj.renderOrder=300+['ist','isw','iba'].indexOf(p)
+  }
+  const showPads=projection.checked&&layers.includes('ist');
+  if(showPads)for(let i=0;i<42;i++)build(i);
+  for(const [i,{group,label,parts,pad,guide}] of nodes){
    const selected=current?.device&&current.point===i+1;
-   const show=active&&data[i][0]===k&&(selected||(!only.checked&&hits.has(String(i))));
-   group.visible=show;parts.forEach(p=>p.visible=objects.checked);label.visible=info.checked&&(selected||search.value.trim().length>0);
+   const show=active&&(selected||(!only.checked&&((i<42&&allBoxes.checked)||(data[i][0]===k&&hits.has(String(i))))));
+   if(pad){
+    pad.visible=!!(showPads&&(!only.checked||selected));
+    pad.material.depthTest=!through.checked;pad.children[0].material.depthTest=!through.checked;
+    guide.visible=!!(selected&&projection.checked&&objects.checked);
+   }
+   group.visible=show||!!pad?.visible;parts.forEach(p=>p.visible=objects.checked);label.visible=label.userData.wanted=info.checked&&(selected||i<42&&allBoxes.checked||search.value.trim().length>0);
    const scale=selected?1.02:.67;label.scale.set(scale,scale*.203,1)
   }
   tab.textContent=active&&(info.checked||objects.checked||projection.checked)?'Installation · Suche ✓':'Installation · Suche';draw()
  }
+ scene.userData.layoutTags=(camera,height)=>{
+  camera.updateMatrixWorld();const used=[];
+  const list=[...nodes.entries()].filter(([,o])=>o.group.visible&&o.label.userData.wanted);
+  const selected=current?.device?current.point-1:-1;
+  list.sort(([i,a],[j,b])=>i===selected?-1:j===selected?1:a.group.position.distanceTo(camera.position)-b.group.position.distanceTo(camera.position));
+  for(const [i,{group,label}] of list){
+   const v=label.getWorldPosition(vec()).project(camera);
+   const axis=group.position.clone().applyMatrix4(camera.matrixWorldInverse);
+   const w=label.scale.x*camera.projectionMatrix.elements[5]/Math.max(.01,-axis.z);
+   const x=v.x*camera.aspect,y=v.y;
+   label.visible=v.z>=-1&&v.z<=1&&(i===selected||w*height>136&&!used.some(r=>Math.abs(r.x-x)<(w+r.w)*.52&&Math.abs(r.y-y)<(w+r.w)*.12));
+   if(label.visible)used.push({x,y,w})
+  }
+ };
  function render(){
   const d=current,pdf=panel.querySelector('a');
   card.replaceChildren();go.disabled=!d?.xyz;toPlan.disabled=!d;pdf.hidden=!d;
@@ -164,7 +217,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
   }
   const i=d.point-1,[k,u,v,t,n,f,w]=data[i],node=build(i);
   const match=f.match(/(\d+)F\d/),sheet=match?Number(match[1]):0;
-  card.innerHTML=heading.textContent+'<br><b>P'+(i+1)+' · '+n+'</b><br>'+f+' · '+w+'<small>'+(t<3?'AP 90 × 90 × 50 mm · ':'')+node.source+' · Z ≈ '+node.group.position.z.toFixed(2)+' m</small>';
+  card.innerHTML=heading.textContent+'<br><b>P'+(i+1)+' · '+n+'</b><br>'+(t<3?'Zuleitung von ':'')+f+' · '+w+'<small>'+(t<3?'AP 90 × 90 × 50 mm · ':'')+node.source+' · Z ≈ '+node.group.position.z.toFixed(2)+' m</small>';
   if(sheet){const link=document.createElement('a');link.href='uv.pdf#page='+(sheet-(sheet>=50?26:25));link.target='_blank';link.rel='noopener';link.textContent='Schema · Blatt '+sheet+' ↗';link.style.display='inline-block';card.append(link)}
   if(!info.checked){card.replaceChildren();return}
   if(img.naturalWidth){
@@ -188,6 +241,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
   }
   count.textContent=rows.length+' Treffer · '+(titles[trade.value]||trade.selectedOptions[0]?.textContent||'Alle Pläne');
   if(hits.has(preferred))list.value=preferred;
+  else if(!search.value.trim()&&trade.value==='ist'&&hits.has('0'))list.value='0';
   update()
  }
  function select(i){directScope=true;panel.hidden=false;active=true;objects.checked=true;trade.value=data[i][0];search.value='';filter(String(i))}
@@ -195,7 +249,9 @@ export function installation(scene,start,draw,focus,meshes,cut){
  panel.addEventListener('keydown',e=>e.stopPropagation());
  tab.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden){active=true;filter(list.value)}};
  close.onclick=()=>panel.hidden=true;
- for(const q of [objects,info,only,projection,list])q.oninput=update;
+ for(const q of [objects,info,list])q.oninput=update;
+ projection.oninput=()=>{if(projection.checked&&!current?.device)only.checked=false;update()};
+ only.oninput=()=>{if(only.checked)allBoxes.checked=false;update()};
 
  search.oninput=()=>{if(directScope){trade.value='all';directScope=false}filter()};
  let directScope=direct;
@@ -205,7 +261,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
   const d=current;if(!d?.xyz)return;
   const audio=document.getElementById('audioBtn');
   if(d.source==='Audio'&&audio?.getAttribute('aria-pressed')!=='true')audio?.click();
-  only.checked=true;objects.checked=true;sync();focus(position(d),d.label,d);pulse();if(innerWidth<700)panel.hidden=true
+  only.checked=true;allBoxes.checked=false;objects.checked=true;sync();focus(position(d),d.label,d,d.device?build(d.point-1).rail:null);pulse();if(innerWidth<700)panel.hidden=true
  };
  function source(d){
   if(parent!==window)parent.postMessage({cfSource:true,page:d.page,sec:d.sec},location.origin);
@@ -225,6 +281,8 @@ export function installation(scene,start,draw,focus,meshes,cut){
   const ring=new T.Mesh(new T.TorusGeometry(.21,.009,8,40),new T.MeshBasicMaterial({color:0x00cbe1}));
   ring.userData.decor=true;ring.position.copy(aim);ring.raycast=()=>{};scene.add(ring);setTimeout(()=>{scene.remove(ring);ring.geometry.dispose();ring.material.dispose();draw()},7500);
   focus(aim,label);
+  const found=findAll(label).find(d=>d.id===label&&d.xyz&&Math.hypot(d.xyz[0]-aim.x,d.xyz[1]-aim.y)<.1);
+  if(found){current=found;active=true;pulse()}
   const tour=document.getElementById('tour');if(meshes&&tour)tour.href='rundgang.html'+location.search+location.hash;
  }
  if(start==="suche")tab.click();

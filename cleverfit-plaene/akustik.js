@@ -29,7 +29,19 @@ if(document.getElementById('plan')){
  window.clearSpeaker=()=>pickLS.value='';window.selectedLS=()=>key==='isw'&&on&&items.find(q=>q.id===pickLS.value);
  pickLS.onchange=()=>{if(pickLS.value)window.chooseSpeaker(pickLS.value);else document.getElementById('fit').click()};
  pick.addEventListener('change',()=>{pickLS.value=''});
- window.audioLayer=()=>{if(key!=='isw')pickLS.value='';layer.hidden=!on||key!=='isw'||!!routes.isw.active;pickLS.hidden=btn.hidden=key!=='isw'||!!routes.isw.active};
+ function fitBadges(){
+  if(layer.hidden)return;
+  const width=layer.clientWidth||1;
+  const placed=[];
+  for(const d of [...items].sort((a,b)=>Number(b.id===pickLS.value)-Number(a.id===pickLS.value))){
+   const b=layer.children[items.indexOf(d)],x=d.u*width/12600,y=d.v*width/12600;
+   const size=Math.min(27,Math.max(6,width*.016));
+   const overlap=placed.some(p=>Math.hypot(p.x-x,p.y-y)<size+2);
+   b.hidden=overlap;if(overlap)continue;
+   placed.push({x,y});b.style.width=b.style.height=size+'px';b.style.fontSize=size<14?'0px':Math.min(11,size*.42)+'px'
+  }
+ }
+ window.audioLayer=()=>{if(key!=='isw')pickLS.value='';layer.hidden=!on||key!=='isw'||!!routes.isw.active;pickLS.hidden=btn.hidden=key!=='isw'||!!routes.isw.active;fitBadges()};
  btn.onclick=()=>{state(!on);window.audioLayer()};
  document.getElementById('showAudio').onclick=()=>{openPlan('isw');state(true);window.audioLayer()};
  window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===modelFrame.contentWindow&&e.data?.speaker){modelBox.close();window.chooseSpeaker(e.data.speaker)}});
@@ -38,6 +50,7 @@ if(document.getElementById('plan')){
 }
 window.makeAudio=(T,scene,meshes,cut,update)=>{
  if(meshes)document.getElementById('audioBtn').title='Lautsprecher ein- und ausblenden · Höhe schematisch';
+ const badges=[];
  const group=new T.Group();group.visible=false;scene.add(group);
  const cable=new T.CylinderGeometry(.009,.009,.61,6);cable.rotateX(Math.PI/2);
  for(const d of items){
@@ -49,18 +62,33 @@ window.makeAudio=(T,scene,meshes,cut,update)=>{
    const ctx=canvas.getContext('2d');ctx.fillStyle=color[d.t];ctx.strokeStyle='#fff';ctx.lineWidth=7;ctx.beginPath();ctx.arc(64,64,58,0,2*Math.PI);ctx.fill();ctx.stroke();ctx.fillStyle='white';ctx.font='bold 38px sans-serif';ctx.textAlign='center';ctx.fillText(d.id,64,79);
    const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
    const badge=new T.Sprite(new T.SpriteMaterial({...cfg,map:texture,depthTest:false,depthWrite:false}));badge.position.set(d.x,d.y,z+.34);badge.scale.setScalar(1.35);badge.renderOrder=8;badge.userData={audio:d};group.add(badge);meshes.push(badge);
-   badge.onBeforeRender=(renderer,scene,camera)=>badge.scale.setScalar(Math.min(3.8,.037*badge.position.distanceTo(camera.position)));
+   badges.push(badge);
   }
   const square=d.t===1||d.t===2;
+  const small=['LS09','LS10','LS28','LS29'].includes(d.id);
+
   const mount=new T.CylinderGeometry(.01,.01,4.05-z,8);mount.rotateX(Math.PI/2);add(mount,dark,(z+4.05)/2);
+  const start=group.children.length;
   const body=add(square?new T.BoxGeometry(.40,.40,.24):d.t===3?new T.CylinderGeometry(.27,.27,.32,32):new T.SphereGeometry(.185,24,16),dark,z);
   if(d.t===3)body.rotation.x=Math.PI/2;
   const rim=d.t===3?.21:square?.16:.13,base=z-(square?.122:d.t===3?.162:.14);
   add(new T.CylinderGeometry(rim,rim,.014,28),new T.MeshStandardMaterial({...cfg,color:0x101923}),base).rotation.x=Math.PI/2;
-  add(new T.TorusGeometry(rim,.009,6,32),new T.MeshBasicMaterial({...cfg,color:color[d.t]}),base-.009)
+  add(new T.TorusGeometry(rim,.009,6,32),new T.MeshBasicMaterial({...cfg,color:color[d.t]}),base-.009);
+  if(small)for(const m of group.children.slice(start)){m.scale.set(.80,.80,.80);m.position.z=z+.8*(m.position.z-z)}
  }
  btn.onclick=()=>{state(!on);group.visible=on;if(on&&meshes&&cut.constant<3.75){const h=document.getElementById('cut');h.value=6;h.dispatchEvent(new Event('input'))}update()};
  if(location.hash==='#audio'||location.hash==='#isw'||location.hash==='#kursraum')btn.click();
+ scene.userData.layoutAudio=camera=>{
+  if(!group.visible||!badges.length)return;
+  camera.updateMatrixWorld();const occupied=[];
+  for(const badge of badges){
+   const p=badge.position.clone().project(camera),x=p.x*camera.aspect,y=p.y;
+   const dist=-badge.position.clone().applyMatrix4(camera.matrixWorldInverse).z;
+   const size=Math.min(1,Math.max(0,dist)*.032),width=size*camera.projectionMatrix.elements[5]/Math.max(.01,dist);
+   badge.visible=p.z>=-1&&p.z<=1&&!occupied.some(o=>Math.hypot(o.x-x,o.y-y)<(width+o.width)*.55);
+   if(badge.visible){occupied.push({x,y,width});badge.scale.setScalar(size)}
+  }
+ };
  info.points=items;return info
 };
 })();

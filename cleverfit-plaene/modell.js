@@ -30,7 +30,7 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.035,700),groups=n
 let boardOnly=false,boardGroup;
 let gl,controls,labels,ready=false,measure=false,pts=[],markers=new T.Group(),frame=0;
 const v=(...a)=>new T.Vector3(...a),cut=new T.Plane(v(0,0,-1),100);
-function draw(){if(boardGroup)boardGroup.visible=boardOnly||groups[8].visible;if(!frame)frame=requestAnimationFrame(()=>{frame=0;reflectScene?.(gl,camera);gl.render(scene,camera);paintLinks();electro?.paint()})}
+function draw(){if(boardGroup)boardGroup.visible=boardOnly||groups[8].visible;if(!frame)frame=requestAnimationFrame(()=>{frame=0;reflectScene?.(gl,camera);scene.userData.layoutTags?.(camera,gl.domElement.clientHeight);scene.userData.layoutAudio?.(camera);gl.render(scene,camera);paintLinks();electro?.paint()})}
 function size(){let w=canvas.clientWidth,h=canvas.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();gl.setSize(w,h,false);draw()}
 function fit(top=false){if(boardOnly){visibility(presets[0]);el("mode").selectedIndex=0}if(ready){el('furniture').hidden=true;electro.close()}detailNav?.reset();if(ready){kitchenView(false);stationMode()};
  const center=v(26,22,1.6),d=Math.max(31,34/Math.min(camera.aspect,1.5))/Math.tan(camera.fov*Math.PI/360);
@@ -107,6 +107,7 @@ function height(){
 }
 function tap(e){
  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
+ if(!measure&&!boardOnly&&scene.userData.pickDose?.(ray))return;
  const hits=ray.intersectObjects(boardOnly?boardGroup.children:meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant&&!(h.object.userData.existing&&(shaft(h.point)||h.point.x>51.52&&h.point.y>5.8&&h.point.y<42.8)));const hit=hits.find(h=>h.object.isSprite)||hits[0];
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
  if(measure&&hit.object.userData.planName){dim.pick(hit,8,-1,hit.object.userData.planName);return}
@@ -234,9 +235,9 @@ async function init(){
  el('mode').add(new Option('Standschrank','sgk'));
  el('mode').onchange=()=>{if(el('mode').value==='sgk')showBoard();else {const was=boardOnly;visibility(presets[el('mode').selectedIndex]);if(was)fit()}};
  if(id==='technik'||/^uv[0-9]*$/.test(id))showBoard();
- installation(scene,id,draw,(pos,title,entry)=>{
+ installation(scene,id,draw,(pos,title,entry,rail)=>{
   activate('');electro.close();visibility(entry?.source==='G-002'?[0,3,5,6,7,8,10,11]:[0,5,6,7,8,10,11]);el('cut').value=6;height();
-  controls.target.copy(pos);camera.position.copy(pos).add(entry?.page?new T.Vector3(0,.64,.04):new T.Vector3(.66,-1.24,pos.z<1.65?1.05:-.68));controls.update();msg.textContent=title;draw()
+  controls.target.copy(pos);camera.position.copy(pos).add(rail?new T.Vector3(.17,-.82,-.42).applyAxisAngle(new T.Vector3(0,0,1),rail.angle):entry?.page?new T.Vector3(0,.64,.04):new T.Vector3(.66,-1.24,pos.z<1.65?1.05:-.68));controls.update();msg.textContent=title;draw()
  },meshes,cut);
  modelTarget(id,scene,camera,controls,()=>{
   activate('');electro.close();visibility([5,7,8,10,11,13]);el('cut').value=6;height()

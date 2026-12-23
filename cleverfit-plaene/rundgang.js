@@ -82,9 +82,10 @@ function readSurface(e){
  if(measureOn)e.stopImmediatePropagation();
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
  const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),cam);
+ if(!measureOn&&scene.userData.pickDose?.(ray)){e.stopImmediatePropagation();return}
  // Three.js also raycasts hidden descendants. Only pass visible surfaces.
  const surfaces=[];
- scene.traverseVisible(o=>{if(o.isMesh&&o.parent!==marks&&!o.userData.decor)surfaces.push(o)});
+ scene.traverseVisible(o=>{if(o.isMesh&&!o.userData.floorBox&&o.parent!==marks&&!o.userData.decor)surfaces.push(o)});
  const hits=ray.intersectObjects(surfaces,false);
  const hit=hits.find(({object:o,point:p})=>!o.userData.decor&&!(o.userData.bim&&(shaft(p)||p.x>51.52&&p.y>5.8&&p.y<42.8))&&!(o.userData.bim&&p.z>.1&&p.z<(p.y<2.4?2.64:p.x>51?2.78:2.15)&&maskPixels[4*(Math.floor(p.y*24)*1296+Math.floor(p.x*24))]>127));
  if(!measureOn){
@@ -415,7 +416,7 @@ function loop(now){
  cam.lookAt(cam.position.x+s*Math.cos(pitch),cam.position.y+c*Math.cos(pitch),cam.position.z+Math.sin(pitch));
  $('openUV').hidden=!(x>33.8&&x<37.7&&y>19.65&&y<21.92);
  if($('place').value.startsWith('D')){if(Math.hypot(x-detailX,y-detailY)>1.8){detailNav.reset();electro.close();$('place').value=''}}else if($('place').value!==''&&Math.hypot(x-locations[$('place').value][1],y-locations[$('place').value][2])>1.8)$('place').value='';
- nearestDoor();desk?.preview(gl);reflectScene?.(gl,cam);gl.render(scene,cam);projectMarkers();electro?.paint();drawMap()
+ nearestDoor();desk?.preview(gl);reflectScene?.(gl,cam);scene.userData.layoutTags?.(cam,gl.domElement.clientHeight);scene.userData.layoutAudio?.(cam);gl.render(scene,cam);projectMarkers();electro?.paint();drawMap()
 }
 async function read(file){
  const r=await fetch(file+'.bin');if(!r.ok)throw Error(file);
@@ -705,7 +706,7 @@ async function init(){
    viewDetector({pos,normal:d.normal??d.face?.[3],btn:{title:d.id+' · '+d.title}});
    detailX=x;detailY=y;inspectZ=pos.z+.035;pitch=Math.atan2(-.035,Math.hypot(pos.x-x,pos.y-y));dirty=true
  }});
- desk=reception({speakers:[...audioInfo.points,...courseInfo.points],pose:()=>[x,y,inspectZ||.07+Number($('eye').value),yaw],turnView:()=>{
+ desk=reception({speakers:audioInfo.points,pose:()=>[x,y,inspectZ||.07+Number($('eye').value),yaw],turnView:()=>{
   stop();electro.close();$('panel').hidden=true;if(measureOn)setMeasure(false);
   if(jump(30.98,6.178,Math.PI/2)){pitch=-.54;$('place').value=''}
  },gateView:()=>{
@@ -752,8 +753,8 @@ async function init(){
   stop();badges.close();electro.close();if(measureOn)setMeasure(false);inspectZ=0;
   viewDetector({pos,normal,btn:{title}})
  }});
- installation(scene,back,()=>dirty=true,(pos,title)=>{
-  stop();badges.close();electro.close();if(measureOn)setMeasure(false);inspectZ=0;viewDetector({pos,btn:{title}})
+ installation(scene,back,()=>dirty=true,(pos,title,entry,rail)=>{
+  stop();badges.close();electro.close();if(measureOn)setMeasure(false);inspectZ=0;viewDetector({pos,normal:rail?rail.angle*2/Math.PI:undefined,btn:{title}})
  });
  if(back==='light')$('lamps').click();if(back==='bma'){spawn(tourStart);bma.show()}
  if(back==='linien'){spawn(tourStart);bma.routes()}

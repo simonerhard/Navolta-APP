@@ -16,6 +16,7 @@ function point(x,y,zoom){
 }
 function showLamp(id){lamps.value=id;const a=lightXYZ();if(a){pick.value=feedPick.value='';point(a.x,a.y)}else{pointer.hidden=true;$('fit').click()}}
 window.showLightPoint=id=>{openPlan('light');showLamp(id)};
+window.clearPlanLamp=()=>lamps.value="";window.selectPlanLamp=showLamp;
 lamps.onchange=()=>showLamp(lamps.value);
 for(const s of [pick,feedPick])s.addEventListener('change',()=>lamps.value='');
 window.planPair=k=>{
