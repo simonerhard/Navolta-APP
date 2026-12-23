@@ -1,7 +1,54 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const view=$('view'),plan=$('plan'),pins=$('pins'),sheet=$('sheet'),side=$('side'),guide=$('guide');
-const names={map:'Schnittübersicht',power:'Apparateplan',light:'Beleuchtung',uv:'Elektroschema',fwlp:'FWLP · Erdgeschoss',situation:'Brandschutz · Situation',bsp:'Brandschutz · Erdgeschoss'};
+const names={map:'Schnittübersicht',ist:'400 · Starkstrom',isw:'500 · Schwachstrom',iba:'300 · Brandmeldeanlage',power:'Apparateplan',light:'Beleuchtung',uv:'Elektroschema',fwlp:'FWLP · Erdgeschoss',situation:'Brandschutz · Situation',bsp:'Brandschutz · Erdgeschoss'};
+const instKeys=['ist','isw','iba'],pick=document.createElement('select'),cross=document.createElement('select');
+const cables=[[1484, 3148, "47F7 · 5 × 2,5 mm²"], [2500, 3916, "48F3 · 5 × 2,5 mm²"], [6348, 4054, "45F1 · 3 × 2,5 mm²"], [6551, 4054, "45F5 · 3 × 2,5 mm²"], [7633, 4090, "46F3 · 5 × 2,5 mm²"], [6164, 4419, "40F1 · 5 × 4 mm²"], [6721, 4499, "XXFX offen · 5 × 2,5 mm²"], [3282, 5278, "48F1 · 5 × 2,5 mm²"], [8100, 5460, "46F5 · 3 × 2,5 mm²"], [7619, 5755, "46F1 · 5 × 2,5 mm²"], [7260, 5851, "ab AD5 · 3 × 2,5 mm²"], [2724, 4482, "44F3 · 3 × 2,5 mm²"], [6356, 6110, "40F3 · 5 × 6 mm²"], [6505, 3402, "51F5 · 3 × 2,5 mm²"], [6837, 3571, "53F1 · 7 × 2,5 mm²"], [6177, 6155, "150X7 · 5 × 1,5 mm²"], [5879, 6276, "42F7 · 3 × 2,5 mm²"]];
+const feedPick=document.createElement('select');feedPick.style.maxWidth='155px';feedPick.setAttribute('aria-label','Weitere Leitungsangaben');
+feedPick.add(new Option('Weitere Leitungen',''));cables.forEach(([x,y,c],i)=>feedPick.add(new Option(c,i+1)));feedPick.onchange=()=>{if(feedPick.value){pick.value='';centrePoint(...cables[feedPick.value-1])}};
+const sheetData=window.cfPlanData;
+pick.setAttribute('aria-label','Betriebsmittel suchen');cross.setAttribute('aria-label','Verknüpfte Unterlagen');
+pick.style.maxWidth='min(290px,62vw)';cross.style.maxWidth='165px';
+$('tour').after(pick,feedPick,cross);
+const sharp=document.createElement('div'),pointer=document.createElement('span');
+sharp.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';
+pointer.style.cssText='position:absolute;width:38px;height:38px;border:3px solid #00628e;box-shadow:0 0 0 3px white,0 0 0 6px #009b8d;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:5';
+$('sheet').after(sharp,pointer);
+function installBar(k){
+ const active=instKeys.includes(k);
+ sharp.replaceChildren();pointer.hidden=true;feedPick.hidden=k!=='ist';feedPick.value='';pick.hidden=!active;pick.replaceChildren();cross.replaceChildren(new Option('Verknüpfungen',''));
+ if(active){
+  $('flag').textContent=' · Verbindlich · Druck 22.12.2026';
+  $('wayOriginal').download=names[k]+'.pdf';
+  pick.add(new Option('Standorte · '+sheetData.filter(d=>d[0]===k).length,''));
+  sheetData.forEach(([p,x,y,t,n,f,w],i)=>{if(p===k)pick.add(new Option('P'+(i+1)+' · '+n+' · '+f+' · '+w,i+1))})
+ }
+ for(const a of [...instKeys,'map','power','light','uv','fwlp','bsp'])if(a!==k)cross.add(new Option(names[a],a));
+ cross.add(new Option('Allgemeine Unterlagen','docs'))
+}
+cross.onchange=()=>{const a=cross.value;cross.value='';if(a==='docs')$('docsOpen').click();else openPlan(a)};
+function centrePoint(x,y){
+ cx=x/12600;cy=y/7874;pointer.style.left=cx*100+'%';pointer.style.top=cy*100+'%';pointer.hidden=false;z=Math.max(12,Math.min(27,15000/view.clientWidth));draw()
+}
+pick.onchange=()=>{feedPick.value='';if(!pick.value){pointer.hidden=true;z=1;cx=cy=.5;draw();return}const [,x,y]=sheetData[+pick.value-1];centrePoint(x,y)};
+function detailTiles(){
+ pointer.style.display=routes[key]?.active?'none':'';
+ if(!instKeys.includes(key)||w<4500){if(sharp.childElementCount)sharp.replaceChildren();return}
+ for(let i=0;i<12;i++){
+  const X=i%4/4,Y=Math.floor(i/4)*2625/7874,rx=view.clientWidth/w/2,ry=view.clientHeight/h/2;
+  let el=sharp.querySelector('[data-tile="'+i+'"]');
+  if(X>cx+rx||X+.25<cx-rx||Y>cy+ry||Y+.334<cy-ry){el?.remove();continue}
+  if(!el){el=new Image();el.dataset.tile=i;el.src=key+i+'.webp';el.style.cssText='position:absolute;left:'+X*100+'%;top:'+Y*100+'%;width:25%;height:'+262500/7874+'%;max-width:none';sharp.append(el)}
+ }
+}
+function projectPoint(x,y){if(Number.isFinite(x+y))centrePoint(901+157.5*x,7652-157.5*y)}
+window.addEventListener('message',e=>{
+ if(e.origin!==location.origin||e.source!==modelFrame.contentWindow||!instKeys.includes(e.data?.cfInstall))return;
+ modelBox.close();openPlan(e.data.cfInstall);
+ if(e.data.point){pick.value=e.data.point;pick.onchange()}else projectPoint(e.data.x,e.data.y)
+});
+window.addEventListener('load',()=>{const xy=new URLSearchParams(location.search).get('xy');if(xy&&instKeys.includes(key))projectPoint(...xy.split(',').map(Number))});
+
 let uvPage=1;
 schemaPages.forEach((s,i)=>$('chooseUV').add(new Option('Blatt '+s,i+1)));
 function setUV(n){
@@ -17,6 +64,7 @@ const clamp=(a,l,r)=>Math.min(r,Math.max(l,a));
 for(let i=1;i<=48;i++)names['S'+i]='S'+i;
 for(const [k,label] of Object.entries(names)){
  let b=document.createElement('button');b.textContent=label;b.dataset.k=k;
+ if(instKeys.includes(k)){let sub=document.createElement('small');sub.textContent='Verbindlich · 1:100 · 22.12.2026';b.style.borderLeft='4px solid #009982';b.append(sub)}
  if(k==='situation'||k==='bsp'){const sub=document.createElement('small');sub.textContent=(k==='bsp'?'Blatt 02 · 1:200':'Blatt 01 · 1:750')+' · 14.12.2026';b.append(sub)}
  if(k==='uv'||k==='fwlp'){
   const sub=document.createElement('small');
@@ -29,13 +77,13 @@ $('search').oninput=e=>{let q=e.target.value.trim().toUpperCase().replace(/^S/,'
 $('search').onkeydown=e=>{if(e.key==='Enter')$('grid').querySelector('button:not([hidden])')?.click()};
 function draw(){
  if(!key)return;
- let W=view.clientWidth,H=view.clientHeight,r=key==='uv'?1214.22/865.56:['fwlp','bsp','situation'].includes(key)?1191/842:key==='map'?8859/7677:key.startsWith('S')?4962/3509:10631/5906;
+ let W=view.clientWidth,H=view.clientHeight,r=instKeys.includes(key)?12600/7874:key==='uv'?1214.22/865.56:['fwlp','bsp','situation'].includes(key)?1191/842:key==='map'?8859/7677:key.startsWith('S')?4962/3509:10631/5906;
  w=Math.min(W,H*r)*z;h=w/r;
  let a=Math.min(.5,W/(2*w)),b=Math.min(.5,H/(2*h));
  cx=clamp(cx,a,1-a);cy=clamp(cy,b,1-b);
  Object.assign(plan.style,{width:w+'px',height:h+'px',left:(W/2-cx*w)+'px',top:(H/2-cy*h)+'px'});
  $('level').textContent=Math.round(z*100)+'%';
- drawRoute();window.audioLayer?.();
+ drawRoute();detailTiles();window.audioLayer?.();
  if(window.drawLights)window.drawLights();
  if(key==='map'){
  let size=clamp(w/77,8,37);
@@ -57,7 +105,7 @@ function openPlan(k,record=true){
  $('lightList').hidden=k!=='light';
  $('flag').textContent=k==='S17'?' · Änderung 14.12.2026':detail||map?'':' · Vorabzug';
  $('pdf').href=k+'.pdf';$('back').hidden=map;$('toggle').hidden=!map;
- prepareRoute(k);
+ prepareRoute(k);installBar(k);
  $('sheetbar').hidden=k!=='uv';$('sgkHint').hidden=k!=='uv';
  if(k==='uv'){
   $('chooseUV').value=uvPage;$('num').textContent=uvPage+' / 37';
@@ -79,7 +127,7 @@ function openPlan(k,record=true){
  sheet.src=(k==='uv'?'uv'+uvPage:k)+'.webp';draw()
 }
 window.onpopstate=()=>openPlan(names[location.hash.slice(1)]?location.hash.slice(1):'map',false);
-window.onpopstate();new ResizeObserver(draw).observe(view);
+window.onpopstate();const initialPoint=new URLSearchParams(location.search).get('punkt');if(initialPoint&&instKeys.includes(key)){pick.value=initialPoint;if(pick.value)pick.onchange()}new ResizeObserver(draw).observe(view);
 function zoom(f,x=0,y=0){let t=clamp(z*f,1,32);cx+=x/w*(1-z/t);cy+=y/h*(1-z/t);z=t;draw()}
 view.onwheel=e=>{e.preventDefault();let r=view.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0017),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)};
 let origin,moved;

@@ -83,6 +83,9 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   stationMode(d.station||0);selected=d;info.replaceChildren();box.scrollTop=0;
   const add=(tag,text,href)=>{const a=document.createElement(tag);a.textContent=text;if(href){a.href=href;a.target='_blank';a.rel='noopener'}info.append(a);return a};
   add('h3',(d.pos?'Pos. '+d.pos:d.id)+' · '+d.title);add('strong',d.room);
+  const planKey=['BM','HFM','FW','SG'].includes(d.k)||d.title==='Türindikator'?'iba':d.k==='RJ'?'isw':'ist';
+  add('button','Installationsplan '+({iba:'300',ist:'400',isw:'500'})[planKey]+' · Position prüfen').onclick=()=>{const xy=d.xyz||d.xy;if(!xy)return window.open(planKey+'.pdf','_blank');const dest={cfInstall:planKey,x:xy[0],y:xy[1]};if(parent!==window)parent.postMessage(dest,location.origin);else window.open('./?xy='+xy.slice(0,2).join(',')+'#'+planKey,'_blank')};
+  
   if(alarmAction&&(['BM','HFM','FW','SG'].includes(d.k)||d.title==='Türindikator'))add('button','BMA · Simulation öffnen').onclick=()=>alarmAction(d);
   if(simulation&&d.f&&simulation()?.feedback(d.f)){
    const v=add('button','');v.append('SPS · Freigabe im Modell ');

@@ -1,3 +1,4 @@
+import {installation} from './installation.js';
 import {alarm} from './bma.js';
 let bma;
 import {studio,planter} from './studio.js';
@@ -88,6 +89,7 @@ function readSurface(e){
  const hit=hits.find(({object:o,point:p})=>!o.userData.decor&&!(o.userData.bim&&(shaft(p)||p.x>51.52&&p.y>5.8&&p.y<42.8))&&!(o.userData.bim&&p.z>.1&&p.z<(p.y<2.4?2.64:p.x>51?2.78:2.15)&&maskPixels[4*(Math.floor(p.y*24)*1296+Math.floor(p.x*24))]>127));
  if(!measureOn){
    if(!hit)return;
+   if(hit.object.userData.planInfo){e.stopImmediatePropagation();hit.object.userData.planInfo();return}
    const u=hit.object.userData;
    if(liftControl?.(u)){e.stopImmediatePropagation();return}
    if(bma?.hit(u,u.appliance??u.elIndex?.[hit.face?.a],hit.point)){e.stopImmediatePropagation();return}
@@ -107,7 +109,7 @@ function readSurface(e){
    else if(u.elIndex&&electro.pick(u.elIndex[hit.face.a]))e.stopImmediatePropagation();
    return
  }
- if(hit){const u=hit.object.userData,i=u.elIndex?.[hit.face.a];dim.pick(hit,u.g,i,u.turf?u.turf:u.snack?'Selecta · Snackautomat':labels[u.g]?.[i])}else say('Bitte eine Modellfläche antippen')
+ if(hit){const u=hit.object.userData,i=u.elIndex?.[hit.face.a];dim.pick(hit,u.g,i,u.planName?u.planName:u.turf?u.turf:u.snack?'Selecta · Snackautomat':labels[u.g]?.[i])}else say('Bitte eine Modellfläche antippen')
 }
 function projectMarkers(){
  if(!markersOn)return;
@@ -750,6 +752,9 @@ async function init(){
   stop();badges.close();electro.close();if(measureOn)setMeasure(false);inspectZ=0;
   viewDetector({pos,normal,btn:{title}})
  }});
+ installation(scene,back,()=>dirty=true,(pos,title)=>{
+  stop();badges.close();electro.close();if(measureOn)setMeasure(false);inspectZ=0;viewDetector({pos,btn:{title}})
+ });
  if(back==='bma'){spawn(tourStart);bma.show()}
  if(back==='linien'){spawn(tourStart);bma.routes()}
  if(back==='brandmelder')viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();

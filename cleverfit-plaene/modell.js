@@ -1,3 +1,4 @@
+import {installation} from './installation.js';
 import {vorraum,shaft} from './vorraum.js';let liftControl;
 import {modelTarget} from './alarmziel.js';
 import {items as fireDevices} from './elektropunkte.js';
@@ -108,6 +109,8 @@ function tap(e){
  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
  const hits=ray.intersectObjects(boardOnly?boardGroup.children:meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant&&!(h.object.userData.existing&&(shaft(h.point)||h.point.x>51.52&&h.point.y>5.8&&h.point.y<42.8)));const hit=hits.find(h=>h.object.isSprite)||hits[0];
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
+ if(measure&&hit.object.userData.planName){dim.pick(hit,8,-1,hit.object.userData.planName);return}
+ if(!measure&&hit.object.userData.planInfo){hit.object.userData.planInfo();return}
  if(!measure&&liftControl?.(hit.object.userData))return;
  if(!measure&&hit.object.userData.alarm?.id!=='HFM697'&&hit.object.userData.alarm){location.href='rundgang.html#'+(hit.point.y>30?'treppe3':hit.point.x<0?'treppe5':'treppe11');return}
  if(!measure&&hit.object.userData.horn){location.href='rundgang.html#horn';return}
@@ -231,6 +234,10 @@ async function init(){
  el('mode').add(new Option('Standschrank','sgk'));
  el('mode').onchange=()=>{if(el('mode').value==='sgk')showBoard();else {const was=boardOnly;visibility(presets[el('mode').selectedIndex]);if(was)fit()}};
  if(id==='technik'||/^uv[0-9]*$/.test(id))showBoard();
+ installation(scene,id,draw,(pos,title)=>{
+  activate('');electro.close();visibility([0,5,7,8,10,11]);el('cut').value=6;height();
+  controls.target.copy(pos);camera.position.copy(pos).add(new T.Vector3(.66,-1.24,-.68));controls.update();msg.textContent=title;draw()
+ },meshes,cut);
  modelTarget(id,scene,camera,controls,()=>{
   activate('');electro.close();visibility([5,7,8,10,11,13]);el('cut').value=6;height()
  },draw);

@@ -18,6 +18,7 @@
  <button data-mode="modell">Kursraum in 3D</button> <button data-mode="rundgang">Zum Rundgang</button> <button data-mode="modell" data-room="training">Trainingsfläche 3D</button> <button data-mode="rundgang" data-room="cardio">Cardio · Rundgang</button></div><section></section>`;
  document.body.append(d);
  const files=[
+ ['Verbindliche Installationspläne · 1:100 · Druck 22.12.2026',instKeys.map(k=>[k,names[k]])],
  ["Elektroplanung · Vorabzüge vom 21.12.2026", [["technik/CleverFit_Basel_IA_125A_Rev02", "Installationsanzeige (IA) · Leistungsberechnung 3 × 125 A · Rev. 02"], ["technik/CleverFit_Basel_TAG_125A_Rev02", "Technisches Anschlussgesuch (TAG) · Prüfliste 125 A · Rev. 02"], ["technik/CleverFit_Basel_Siemens_LOGO_Vorabzug", "Siemens LOGO! · Steuerung und Funktionsprüfung · A3"]]],
  ['Kursraum und Audio',[['Kursraum_Montageskizze','Kursraum · Montageskizze'],['LS-Standorte','Lautsprecherstandorte Basel'],['Audio-Referenz-Fribourg','Prinzipschema Fribourg · Referenz']]],
  ['Pläne und Listen',[['map','Schnittübersicht'],['power','Apparateplan'],['light','Beleuchtungsplan'],['stueckliste','Stückliste Beleuchtung'],['uv','Elektroschema +SS.22.1 · 20.12.2026'],['fwlp','FWLP Erdgeschoss'],['bsp','Brandschutz · Situation und Erdgeschoss']]],
@@ -35,6 +36,7 @@
    for(const [file,name] of result){
     const row=document.createElement('div');row.className='dr';
     row.innerHTML='<b>'+name+'</b><a href="'+file+'.pdf" target="_blank" rel="noopener">Öffnen</a><a download href="'+file+'.pdf">Herunterladen</a>';
+    if(instKeys.includes(file)){const go=document.createElement('button');go.textContent='Im Plan messen';go.onclick=()=>{d.close();openPlan(file);if(!routes[file].active)wayEl('wayStart').click()};row.append(go);row.querySelector('[download]').download=names[file]+'.pdf'}
     for(const a of row.querySelectorAll('a'))a.setAttribute('aria-label',name+' '+a.textContent);
     out.append(row)
    }

@@ -3,7 +3,7 @@ const routes={
  fwlp:{width:1191*25.4/72*.2,height:842*25.4/72*.2,points:[],active:false},
  power:{width:90,height:50,points:[],active:false}
 };
-for(const [k,width,height] of [['map',75,65],['light',90,50],['bsp',84,59.4],['situation',315,222.75],...Array.from({length:48},(_,i)=>['S'+(i+1),10.5,7.425])])routes[k]={width,height,points:[],active:false};
+for(const [k,width,height] of [['ist',80,50],['iba',80,50],['isw',80,50],['map',75,65],['light',90,50],['bsp',84,59.4],['situation',315,222.75],...Array.from({length:48},(_,i)=>['S'+(i+1),10.5,7.425])])routes[k]={width,height,points:[],active:false};
 const wayEl=id=>document.getElementById(id);
 const choice=wayEl('detailChoice');
 let views=[];
@@ -20,7 +20,7 @@ import('./details.js').then(m=>{views=m.details;setDetail(key)});
 function prepareRoute(k){setDetail(k);window.audioLayer?.();
  const route=routes[k];
  updateModel(k);
- wayEl('ratio').textContent=route?(layered32(k)?'':k==='fwlp'?'≈ 1:200':'1:'+({map:100,power:50,light:50,bsp:200,situation:750}[k]||25)):'';
+ wayEl('ratio').textContent=route?(layered32(k)?'':k==='fwlp'?'≈ 1:200':'1:'+({ist:100,iba:100,isw:100,map:100,power:50,light:50,bsp:200,situation:750}[k]||25)):'';
  for(const id of ['wayStart','wayOriginal','wayUndo','wayClear','distance'])wayEl(id).hidden=!route;
  wayEl('toggle').hidden=k!=='map'||!!route?.active;
  wayEl('view').classList.toggle('measuring',!!route?.active);
@@ -153,6 +153,9 @@ wayEl('cancelView').onclick=()=>box.close();
 
 const modelBox=wayEl('modelBox'),modelFrame=modelBox.querySelector('iframe');
 function intoDetail(file){
+ if(instKeys.includes(key)){
+  modelFrame.src=file+'.html?plan=1'+(pick.value?'&punkt='+pick.value:'')+'#'+key;modelBox.showModal();return true
+ }
  if(!key.startsWith('S'))return false;
  const i=choice.value||String(+key.slice(1)-1);
  modelFrame.src=file+'.html?plan=1&detail='+i+'#'+key;modelBox.showModal();return true
