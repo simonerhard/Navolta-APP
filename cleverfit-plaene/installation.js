@@ -1,3 +1,4 @@
+import {legible} from './lesefelder.js';
 import {mount,mountBox,projectionMesh} from './montage.js';
 import * as T from './three.js';
 import './planregister.js';
@@ -37,12 +38,15 @@ export function installation(scene,start,draw,focus,meshes,cut){
  <label><input id="durch" type="checkbox" checked>Auch über Geräten</label>
  <label><input id="dosen" type="checkbox">Alle 42 Dosen</label>
  <label><input id="cgFloor" type="checkbox" checked>Geräteumrisse · CAD</label>
+ <label><input id="hdText" type="checkbox" checked>Leitungstext HD · 400</label>
  <small id="lageInfo"></small><small style="font-weight:700"><span style="color:#ad302b">● P1–7, 39</span> · <span style="color:#005ba1">● P8–25, 40</span> · <span style="color:#006e55">● NLA</span> · Modellfarben</small>`;
  search.before(options);
  const choice=options.querySelector('#bodenwahl'),through=options.querySelector('#durch'),allBoxes=options.querySelector('#dosen'),status=options.querySelector('#lageInfo');
  const outlines=options.querySelector('#cgFloor'),floorToggle=document.createElement('button');
  floorToggle.id='cfFloorSwitch';floorToggle.textContent='Bodenlinien';floorToggle.setAttribute('aria-pressed','false');tab.after(floorToggle);
- through.checked=outlines.checked=true;choice.value='auto';
+ const hd=options.querySelector('#hdText');let printLayer;
+ hd.checked=through.checked=outlines.checked=true;choice.value='auto';
+ hd.onchange=()=>{if(hd.checked){projection.checked=true;if(choice.value!=='mix')choice.value='ist'}sync()};
  outlines.onchange=()=>{if(outlines.checked)projection.checked=true;sync()};
  floorToggle.onclick=()=>{
   active=true;projection.checked=!projection.checked;
@@ -152,6 +156,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
 
  scene.userData.pickDose=ray=>{
   if(!projection.checked)return false;
+  if(printLayer?.pick(ray))return true;
   const pads=[...nodes.values()].map(n=>n.pad).filter(p=>p?.visible);
   const hit=ray.intersectObjects(pads,false)[0];if(!hit)return false;
   if(!through.checked){
@@ -182,6 +187,14 @@ export function installation(scene,start,draw,focus,meshes,cut){
    obj.renderOrder=300+['ist','isw','iba'].indexOf(p)
   }
   const showPads=projection.checked&&layers.includes('ist');
+  if(showPads&&hd.checked){
+   printLayer??=legible(T,scene);
+   status.textContent+=' · Textfeld antippen zum Vergrössern';
+  }
+  if(printLayer){
+   printLayer.mesh.visible=!!(showPads&&hd.checked);
+   printLayer.mesh.material.depthTest=!through.checked
+  }
   if(showPads)for(let i=0;i<42;i++)build(i);
   for(const [i,{group,label,parts,pad,guide}] of nodes){
    const selected=current?.device&&current.point===i+1;
