@@ -36,12 +36,13 @@ export function mountBox(box,part,T,c,feed,matched){
  plate.rotation.x=Math.PI/2;plate.material.map=tex;plate.material.emissiveMap=tex;plate.material.emissive.setHex(0x666666);
 }
 export function projectionMesh(T,key,draw,status){
- const texture=new T.TextureLoader().load(key+'-lage.webp',()=>{status('');draw()},undefined,()=>status('Planbild konnte nicht geladen werden. Verbindung prüfen.'));
+ const cad=key==='geraete';
+ const texture=new T.TextureLoader().load(cad?'geraete-boden.webp':key+'-lage.webp',()=>{status('');draw()},undefined,()=>status('Planbild konnte nicht geladen werden. Verbindung prüfen.'));
  texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
  const mat=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.DoubleSide,toneMapped:false,depthTest:false});
  mat.forceSinglePass=true;
  mat.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n diffuseColor.a = min(0.94, diffuseColor.a*3.0);')};
- const floor=new T.Mesh(new T.PlaneGeometry(8500/157.5,6820/157.5),mat);
- floor.position.set((5000-901)/157.5,(7652-4090)/157.5,.092);floor.renderOrder=300;
+ const floor=new T.Mesh(cad?new T.PlaneGeometry(54,46):new T.PlaneGeometry(8500/157.5,6820/157.5),mat);
+ if(cad)floor.position.set(27,23,.096);else floor.position.set((5000-901)/157.5,(7652-4090)/157.5,.092);floor.renderOrder=300;
  floor.userData.decor=true;floor.raycast=()=>{};return floor
 }

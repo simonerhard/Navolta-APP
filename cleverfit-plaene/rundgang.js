@@ -358,7 +358,7 @@ function input(){
  pad.onpointerdown=e=>{stick=e.pointerId;pad.setPointerCapture(stick);pad.onpointermove(e)};
  pad.onpointermove=e=>{if(e.pointerId!==stick)return;const r=pad.getBoundingClientRect(),u=e.clientX-r.left-r.width/2,v=e.clientY-r.top-r.height/2,l=Math.max(36,Math.hypot(u,v));joyX=u/l;joyY=-v/l;$('knob').style.transform='translate('+joyX*36+'px,'+(-joyY*36)+'px)'};
  pad.onlostpointercapture=()=>{stick=null;joyX=joyY=0;$('knob').style.transform='none'};
- $('place').onchange=e=>{spawn(+e.target.value);e.target.blur()};
+ $('place').onchange=e=>{const at=+e.target.value;spawn(at);if(locations[at]?.[0]==='Kraftgeräte · Bodenlinien')scene.userData.showFloor?.();e.target.blur()};
  map.onclick=e=>{const r=map.getBoundingClientRect();if(jump(70*(e.clientX-r.left)/r.width-4,46-46*(e.clientY-r.top)/r.height,yaw))$('place').value=''};
  $('settings').onclick=$('done').onclick=()=>{stop();$('panel').hidden=!$('panel').hidden};
  $('eye').oninput=e=>{$('metres').textContent=Number(e.target.value).toFixed(2).replace('.',',')+' m';dirty=true};
@@ -633,6 +633,7 @@ async function init(){
   garderobed:['Lavabo · Garderobe Damen',45.54,23.24,Math.PI,-.39],
   lavaboiv:['Lavabo · barrierefrei',40.26,15.745,Math.PI/2,-.43],
   putzbecken:['Ausguss · Putzraum',42.02,18.977,Math.PI/2,-.41],
+  bodenlinien:['Kraftgeräte · Bodenlinien',43.16,37.48,Math.PI,-.53],
   spuele:['Spüle · Küche',36.53,23.52,Math.PI,-.47],
   navolta:['Navolta · Trainingsbereich',32.48,13.66,3.035,-.036],circle:['Zirkel · Trinkflaschen',24.16,15.55,2.405,-.43],dusche:['Dusche Herren · Armatur',49.163,15.15,0,-.13],duschedamen:['Dusche Damen · Armatur',49.163,19.30,Math.PI,-.13],wc:['WC Herren · Spülung',44.818,15.72,0,-.94],wcdamen:['WC Damen · Spülung',44.818,18.76,Math.PI,-.94],wciv:['WC barrierefrei · Spülung',40.88,15.72,.15,-.76]};
  const tourStart=locations.length;

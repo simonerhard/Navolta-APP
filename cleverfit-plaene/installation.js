@@ -36,10 +36,19 @@ export function installation(scene,start,draw,focus,meshes,cut){
  options.innerHTML=`<select id="bodenwahl" aria-label="Bodenplan"><option value="auto">Boden · automatisch</option><option value="ist">400 · Starkstrom</option><option value="isw">500 · Schwachstrom</option><option value="iba">300 · Brandmeldeanlage</option><option value="mix">300 + 400 + 500 zusammen</option></select>
  <label><input id="durch" type="checkbox" checked>Auch über Geräten</label>
  <label><input id="dosen" type="checkbox">Alle 42 Dosen</label>
+ <label><input id="cgFloor" type="checkbox" checked>Geräteumrisse · CAD</label>
  <small id="lageInfo"></small><small style="font-weight:700"><span style="color:#ad302b">● P1–7, 39</span> · <span style="color:#005ba1">● P8–25, 40</span> · <span style="color:#006e55">● NLA</span> · Modellfarben</small>`;
  search.before(options);
  const choice=options.querySelector('#bodenwahl'),through=options.querySelector('#durch'),allBoxes=options.querySelector('#dosen'),status=options.querySelector('#lageInfo');
- through.checked=true;choice.value='auto';
+ const outlines=options.querySelector('#cgFloor'),floorToggle=document.createElement('button');
+ floorToggle.id='cfFloorSwitch';floorToggle.textContent='Bodenlinien';floorToggle.setAttribute('aria-pressed','false');tab.after(floorToggle);
+ through.checked=outlines.checked=true;choice.value='auto';
+ outlines.onchange=()=>{if(outlines.checked)projection.checked=true;sync()};
+ floorToggle.onclick=()=>{
+  active=true;projection.checked=!projection.checked;
+  if(projection.checked&&!current?.device)only.checked=false;
+  sync();if(current)pulse()
+ };
  choice.onchange=()=>{projection.checked=true;only.checked=false;update()};
  through.onchange=()=>{projection.checked=true;update()};
  allBoxes.onchange=()=>{if(allBoxes.checked){info.checked=true;objects.checked=true;only.checked=false;for(let i=0;i<42;i++)build(i)}update()};
@@ -157,6 +166,12 @@ export function installation(scene,start,draw,focus,meshes,cut){
   const automatic=titles[k]?k:trade.value==='Audio'?'isw':trade.value==='FWLP'?'iba':'ist';
   const layers=choice.value==='mix'?['ist','isw','iba']:[choice.value==='auto'?automatic:choice.value];
   status.textContent=projection.checked?'Boden · '+layers.map(key=>titles[key]).join(' / ')+(through.checked?' · durchgehend':' · verdeckbar'):'';
+  if(outlines.checked)layers.push('geraete');
+  floorToggle.textContent=projection.checked?'Bodenlinien ✓':'Bodenlinien';
+  floorToggle.setAttribute('aria-pressed',String(projection.checked));
+  floorToggle.style.background=projection.checked?'#00766e':'';
+  scene.userData.cadActive=!!(projection.checked&&outlines.checked);
+  for(const line of scene.userData.footprints||[])line.visible=!scene.userData.cadActive&&!line.parent.getObjectByName('gymCAD')?.visible;
   if(projection.checked)for(const key of layers)if(!overlays.has(key)){
    const floor=projectionMesh(T,key,draw,msg=>{if(msg)status.textContent=msg});
    scene.add(floor);overlays.set(key,floor)
@@ -285,6 +300,8 @@ export function installation(scene,start,draw,focus,meshes,cut){
   if(found){current=found;active=true;pulse()}
   const tour=document.getElementById('tour');if(meshes&&tour)tour.href='rundgang.html'+location.search+location.hash;
  }
+ scene.userData.showFloor=()=>{active=true;projection.checked=through.checked=outlines.checked=true;only.checked=false;sync()};
+ if(start==='bodenlinien')scene.userData.showFloor();
  if(start==="suche")tab.click();
  if(direct){
   const i=Number(new URLSearchParams(location.search).get('punkt'))-1;

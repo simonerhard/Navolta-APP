@@ -196,11 +196,11 @@ async function init(){
  studio(groups[11],groups[11],cut,draw);sanitation(groups[13],cut);
  sprintLane(groups[10],cut,meshes);const gym=equipment(T,groups[3],cut);
  meshes.push(...gym.group.children);
- const footprints=groups[3].children.filter(o=>o.isLineSegments);for(const lines of footprints)lines.visible=false;gym.group.name='gymCAD';const gymButton=el('gym32');gymButton.textContent=groups[3].visible?'Geräte ✓':'Geräte';
+ const footprints=groups[3].children.filter(o=>o.isLineSegments);scene.userData.footprints=footprints;for(const lines of footprints)lines.visible=false;gym.group.name='gymCAD';const gymButton=el('gym32');gymButton.textContent=groups[3].visible?'Geräte ✓':'Geräte';
  gymButton.onclick=()=>{
   const on=!gym.group.visible||!groups[3].visible;
   if(on)groups[3].visible=boxes[3].checked=true;
-  gym.group.visible=on;for(const lines of footprints)lines.visible=!on;gymButton.textContent=on?'Geräte ✓':'Geräte';draw()
+  gym.group.visible=on;for(const lines of footprints)lines.visible=!on&&!scene.userData.cadActive;gymButton.textContent=on?'Geräte ✓':'Geräte';draw()
  };
  stations(scene,groups,meshes,cut,draw);furnish(groups[11],cut,meshes);
  reflectScene=install(scene,groups,meshes,cut);
