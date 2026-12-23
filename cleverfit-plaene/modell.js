@@ -237,7 +237,7 @@ async function init(){
  if(id==='technik'||/^uv[0-9]*$/.test(id))showBoard();
  installation(scene,id,draw,(pos,title,entry,rail)=>{
   activate('');electro.close();visibility(entry?.source==='G-002'?[0,3,5,6,7,8,10,11]:[0,5,6,7,8,10,11]);el('cut').value=6;height();
-  controls.target.copy(pos);camera.position.copy(pos).add(rail?new T.Vector3(.17,-.82,-.42).applyAxisAngle(new T.Vector3(0,0,1),rail.angle):entry?.page?new T.Vector3(0,.64,.04):new T.Vector3(.66,-1.24,pos.z<1.65?1.05:-.68));controls.update();msg.textContent=title;draw()
+  controls.target.copy(pos);camera.position.copy(pos).add(rail?new T.Vector3(.17,-.82,-.42).applyAxisAngle(new T.Vector3(0,0,1),rail.angle):entry?.page?new T.Vector3(0,.64,.04):Number.isFinite(entry?.normal)&&entry.normal!==4?new T.Vector3(0,-1.25,pos.z<1.65?.75:-.52).applyAxisAngle(new T.Vector3(0,0,1),entry.normal*Math.PI/2):new T.Vector3(.66,-1.24,pos.z<1.65?1.05:-.68));controls.update();msg.textContent=title;draw()
  },meshes,cut);
  modelTarget(id,scene,camera,controls,()=>{
   activate('');electro.close();visibility([5,7,8,10,11,13]);el('cut').value=6;height()

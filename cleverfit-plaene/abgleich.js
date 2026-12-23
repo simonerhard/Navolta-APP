@@ -86,8 +86,8 @@ function show(d,button){
  if(d.f.match(/\d+F\d/))link('Elektroschema',()=>{const num=d.f.match(/(\d+)F/)[1],i=schemaPages.findIndex(p=>p.startsWith(num+' ·'));if(i>=0)setUV(i+1);else openPlan('uv')})
 }
 function filter(){
- const term=input.value.toLowerCase().trim();
- filtered=rows.filter(d=>(!planFilter.value||d.k===planFilter.value)&&(!source.value||d.source===source.value)&&(!section.value||+section.value===d.sec)&&(!status.value||d.tag===status.value)&&[d.id,d.f,d.title,d.room,d.note,d.sec?'S'+d.sec:''].join(' ').toLowerCase().includes(term));
+ const term=input.value.toLowerCase().trim(),words=term.replace(/(\d+)\s*f\s*(\d+)/g,'$1f$2').split(/\s+/);
+ filtered=rows.filter(d=>(!planFilter.value||d.k===planFilter.value)&&(!source.value||d.source===source.value)&&(!section.value||+section.value===d.sec)&&(!status.value||d.tag===status.value)&&words.every(t=>[d.id,d.f,d.title,d.room,d.note,d.sec?'S'+d.sec:''].join(' ').toLowerCase().includes(t)));
  filtered.sort((a,b)=>Number(b.id.toLowerCase()===term)-Number(a.id.toLowerCase()===term)||Number(b.tag==='Angepasst')-Number(a.tag==='Angepasst'));
  result.textContent=filtered.length+' Einträge · '+filtered.filter(d=>d.tag==='Prüfen').length+' zu prüfen';
  list.replaceChildren();list.scrollTop=0;detail.textContent='Keine Treffer. Filter ändern.';download.disabled=!filtered.length;

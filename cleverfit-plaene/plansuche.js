@@ -1,6 +1,6 @@
-import {findAll} from './suche.js';
+import {findAll,terms} from './suche.js';
 const field=document.createElement('input'),box=document.createElement('div');
-field.type='search';field.id='planText';field.placeholder='Suchen · P11, 52F5, Küche …';
+field.type='search';field.id='planText';field.placeholder='Suchen · Steckdose 47F1, P11 …';
 field.setAttribute('aria-label','Freitextsuche in den Installationsplänen');
 field.autocomplete='off';field.enterKeyHint='search';
 field.style.cssText='width:min(219px,94vw);min-width:0;padding:8px 10px;border:1px solid #5199ae;border-radius:8px;background:white;color:#123249;font:500 14px system-ui';
@@ -16,9 +16,9 @@ const norm=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'');
 function matches(q){
  const f=findAll(q).filter(d=>!d.page&&d.xyz);
  cables.forEach(([u,v,title],i)=>{
-  if(norm(q)&&q.toLowerCase().split(/\s+/).every(w=>norm(title).includes(norm(w))))f.push({k:'ist',id:title.split(' ')[0],label:'Leitungsangabe · '+title,feed:i+1,xyz:[(u-901)/157.5,(7652-v)/157.5,0]})
+  if(norm(q)&&terms(q).every(w=>norm(title).includes(w)))f.push({k:'ist',id:title.split(' ')[0],label:'Leitungsangabe · '+title,feed:i+1,xyz:[(u-901)/157.5,(7652-v)/157.5,0]})
  });
- const score=d=>(norm(d.id)===norm(q)?0:8)+(d.k===key?0:4)+(d.device?0:d.feed?2:1);
+ const score=d=>d.feed?25:(norm(d.id)===norm(q)?0:8)+(d.k===key?0:4)+(d.device?0:d.feed?2:1);
  return f.sort((a,b)=>score(a)-score(b))
 }
 function select(d){
@@ -31,6 +31,7 @@ function select(d){
  else if(d.feed){feedPick.value=String(d.feed);feedPick.onchange()}
  else if(d.source==='Audio')window.chooseSpeaker(d.id);
  else if(d.source==='Licht')window.selectPlanLamp(d.id);
+ else if(d.uv)centrePoint(...d.uv);
  else projectPoint(d.xyz[0],d.xyz[1]);
  target=d;field.value=q;hide();field.blur();
  $('hint').textContent=d.label+(d.feed?' · 3D zeigt den Bodenpunkt':'')
@@ -56,11 +57,20 @@ function show(){
  box.append(head);
  for(const d of results){
   const b=document.createElement('button');b.type='button';b.style.cssText='display:block;width:100%;text-align:left;white-space:normal;border:0;border-bottom:1px solid #dce6ed;border-radius:0;padding:9px;font:600 13px/1.5 system-ui;color:#103753';
-  b.textContent=names[d.k].slice(0,3)+'  ·  '+d.label;b.onclick=()=>select(d);box.append(b)
+  const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;border-bottom:1px solid #dce6ed;gap:4px;padding-right:4px';
+  b.style.background='transparent';b.style.border='0';b.style.flex='1';b.style.minWidth='0';
+  b.textContent=d.label;b.onclick=()=>select(d);row.append(b);
+  for(const [name,file] of [['3D','modell'],['Rundgang','rundgang']]){
+   const jump=document.createElement('button');jump.type='button';jump.textContent=name;
+   jump.setAttribute('aria-label',name+' · '+d.label);
+   jump.style.cssText='padding:9px 6px;color:#fff;background:'+(file==='modell'?'#075774':'#006559')+';font:600 12px system-ui;border:0;border-radius:6px';
+   jump.onclick=()=>{select(d);intoDetail(file)};row.append(jump)
+  }
+  box.append(row)
  }
  mark();box.hidden=false;box.scrollTop=0;field.setAttribute('aria-expanded','true');locate()
 }
-field.oninput=()=>{if(!field.value.trim()){target=null;pick.value=feedPick.value="";window.clearSpeaker?.();window.clearPlanLamp?.();pointer.hidden=true}show()};field.onfocus=show;
+field.oninput=()=>{target=null;if(!field.value.trim()){target=null;pick.value=feedPick.value="";window.clearSpeaker?.();window.clearPlanLamp?.();pointer.hidden=true}show()};field.onfocus=show;
 field.onkeydown=e=>{
  e.stopPropagation();
  if(e.key==='Escape'){hide();field.blur();return}
@@ -74,3 +84,8 @@ document.addEventListener('focusin',e=>{if(e.target!==field&&!box.contains(e.tar
 $('waybar').addEventListener('change',e=>{if(e.target!==field)reset()});
 $('fit').addEventListener('click',reset);
 addEventListener('resize',()=>{if(!box.hidden)locate()})
+
+const initialQuery=new URLSearchParams(location.search).get('suche')?.trim().slice(0,90);
+if(initialQuery&&instKeys.includes(key)){
+ field.value=initialQuery;show();if(results.length)select(results[0])
+}

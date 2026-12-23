@@ -755,7 +755,7 @@ async function init(){
   viewDetector({pos,normal,btn:{title}})
  }});
  installation(scene,back,()=>dirty=true,(pos,title,entry,rail)=>{
-  stop();badges.close();electro.close();if(measureOn)setMeasure(false);inspectZ=0;viewDetector({pos,normal:rail?rail.angle*2/Math.PI:undefined,btn:{title}})
+  stop();badges.close();electro.close();if(measureOn)setMeasure(false);inspectZ=0;viewDetector({pos,normal:rail?rail.angle*2/Math.PI:entry?.normal,btn:{title}})
  });
  if(back==='light')$('lamps').click();if(back==='bma'){spawn(tourStart);bma.show()}
  if(back==='linien'){spawn(tourStart);bma.routes()}

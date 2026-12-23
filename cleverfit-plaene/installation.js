@@ -27,7 +27,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
  <select aria-label="Suchbereich"></select>
  <article><label><input type="checkbox" checked>Objekte</label><label><input type="checkbox" checked>Info zur Auswahl</label><label><input type="checkbox">Nur Auswahl</label></article>
  <label><input type="checkbox">Planlinien am Boden</label>
- <input type="search" placeholder="P11, 52F5, S25, Küche, RJ45 …" aria-label="Betriebsmittel suchen">
+ <input type="search" placeholder="Steckdose 47F1, P11, Küche …" aria-label="Betriebsmittel suchen">
  <small aria-live="polite" id="treffer"></small><select aria-label="Betriebsmittel"></select>
  <main></main><article><button class="primary">Zum Standort</button><button>Plan & Messen</button><a target="_blank" rel="noopener">PDF ↗</a></article>
  <small>Die P-Nummern dienen der Navigation. Positionen aus dem Rasterplan, Höhen aus dem Modell oder schematisch. Bestehende BIM- und FWLP-Objekte separat prüfen.</small>`;
@@ -298,7 +298,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
  toPlan.onclick=()=>{
   const d=current;if(!d)return;
   if(d.page||!d.xyz)return source(d);
-  const [x,y]=d.xyz,point=d.device?d.point:0;
+  const [x,y]=d.uv?[(d.uv[0]-901)/157.5,(7652-d.uv[1])/157.5]:d.xyz,point=d.device?d.point:0;
   if(d.source==='Audio'){if(parent!==window)parent.postMessage({speaker:d.id},location.origin);else location.href='./?ls='+d.id+'#isw';return}
   if(parent!==window)parent.postMessage({cfInstall:d.k,point,x,y},location.origin);
   else location.href='./?'+(point?'punkt='+point:'xy='+x+','+y)+'#'+d.k
@@ -308,14 +308,20 @@ export function installation(scene,start,draw,focus,meshes,cut){
   const aim=vec(...coords);
   const ring=new T.Mesh(new T.TorusGeometry(.21,.009,8,40),new T.MeshBasicMaterial({color:0x00cbe1}));
   ring.userData.decor=true;ring.position.copy(aim);ring.raycast=()=>{};scene.add(ring);setTimeout(()=>{scene.remove(ring);ring.geometry.dispose();ring.material.dispose();draw()},7500);
-  focus(aim,label);
+
   const found=findAll(label).find(d=>d.id===label&&d.xyz&&Math.hypot(d.xyz[0]-aim.x,d.xyz[1]-aim.y)<.1);
+  focus(aim,found?.label||label,found);
   if(found){current=found;active=true;pulse()}
   const tour=document.getElementById('tour');if(meshes&&tour)tour.href='rundgang.html'+location.search+location.hash;
  }
  scene.userData.showFloor=()=>{active=true;projection.checked=through.checked=outlines.checked=true;only.checked=false;sync()};
  if(start==='bodenlinien')scene.userData.showFloor();
- if(start==="suche")tab.click();
+ list.onchange=()=>{if(current?.xyz)go.click()};
+ if(start==='suche'){
+  tab.click();
+  const term=query.get('suche')?.trim().slice(0,90);
+  if(term){search.value=term;trade.value='all';filter();if(current?.xyz)go.click()}
+ }
  if(direct){
   const i=Number(new URLSearchParams(location.search).get('punkt'))-1;
   if(data[i]?.[0]===start){select(i);go.click()}else {panel.hidden=false;filter()}

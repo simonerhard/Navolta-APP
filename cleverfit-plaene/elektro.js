@@ -1,3 +1,4 @@
+import {terms} from './suche.js';
 import {stationMode} from './getraenke.js';
 import {kitchenView} from './ausbau.js';
 import {items as allItems} from './elektropunkte.js';
@@ -46,11 +47,12 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
  function refresh(){
   opts.value=cat;
   const q=search.value.trim().toLowerCase().replace(/^[-−]/,"");
-  list=items.filter(d=>(!walk||d.k!=="PIR"||cat==="PIR")&&(cat==='ALL'||cat==='CUT'&&d.section||cat==='IND'&&d.title==='Türindikator'||cat==='OPEN'&&d.mesh&&d.h==null||cat===d.k||cat==='BMA'&&['BM','SG'].includes(d.k))&&(/^s[0-9]+$/.test(q)?d.section===+q.slice(1):!q||[d.id,d.room,d.title,d.f,d.fw?.[2],...(d.f?d.f.split(' ').map(f=>groups[f]+' '+parts.find(p=>p[0]==='-'+f)?.[5]):[])].join(' ').toLowerCase().includes(q)));
+  const words=terms(q);
+  list=items.filter(d=>(!walk||d.k!=="PIR"||cat==="PIR")&&(cat==='ALL'||cat==='CUT'&&d.section||cat==='IND'&&d.title==='Türindikator'||cat==='OPEN'&&d.mesh&&d.h==null||cat===d.k||cat==='BMA'&&['BM','SG'].includes(d.k))&&(/^s[0-9]+$/.test(q)?d.section===+q.slice(1):!q||words.every(t=>terms([d.id,d.room,d.title,d.f,d.fw?.[2],...(d.f?d.f.split(' ').map(f=>groups[f]+' '+parts.find(p=>p[0]==='-'+f)?.[5]):[])].join(' ')).join(' ').includes(t))));
   const set=new Set(list);shown=pins.filter(o=>set.has(o.d));
   for(const o of pins)o.btn.hidden=true;
   sel.replaceChildren(new Option(list.length+' Punkte · Auswählen',''));
-  list.forEach(d=>sel.add(new Option((d.section?"S"+d.section+" · ":"")+d.id+' · '+d.room+' · '+d.title,d.id)));
+  list.forEach(d=>sel.add(new Option((d.section?"S"+d.section+" · ":"")+d.id+' · '+d.room+' · '+d.title+(d.f?' · '+d.f:''),d.id)));
   sel.value=selected&&set.has(selected)?selected.id:'';
   if(!selected&&q==='s47')info.innerHTML='<p>S47 · Kursraum. Grünes Symbol auf 3800 mm, horizontal 4500 mm ab Bezugskante. Gerätetyp und Zuordnung im Modell offen.</p><a href="S47.pdf" target="_blank" rel="noopener">S47 · Original öffnen</a>';
   else if(!selected)info.innerHTML='<p>Markierung antippen oder Bauteil auswählen. Die Trainingsgeräte folgen G-002 mit Anpassungen an die Raumgeometrie. Die Kennungen dienen der Navigation. Markierungen sind durch Wände sichtbar.</p><p>BIM zeigt modellierte Bauteile. FWLP zeigt separate Siemens-Plansymbole mit angenäherter Lage und ohne Höhenangaben. Überlappende Punkte sind über die Liste einzeln erreichbar.</p>';
@@ -60,6 +62,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   if(!walk)focus(null);if(selected?.section===30)kitchenView(false);selected=null;cat=opts.value;refresh()
  }
  opts.onchange=()=>{search.value='';change()};search.oninput=()=>{if(/^s[0-9]+$/i.test(search.value.trim()))opts.value="CUT";change()};
+ search.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&list.length){e.preventDefault();sel.value=list[0].id;sel.onchange()}};
  sel.onchange=()=>{const d=list.find(i=>i.id===sel.value);if(d){details(d);locate(d)}};
  function locate(d){
   if(!d.xyz)return;
