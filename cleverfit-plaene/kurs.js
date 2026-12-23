@@ -27,28 +27,6 @@ export function course({scene,original,meshes,cut,groups,move,draw,stop}){
  for(let i=-6;i<=6;i++)box(10.798,17.63+i*.026,3.715,.005,.009,.073,black);
  for(const [x,r,col] of [[11.21,.073,black],[11.227,.055,0x175378],[11.244,.032,0x80dafd]])cyl(x,17.63,3.7,r,.032,col).rotation.z=Math.PI/2;
  const speakers=[];
- function speaker(x,y,z,sub=false){
-  speakers.push({id:'KR'+(speakers.length+1),x,y,z,t:sub?1:0});
-  const body=box(x,y,z,sub?.59:.41,sub?.66:.4,sub?.64:.72,black);
-  body.rotation.order='ZYX';body.rotation.z=Math.atan2(17.63-y,6-x);body.rotation.y=.17;
-  const front=sub?.30:.212;
-  function attach(m){courseParent.remove(m);body.add(m)}
-  attach(box(front,0,0,.02,sub?.62:.37,sub?.6:.68,0x313c46));
-  for(const [h,r] of sub?[[0,.25]]:[[-.11,.156],[.19,.075]]){
-   const cone=cyl(front+.018,0,h,r,.022,0x10171d);cone.rotation.z=Math.PI/2;attach(cone);
-   const dome=cyl(front+.035,0,h,r*.4,.018,0x404953);dome.rotation.z=Math.PI/2;attach(dome)
-  }
-  attach(box(front+.02,0,-.286,.018,.05,.02,0xe8b338));
-  for(const sign of [-1,1]){
-   const a=body.localToWorld(new T.Vector3(0,sign*.14,sub?.3:.35));
-   cyl(a.x,a.y,(a.z+4.05)/2,.008,4.05-a.z,steel);cyl(a.x,a.y,4.03,.038,.04,black)
-  }
- }
- for(const y of [14.23,21.04]){
-  speaker(11.25,y,3.32);
-  speaker(1.681+(y-13.707)*.2194,y,3.32)
- }
- speaker(2.54,17.63,3.36,true);
  // Schienenachsen aus den BIM-Geometrien. Befestigungspunkte sind schematisch.
  const pendants=[];
  for(const [r,h,offset,col] of [[.009,0,0,0x495561],[.028,.045,0,0x182737],[.036,.032,1,0x485567]]){
@@ -69,7 +47,7 @@ export function course({scene,original,meshes,cut,groups,move,draw,stop}){
  <label><input type="checkbox" checked id="useSketch"> Skizze anzeigen · aus für BIM-Original</label>
  <label><input type="checkbox" checked id="useWire"> Lichtseile im Studio anzeigen</label>
  <p>Leinwand 323 × 202 cm, Oberkante 70 cm unter der Decke. Beamer 55 cm vor der Fläche, Oberkante 25 cm unter der Decke.</p>
- <p>Vier leicht geneigte Lautsprecher, je 50 cm zur Seite und zur Projektionsfläche bzw. Rückwand. Subwoofer hinten mittig. Die schräge Rückwand, Gerätehöhen und Befestigungen sind angenähert.</p>
+ <p>Audio gemäss Plan 500 · LS30–LS34. Über «Lautsprecher» einblenden. Höhen und Befestigungen sind angenähert.</p>
  <p>Die Lichtseile folgen den Stromschienen. 331 Seilabhänger gemäss Stückliste. Pro geradem Lauf liegen die äusseren Seile je 20 cm vom Ende entfernt. Dazwischen sind die Abstände gleich. Die Aufteilung bei Verzweigungen sowie Seillängen und Stärken sind schematisch. Das BIM zeigt abweichende Gerätepositionen und eine Leinwand von 320 × 200 cm.</p>
  <a href="Kursraum_Montageskizze.pdf" target="_blank" rel="noopener">Skizze öffnen</a><a href="Kursraum_Montageskizze.pdf" download>PDF herunterladen</a>`;
  document.body.append(dlg);

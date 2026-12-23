@@ -82,8 +82,8 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
  function details(d){
   stationMode(d.station||0);selected=d;info.replaceChildren();box.scrollTop=0;
   const add=(tag,text,href)=>{const a=document.createElement(tag);a.textContent=text;if(href){a.href=href;a.target='_blank';a.rel='noopener'}info.append(a);return a};
-  add('h3',(d.pos?'Pos. '+d.pos:d.id)+' · '+d.title);add('strong',d.room);
-  const planKey=['BM','HFM','FW','SG'].includes(d.k)||d.title==='Türindikator'?'iba':d.k==='RJ'?'isw':'ist';
+  add('h3',(d.pos?'Pos. '+d.pos:d.id)+' · '+d.title);add('strong',d.room);if(d.revision)add('p',d.revision);if(d.title.includes('Altpunkt'))add('p',d.note);
+  const planKey=['BM','HFM','FW','SG'].includes(d.k)||d.title==='Türindikator'?'iba':d.k==='RJ'||/HDMI|WLAN|Badge|Rack|Multimedia|Türbedienung|Notöffnung/.test(d.title)?'isw':'ist';
   add('button','Installationsplan '+({iba:'300',ist:'400',isw:'500'})[planKey]+' · Position prüfen').onclick=()=>{const xy=d.xyz||d.xy;if(!xy)return window.open(planKey+'.pdf','_blank');const dest={cfInstall:planKey,x:xy[0],y:xy[1]};if(parent!==window)parent.postMessage(dest,location.origin);else window.open('./?xy='+xy.slice(0,2).join(',')+'#'+planKey,'_blank')};
   
   if(alarmAction&&(['BM','HFM','FW','SG'].includes(d.k)||d.title==='Türindikator'))add('button','BMA · Simulation öffnen').onclick=()=>alarmAction(d);
@@ -134,7 +134,7 @@ export function electrical({scene,canvas,cam,walk,draw,focus,measuring,stop,limi
   }else add('p',d.note||'Sicherungsgruppe offen · keine eindeutige Zuordnung im Modell.');
   if(!d.fw){add('a','Apparateplan · Vorabzug','power.pdf');add('a','Verteilung +SS.22.1','uv.pdf#page=11')}
   if(d.k==='DEV'||d.title.includes('FLF')){
-   const near=items.filter(p=>['RJ','SD'].includes(p.k)&&p!==d).map(p=>[p,Math.hypot(p.xyz[0]-d.xy[0],p.xyz[1]-d.xy[1])]).filter(([p,r])=>r<2.6&&p.xyz[2]<.2).sort((a,b)=>a[1]-b[1]);
+   const near=items.filter(p=>['RJ','SD'].includes(p.k)&&p!==d).map(p=>[p,Math.hypot(p.xyz[0]-d.xyz[0],p.xyz[1]-d.xyz[1])]).filter(([p,r])=>r<2.6&&p.xyz[2]<.2).sort((a,b)=>a[1]-b[1]);
    if(!near.length)add('p','Kein modellierter Bodenanschluss innerhalb von 2,60 m.');if(near.length){add('p','Bodenanschlüsse in der Nähe · Verbindung offen');for(const type of ['RJ','SD'])for(const [p,r]of near.filter(([p])=>p.k===type).slice(0,2)){const b=add('button',p.id+' · '+p.title+' · '+fmt(r)+' m');b.onclick=()=>open(p)}}
   }
   draw()

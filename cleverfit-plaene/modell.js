@@ -235,8 +235,8 @@ async function init(){
  el('mode').onchange=()=>{if(el('mode').value==='sgk')showBoard();else {const was=boardOnly;visibility(presets[el('mode').selectedIndex]);if(was)fit()}};
  if(id==='technik'||/^uv[0-9]*$/.test(id))showBoard();
  installation(scene,id,draw,(pos,title)=>{
-  activate('');electro.close();visibility([0,5,7,8,10,11]);el('cut').value=6;height();
-  controls.target.copy(pos);camera.position.copy(pos).add(new T.Vector3(.66,-1.24,-.68));controls.update();msg.textContent=title;draw()
+  activate('');electro.close();visibility([0,5,6,7,8,10,11]);el('cut').value=6;height();
+  controls.target.copy(pos);camera.position.copy(pos).add(new T.Vector3(.66,-1.24,pos.z<1.65?1.05:-.68));controls.update();msg.textContent=title;draw()
  },meshes,cut);
  modelTarget(id,scene,camera,controls,()=>{
   activate('');electro.close();visibility([5,7,8,10,11,13]);el('cut').value=6;height()

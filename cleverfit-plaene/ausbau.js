@@ -1,7 +1,7 @@
 import {isolateDrain} from './getraenke.js';
 import * as T from './three.js';
 import {items} from './elektropunkte.js';
-export const shifts=new Map();
+export const shifts=new Map([[2273, [0, -0.2473, 0]], [2292, [0, 0.1949, 0]], [2294, [0, -0.2473, 0]], [2298, [0, 0.0917, 0]], [3283, [-0.8548, 0, 0]], [3284, [-0.8548, 0, 0]], [3287, [0, -0.2473, 0]]]);
 for(const d of items)if(d.move)for(const i of d.mesh)shifts.set(i,d.move);
 
 export function install(scene,groups,meshes,cut){

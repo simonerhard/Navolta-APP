@@ -14,7 +14,7 @@ const sharp=document.createElement('div'),pointer=document.createElement('span')
 sharp.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';
 pointer.style.cssText='position:absolute;width:38px;height:38px;border:3px solid #00628e;box-shadow:0 0 0 3px white,0 0 0 6px #009b8d;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:5';
 $('sheet').after(sharp,pointer);
-function installBar(k){
+function installBar(k){window.planPair?.(k);
  const active=instKeys.includes(k);
  sharp.replaceChildren();pointer.hidden=true;feedPick.hidden=k!=='ist';feedPick.value='';pick.hidden=!active;pick.replaceChildren();cross.replaceChildren(new Option('Verknüpfungen',''));
  if(active){
@@ -27,8 +27,13 @@ function installBar(k){
  cross.add(new Option('Allgemeine Unterlagen','docs'))
 }
 cross.onchange=()=>{const a=cross.value;cross.value='';if(a==='docs')$('docsOpen').click();else openPlan(a)};
+function flashPosition(){
+ pointer.getAnimations?.().forEach(a=>a.cancel());
+ if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+ pointer.animate?.([{transform:'translate(-50%,-50%) scale(1)',opacity:1},{transform:'translate(-50%,-50%) scale(1.68)',opacity:.4},{transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:1100,iterations:5})
+}
 function centrePoint(x,y){
- cx=x/12600;cy=y/7874;pointer.style.left=cx*100+'%';pointer.style.top=cy*100+'%';pointer.hidden=false;z=Math.max(12,Math.min(27,15000/view.clientWidth));draw()
+ cx=x/12600;cy=y/7874;pointer.style.left=cx*100+'%';pointer.style.top=cy*100+'%';pointer.hidden=false;flashPosition();z=Math.max(12,Math.min(27,15000/view.clientWidth));draw()
 }
 pick.onchange=()=>{feedPick.value='';if(!pick.value){pointer.hidden=true;z=1;cx=cy=.5;draw();return}const [,x,y]=sheetData[+pick.value-1];centrePoint(x,y)};
 function detailTiles(){

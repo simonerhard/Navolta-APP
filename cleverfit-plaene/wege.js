@@ -45,7 +45,7 @@ nlPick.add(new Option('40 Standorte',''));
 const pairedNL=cfAnchors.filter(d=>d[0]==='NL');
 for(const d of pairedNL)nlPick.add(new Option(d[1],d[1]));
 compareNL.id='compareNL';compareNL.textContent='Plan wechseln';
-wayEl('note32').replaceChildren(nlPick,' ',compareNL,'  Legende 41 · ein Standort offen · P 13 Fluchtwegzeichen · E 2 Exit-Würfel');
+wayEl('note32').replaceChildren(nlPick,' ',compareNL,'  Plan 400 · 40 Standorte | ältere Liste 41 · Differenz offen · P 13 Fluchtwegzeichen · E 2 Exit-Würfel');
 nlPick.onchange=()=>{
  const d=pairedNL.find(d=>d[1]===nlPick.value);
  [cx,cy]=d?coords32(d,key):[.5,.5];z=d?10:1;draw()
@@ -153,6 +153,7 @@ wayEl('cancelView').onclick=()=>box.close();
 
 const modelBox=wayEl('modelBox'),modelFrame=modelBox.querySelector('iframe');
 function intoDetail(file){
+ if(window.cfDetail?.(file))return true;
  if(instKeys.includes(key)){
   modelFrame.src=file+'.html?plan=1'+(pick.value?'&punkt='+pick.value:'')+'#'+key;modelBox.showModal();return true
  }
@@ -160,10 +161,10 @@ function intoDetail(file){
  const i=choice.value||String(+key.slice(1)-1);
  modelFrame.src=file+'.html?plan=1&detail='+i+'#'+key;modelBox.showModal();return true
 }
-wayEl('tour').onclick=()=>{if(intoDetail('rundgang'))return;modelBox.showModal();modelFrame.src='rundgang.html?plan=1'+(key==='uv'?'#technik':key.startsWith('S')?'#'+key:key==='light'&&wayEl('audioBtn').getAttribute('aria-pressed')==='true'?'#audio':'')};
+wayEl('tour').onclick=()=>{if(intoDetail('rundgang'))return;modelBox.showModal();modelFrame.src='rundgang.html?plan=1'+(key==='uv'?'#technik':key.startsWith('S')?'#'+key:'')};
 wayEl('local3d').onclick=()=>{if(intoDetail('modell'))return;
  modelBox.showModal();
- modelFrame.src='modell.html#'+(key==='light'&&wayEl('audioBtn').getAttribute('aria-pressed')==='true'?'audio':key==='uv'?'uv'+uvPage:key==='light'&&window.currentStrand()>=0?'L'+(window.currentStrand()+1):key);
+ modelFrame.src='modell.html#'+(key==='uv'?'uv'+uvPage:key==='light'&&window.currentStrand()>=0?'L'+(window.currentStrand()+1):key);
 };
 modelBox.onclose=()=>modelFrame.src='about:blank';
 window.addEventListener('message',e=>{

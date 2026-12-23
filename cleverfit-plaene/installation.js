@@ -31,7 +31,14 @@ export function installation(scene,start,draw,focus,meshes,cut){
  <small>Die P-Nummern dienen der Navigation. Positionen aus dem Rasterplan, Höhen aus dem Modell oder schematisch. Bestehende BIM- und FWLP-Objekte separat prüfen.</small>`;
  panel.hidden=true;document.body.append(panel);
  const [trade,list]=panel.querySelectorAll('select'),[objects,info,only,projection,search]=panel.querySelectorAll('input'),[close,go,toPlan]=panel.querySelectorAll('button'),card=panel.querySelector('main');
+ const query=new URLSearchParams(location.search),ls=window.cfSpeakers?.find(d=>d.id===query.get('ls'));
+ const coords=ls?[ls.x,ls.y,ls.z]:(query.get('focus')||'').split(',').map(Number);
  const direct=Object.hasOwn(titles,start);
+ const links=document.createElement('article');
+ for(const [label,lightPlan] of [['Lichtplan','light'],['400 Starkstrom','ist']]){
+  const link=document.createElement('button');link.textContent=label;link.onclick=()=>{if(parent!==window)parent.postMessage({lightPlan,lamp:query.get('label')},location.origin);else location.href='./#'+lightPlan};links.append(link)
+ }
+ panel.append(links);
  for(const [k,t] of Object.entries(titles))trade.add(new Option(t,k));
  if(direct)trade.value=start;
  const img=new Image();img.onload=()=>{if(active)render()};img.src='belege.webp';
@@ -44,8 +51,11 @@ export function installation(scene,start,draw,focus,meshes,cut){
   const [k,u,v,t,n,f,w,ori]=data[i],x=(u-901)/157.5,y=(7652-v)/157.5;
   const group=new T.Group(),c=colors[t],parts=[];
   let z=t===4?(n==='Indikator'?2.24:1.4):t===6?.35:3.78,source='Höhe schematisch';
+  const assigned={"134": "A28", "135": "RJ6", "136": "A29", "137": "RJ10", "138": "A30", "139": "RJ5", "140": "A31", "141": "RJ7", "118": "A32", "142": "RJ8", "128": "A33", "143": "RJ9", "57": "BM1", "66": "BM2", "77": "BM3", "69": "BM4", "70": "BM5", "67": "BM6", "47": "BM7", "87": "A19", "91": "A20", "85": "A21", "90": "A22", "86": "A23", "107": "RJ1", "119": "RJ11", "124": "RJ12", "130": "RJ13", "116": "RJ14", "121": "RJ15", "120": "RJ16", "125": "RJ17", "126": "RJ18", "129": "RJ19", "127": "RJ20", "122": "RJ44", "123": "RJ45", "95": "RJ42", "98": "RJ27", "101": "RJ26", "104": "RJ25", "108": "RJ24", "111": "RJ29", "96": "RJ41", "97": "RJ30", "99": "RJ43", "100": "RJ32", "102": "RJ40", "103": "RJ31", "105": "RJ22", "106": "RJ33", "109": "RJ35", "110": "RJ34", "112": "RJ36", "113": "RJ23", "131": "RJ39", "132": "RJ38", "133": "RJ37"}[i+1];
+  const exact=assigned&&bim.find(o=>o.id===assigned);
   const type=k==='isw'?'RJ':n==='Rauchmelder'?'BM':n==='Handfeuermelder'?'HFM':'';
-  if(type){
+  if(exact){z=exact.xyz[2]||.022;source='Modell · '+assigned}
+  else if(type&&k!=='isw'){
    const near=bim.filter(d=>d.k===type&&d.xyz&&Math.hypot(d.xyz[0]-x,d.xyz[1]-y)<.19);
    if(near.length===1&&near[0].xyz[2]>.1){z=near[0].xyz[2];source='Höhenbezug in der Nähe · '+near[0].id}
   }
@@ -62,7 +72,9 @@ export function installation(scene,start,draw,focus,meshes,cut){
    m.userData={g:8,ends:[Infinity],planName:"P"+(i+1)+" · "+n,planInfo:()=>select(i)};meshes?.push(m);return m
   }
   function box(a,b,d,color,...xyz){return part(new T.BoxGeometry(a,b,d),color,...xyz)}
-  if(t<3){
+  if(exact){
+   const halo=part(new T.TorusGeometry(.125,.007,6,32),c);halo.userData.decor=true;halo.raycast=()=>{};if(z>1&&z<2.6)halo.rotation.x=Math.PI/2;
+  }else if(t<3){
    box(.09,.09,.046,0xd5dfe4);box(.09,.09,.004,0xf7fafc,0,0,-.023);box(.059,.018,.002,c,0,0,-.026);
    for(const a of [-1,1])for(const b of [-1,1])part(new T.CylinderGeometry(.003,.003,.002,8),0x596674,.034*a,.034*b,-.026).rotation.x=Math.PI/2;
    for(const a of [-1,1])part(new T.CylinderGeometry(.011,.011,.018,12),0x607585,0,a*.052,0);
@@ -82,6 +94,32 @@ export function installation(scene,start,draw,focus,meshes,cut){
   label.scale.set(.99,.201,1);label.position.z=z>2.6?-.24:.24;group.add(label);
   const node={group,label,source,parts};nodes.set(i,node);return node
  }
+ // One screen-facing locator for the current junction box, including distant views.
+ const markerCanvas=document.createElement('canvas');markerCanvas.width=markerCanvas.height=192;
+ const pen=markerCanvas.getContext('2d');
+ for(const [r,w,c] of [[59,24,'#062740'],[59,17,'#fff'],[59,10,'#00dfec'],[36,4,'#ffad11']]){
+  pen.beginPath();pen.arc(96,96,r,0,Math.PI*2);pen.strokeStyle=c;pen.lineWidth=w;pen.stroke()
+ }
+ const tex=new T.CanvasTexture(markerCanvas);tex.colorSpace=T.SRGBColorSpace;
+ const locator=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false,sizeAttenuation:false,toneMapped:false}));
+ locator.raycast=()=>{};locator.renderOrder=2000;locator.visible=false;locator.frustumCulled=false;locator.userData.decor=true;scene.add(locator);
+ let tick=0;
+ function pulse(){
+  cancelAnimationFrame(tick);locator.visible=false;
+  const i=Number(list.value);
+  if(!active||!list.value||data[i][0]!=='ist'||!objects.checked){draw();return}
+  locator.position.copy(build(i).group.position);locator.visible=true;
+  const start=performance.now(),still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  function step(now){
+   const elapsed=now-start,p=still?0:(1-Math.cos(elapsed*Math.PI/550))/2;
+   locator.scale.setScalar((meshes ? .052:.10)*(1+.68*p));
+   locator.material.opacity=1-.58*p;draw();
+   if(elapsed<5500)tick=requestAnimationFrame(step);
+   else{locator.visible=false;draw()}
+  }
+  step(start)
+ }
+
  const overlays=new Map();
  function sync(){
   const k=trade.value;
@@ -124,15 +162,23 @@ export function installation(scene,start,draw,focus,meshes,cut){
    }
   });
   if([...list.options].some(o=>o.value===prev))list.value=prev;
-  sync();render()
+  sync();render();pulse()
  }
- function select(i){panel.hidden=false;active=true;trade.value=data[i][0];search.value='';filter();list.value=String(i);sync();render()}
+ function select(i){panel.hidden=false;active=true;trade.value=data[i][0];search.value='';filter();list.value=String(i);sync();render();pulse()}
  panel.addEventListener("pointerdown",e=>e.stopPropagation());panel.addEventListener("wheel",e=>e.stopPropagation());tab.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden){active=true;filter()}};
  close.onclick=()=>panel.hidden=true;
  for(const q of [search,objects,info,only,projection,trade,list])q.oninput=filter;
  search.onkeydown=e=>e.stopPropagation();
- go.onclick=()=>{const i=+list.value;only.checked=true;objects.checked=true;sync();focus(build(i).group.position.clone(),list.selectedOptions[0].textContent);if(innerWidth<700)panel.hidden=true};
+ go.onclick=()=>{const i=+list.value;only.checked=true;objects.checked=true;sync();pulse();focus(build(i).group.position.clone(),list.selectedOptions[0].textContent);if(innerWidth<700)panel.hidden=true};
  toPlan.onclick=()=>{const point=+list.value+1;if(parent!==window)parent.postMessage({cfInstall:trade.value,point},location.origin);else location.href='./?punkt='+point+'#'+trade.value};
+ if(coords.length===3&&coords.every(n=>Number.isFinite(n)&&Math.abs(n)<100)){
+  const label=ls?.id||(query.get('label')||'Standort').slice(0,35);
+  const aim=vec(...coords);
+  const ring=new T.Mesh(new T.TorusGeometry(.21,.009,8,40),new T.MeshBasicMaterial({color:0x00cbe1}));
+  ring.userData.decor=true;ring.position.copy(aim);ring.raycast=()=>{};scene.add(ring);setTimeout(()=>{scene.remove(ring);ring.geometry.dispose();ring.material.dispose();draw()},7500);
+  focus(aim,label);
+  const tour=document.getElementById('tour');if(meshes&&tour)tour.href='rundgang.html'+location.search+location.hash;
+ }
  if(direct){
   const i=Number(new URLSearchParams(location.search).get('punkt'))-1;
   if(data[i]?.[0]===start){select(i);go.click()}else {panel.hidden=false;filter()}

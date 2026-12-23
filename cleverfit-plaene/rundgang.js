@@ -142,7 +142,7 @@ function showMarkers(visible){
 function toolsInit(){
  const canvas=document.createElement('canvas');canvas.width=1296;canvas.height=1104;const c=canvas.getContext('2d');c.drawImage(doors.image,0,0);maskPixels=c.getImageData(0,0,1296,1104).data;
  scene.add(marks);let bm=0,sg=0;
- for(const [a,b,z,label] of [[35.936,24.528,3.838,'Personal'],[35.948,20.354,3.838,'Technikraum'],[49.559,5.757,4.023,'Studioleitung'],[7.203,17.641,3.838,'Kursraum West'],[13.113,17.468,3.838,'Kursraum Ost'],[35.93,18.832,3.838,'Lager'],[15.795,39.994,4.024,'Nordbereich'],[27.398,17.032,3.682],[39.14,17.648,3.608],[11.62,21.517,2.31],[37.656,6.406,3.782],[39.123,37.835,3.792]]){
+ for(const [a,b,z,label] of [[35.936,24.528,3.838,'Personal'],[35.948,20.354,3.838,'Technikraum'],[49.559,5.757,4.023,'Studioleitung'],[8.9905, 17.6317,3.838,'Kursraum West'],[13.1111, 17.6317,3.838,'Kursraum Ost'],[35.93,18.832,3.838,'Lager'],[15.795,39.994,4.024,'Nordbereich'],[27.398,17.032,3.682],[39.14,17.648,3.608],[11.62,21.517,2.31],[37.656,6.406,3.782],[39.123,37.835,3.792]]){
   const id=label?'BM '+(++bm):'SG '+(++sg),btn=document.createElement('button'),pos=new T.Vector3(a,b,z),d={btn,pos};
   btn.textContent=id;btn.title=(label?'Brandmelder · '+label:'Brandmeldesignalisation')+' · '+id;btn.className=label?'bm':'sg';btn.setAttribute('aria-label',btn.title);btn.onclick=()=>measureOn?dim.pick({point:pos,object:{userData:{}}},8,-1,d.id):viewDetector(d);markerLayer.append(btn);
   $('fireList').add(new Option(id+(label?' · '+label:' · Signalisation'),detectors.length));detectors.push(d);
@@ -755,7 +755,7 @@ async function init(){
  installation(scene,back,()=>dirty=true,(pos,title)=>{
   stop();badges.close();electro.close();if(measureOn)setMeasure(false);inspectZ=0;viewDetector({pos,btn:{title}})
  });
- if(back==='bma'){spawn(tourStart);bma.show()}
+ if(back==='light')$('lamps').click();if(back==='bma'){spawn(tourStart);bma.show()}
  if(back==='linien'){spawn(tourStart);bma.routes()}
  if(back==='brandmelder')viewDetector(detectors[1]);if(back==='messen')setMeasure(true);if(back==='fwlp')electro.fw();
  if(back==='PIR1'){$('back').href='modell.html#PIR1';electro.kitchenPIR()}$('wait').hidden=true;requestAnimationFrame(loop)
