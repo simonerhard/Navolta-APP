@@ -200,7 +200,7 @@ guide.addEventListener('click',async e=>{
  if(kind==='list')return $('openList').click();
  if(!arg)return openPlan(kind);
  const {details}=await import('./details.js');
- const target=['suche','bmz','bma','linien','horn','foyer','lift','lift4','treppe','treppe11','solarium1','solarium2','technik','kursraum','training','PIR1','sps','pir','theke','raumklang','wellness','badge','schalter','fenster','wand'].includes(arg)?arg:'S'+details[+arg][0];
+ const target=['suche','ebenen','bmz','bma','linien','horn','foyer','lift','lift4','treppe','treppe11','solarium1','solarium2','technik','kursraum','training','PIR1','sps','pir','theke','raumklang','wellness','badge','schalter','fenster','wand'].includes(arg)?arg:'S'+details[+arg][0];
  if(target.startsWith('S'))openPlan(target);
  modelFrame.src=(kind==='3d'?'modell':'rundgang')+'.html?plan=1'+(!target.startsWith('S')?'':'&detail='+arg)+'#'+target;
  modelBox.showModal()
