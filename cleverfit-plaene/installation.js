@@ -4,7 +4,7 @@ import * as T from './three.js';
 import './planregister.js';
 import {items as bim} from './elektropunkte.js';
 
-import {plans as titles,findAll} from './suche.js';
+import {plans as titles,findAll,entries} from './suche.js';
 const colors=[0xc63830,0x0879c6,0x008064,0xd37610,0xbd291f,0x147963,0x006d58];
 const vec=(...xyz)=>new T.Vector3(...xyz);
 export function installation(scene,start,draw,focus,meshes,cut){
@@ -22,6 +22,10 @@ export function installation(scene,start,draw,focus,meshes,cut){
  #cfInstallation small{display:block;color:#456378;margin:6px 0;font:12px/1.45 system-ui}
  #cfInstallation canvas{width:100%;height:auto;display:block;border-radius:7px;margin:8px 0;background:white}
  #cfInstallation main{display:block;position:static;height:auto;background:none;color:inherit;padding:0;margin:6px 0}
+ #cfInstallation .layerGrid{display:grid;grid-template-columns:1fr 62px 62px;align-items:center;gap:4px;margin:7px 0;padding:8px;background:#e7f1f4;border-radius:9px;font-size:12px}
+ #cfInstallation .layerGrid button{padding:7px 2px;font-size:12px}
+ #cfInstallation .layerGrid button[aria-pressed=true]{background:#00675e;color:white;border-color:#00675e}
+ #cfInstallation .layerGrid b{text-align:center}
  </style><header><b>Installation · Basel</b><button>Schliessen</button></header>
  <small>Betriebsmittel finden · Basel</small>
  <select aria-label="Suchbereich"></select>
@@ -34,28 +38,55 @@ export function installation(scene,start,draw,focus,meshes,cut){
  panel.hidden=true;document.body.append(panel);
  const [trade,list]=panel.querySelectorAll('select'),[objects,info,only,projection,search]=panel.querySelectorAll('input'),[close,go,toPlan]=panel.querySelectorAll('button'),card=panel.querySelector('main');
  const options=document.createElement('div');
- options.innerHTML=`<select id="bodenwahl" aria-label="Bodenplan"><option value="auto">Boden · automatisch</option><option value="ist">400 · Starkstrom</option><option value="isw">500 · Schwachstrom</option><option value="iba">300 · Brandmeldeanlage</option><option value="mix">300 + 400 + 500 zusammen</option></select>
+ const grid=document.createElement('div');grid.className='layerGrid';
+ const codes=['ist','isw','iba'],flags={obj:null,floor:null},buttons=[];
+ const textCell=(text,bold=false)=>{const cell=document.createElement(bold?'b':'span');cell.textContent=text;grid.append(cell)};
+ textCell('Planebenen');textCell('Objekte',true);textCell('Boden',true);
+ for(const k of [...codes,'all']){
+  textCell(titles[k]||'Alle gemeinsam');
+  for(const col of ['obj','floor']){
+   const btn=document.createElement('button');btn.type='button';
+   btn.setAttribute('aria-label',(col==='obj'?'Objekte · ':'Bodenlinien · ')+(titles[k]||'Alle'));
+   grid.append(btn);buttons.push({btn,k,col});btn.onclick=()=>toggleLayer(col,k)
+  }
+ }
+ const shown={obj:new Set(),floor:new Set()};
+ function toggleLayer(col,k){
+  const set=new Set(shown[col]);
+  if(k==='all'){const full=set.size===3;set.clear();if(!full)codes.forEach(v=>set.add(v))}
+  else if(set.has(k))set.delete(k);else set.add(k);
+  flags[col]=set;active=true;
+  if(col==='obj'){
+   objects.checked=!!set.size;only.checked=allBoxes.checked=false;
+   if(current&&!set.has(current.k)){current=null;list.value='';render();pulse()}
+  }else{
+   projection.checked=!!set.size;choice.value='custom'
+  }
+  sync();if(current)pulse()
+ }
+ options.innerHTML=`<select id="bodenwahl" aria-label="Bodenplan"><option value="auto">Boden · automatisch</option><option value="ist">400 · Starkstrom</option><option value="isw">500 · Schwachstrom</option><option value="iba">300 · Brandmeldeanlage</option><option value="mix">300 + 400 + 500 zusammen</option><option value="custom">Boden · eigene Auswahl</option></select>
  <label><input id="durch" type="checkbox" checked>Auch über Geräten</label>
  <label><input id="dosen" type="checkbox">Alle 42 Dosen</label>
  <label><input id="cgFloor" type="checkbox" checked>Geräteumrisse · CAD</label>
  <label><input id="hdText" type="checkbox" checked>Leitungstext HD · 400</label>
  <small id="lageInfo"></small><small style="font-weight:700"><span style="color:#ad302b">● P1–7, 39</span> · <span style="color:#005ba1">● P8–25, 40</span> · <span style="color:#006e55">● NLA</span> · Modellfarben</small>`;
- search.before(options);
+ search.before(grid,options);
+ const layerHint=document.createElement('small');layerHint.textContent='Planobjekte und Bodenlinien getrennt schalten. BIM-Grundmodell bleibt sichtbar.';grid.after(layerHint);
  const choice=options.querySelector('#bodenwahl'),through=options.querySelector('#durch'),allBoxes=options.querySelector('#dosen'),status=options.querySelector('#lageInfo');
  const outlines=options.querySelector('#cgFloor'),floorToggle=document.createElement('button');
  floorToggle.id='cfFloorSwitch';floorToggle.textContent='Bodenlinien';floorToggle.setAttribute('aria-pressed','false');tab.after(floorToggle);
  const hd=options.querySelector('#hdText');let printLayer;
  hd.checked=through.checked=outlines.checked=true;choice.value='auto';
- hd.onchange=()=>{if(hd.checked){projection.checked=true;if(choice.value!=='mix')choice.value='ist'}sync()};
+ hd.onchange=()=>{if(hd.checked){projection.checked=true;if(choice.value==='custom')flags.floor.add('ist');else if(choice.value!=='mix')choice.value='ist'}sync()};
  outlines.onchange=()=>{if(outlines.checked)projection.checked=true;sync()};
  floorToggle.onclick=()=>{
   active=true;projection.checked=!projection.checked;
   if(projection.checked&&!current?.device)only.checked=false;
   sync();if(current)pulse()
  };
- choice.onchange=()=>{projection.checked=true;only.checked=false;update()};
+ choice.onchange=()=>{if(choice.value==='custom'&&!flags.floor)flags.floor=new Set(shown.floor.size?shown.floor:['ist']);projection.checked=true;only.checked=false;update()};
  through.onchange=()=>{projection.checked=true;update()};
- allBoxes.onchange=()=>{if(allBoxes.checked){info.checked=true;objects.checked=true;only.checked=false;for(let i=0;i<42;i++)build(i)}update()};
+ allBoxes.onchange=()=>{if(allBoxes.checked){flags.obj?.add('ist');info.checked=true;objects.checked=true;only.checked=false;for(let i=0;i<42;i++)build(i)}update()};
  const query=new URLSearchParams(location.search),ls=window.cfSpeakers?.find(d=>d.id===query.get('ls'));
  const coords=ls?[ls.x,ls.y,ls.z]:(query.get('focus')||'').split(',').map(Number);
  const direct=Object.hasOwn(titles,start);
@@ -140,9 +171,9 @@ export function installation(scene,start,draw,focus,meshes,cut){
  let tick=0;
  function pulse(){
   cancelAnimationFrame(tick);foot.visible=locator.visible=false;
-  if(!active||!current?.xyz){draw();return}
+  if(!active||!current?.xyz||flags.obj&&!shown.obj.has(current.k)){draw();return}
   locator.position.copy(position(current));locator.visible=true;
-  foot.position.copy(current.device&&build(current.point-1).pad?build(current.point-1).pad.position:locator.position);foot.position.z=.109;foot.visible=projection.checked;
+  foot.position.copy(current.device&&build(current.point-1).pad?build(current.point-1).pad.position:locator.position);foot.position.z=.109;foot.visible=projection.checked&&shown.floor.has(current.k);
   const start=performance.now(),still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   function step(now){
    const elapsed=now-start,p=still?0:(1-Math.cos(elapsed*Math.PI/550))/2;
@@ -165,11 +196,37 @@ export function installation(scene,start,draw,focus,meshes,cut){
   }
   hit.object.userData.planInfo();return true
  };
- const overlays=new Map();
+ const overlays=new Map(),symbols=new Map();
+ function symbolsFor(k){
+  if(symbols.has(k))return symbols.get(k);
+  const rows=entries.filter(d=>d.k===k&&d.xyz&&!d.point&&['Modell','Audio','Licht','FWLP'].includes(d.source));
+  const dots=new T.InstancedMesh(new T.SphereGeometry(.065,10,7),new T.MeshBasicMaterial({color:{ist:0x0095db,isw:0x00ac75,iba:0xff681c}[k],toneMapped:false,clippingPlanes:cut?[cut]:[]}),rows.length);
+  rows.forEach((d,i)=>dots.setMatrixAt(i,new T.Matrix4().makeTranslation(...d.xyz)));
+  dots.userData={planLayer:k,planInfo:i=>{
+   const d=rows[i];if(!d)return;
+   trade.value='all';search.value=d.id;panel.hidden=false;info.checked=true;filter(d.source+':'+d.id)
+  }};
+  scene.add(dots);meshes?.push(dots);symbols.set(k,dots);return dots
+ }
+
  function sync(){
   const k=current?.k||trade.value;
   const automatic=titles[k]?k:trade.value==='Audio'?'isw':trade.value==='FWLP'?'iba':'ist';
-  const layers=choice.value==='mix'?['ist','isw','iba']:[choice.value==='auto'?automatic:choice.value];
+  const layers=choice.value==='custom'?[...(flags.floor||[])]:choice.value==='mix'?['ist','isw','iba']:[choice.value==='auto'?automatic:choice.value];
+  if(!projection.checked||!layers.includes(current?.k))foot.visible=false;
+  if(projection.checked&&!layers.length){layers.push(automatic);flags.floor=new Set(layers)}
+  shown.floor=new Set(projection.checked?layers:[]);
+  shown.obj=new Set(objects.checked?(only.checked&&current?[current.k]:flags.obj||[k].filter(v=>titles[v])):[]);
+  if(objects.checked&&allBoxes.checked)shown.obj.add('ist');
+  for(const {btn,col,k:key} of buttons){
+   const on=key==='all'?shown[col].size===3:shown[col].has(key);
+   btn.textContent=on?'✓ Ein':'Aus';btn.setAttribute('aria-pressed',String(on))
+  }
+  if(flags.obj&&objects.checked&&!only.checked){
+   data.forEach(([key],i)=>{if(shown.obj.has(key))build(i)});
+   for(const key of shown.obj)symbolsFor(key)
+  }
+  for(const [key,dots] of symbols)dots.visible=active&&objects.checked&&!only.checked&&shown.obj.has(key);
   status.textContent=projection.checked?'Boden · '+layers.map(key=>titles[key]).join(' / ')+(through.checked?' · durchgehend':' · verdeckbar'):'';
   if(outlines.checked)layers.push('geraete');
   floorToggle.textContent=projection.checked?'Bodenlinien ✓':'Bodenlinien';
@@ -198,13 +255,13 @@ export function installation(scene,start,draw,focus,meshes,cut){
   if(showPads)for(let i=0;i<42;i++)build(i);
   for(const [i,{group,label,parts,pad,guide}] of nodes){
    const selected=current?.device&&current.point===i+1;
-   const show=active&&(selected||(!only.checked&&((i<42&&allBoxes.checked)||(data[i][0]===k&&hits.has(String(i))))));
+   const show=active&&(flags.obj?shown.obj.has(data[i][0])&&(!only.checked||selected):selected||(!only.checked&&((i<42&&allBoxes.checked)||(data[i][0]===k&&hits.has(String(i))))));
    if(pad){
-    pad.visible=!!(showPads&&(!only.checked||selected));
+    pad.visible=!!(showPads&&(choice.value==='custom'||!only.checked||selected));
     pad.material.depthTest=!through.checked;pad.children[0].material.depthTest=!through.checked;
-    guide.visible=!!(selected&&projection.checked&&objects.checked);
+    guide.visible=!!(selected&&showPads&&objects.checked&&show);
    }
-   group.visible=show||!!pad?.visible;parts.forEach(p=>p.visible=objects.checked);label.visible=label.userData.wanted=info.checked&&(selected||i<42&&allBoxes.checked||search.value.trim().length>0);
+   group.visible=show||!!pad?.visible;parts.forEach(p=>p.visible=objects.checked&&show);label.visible=label.userData.wanted=show&&info.checked&&(selected||i<42&&allBoxes.checked||search.value.trim().length>0);
    const scale=selected?1.02:.67;label.scale.set(scale,scale*.203,1)
   }
   tab.textContent=active&&(info.checked||objects.checked||projection.checked)?'Installation · Suche ✓':'Installation · Suche';draw()
@@ -239,6 +296,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
    if(d.tag==='Prüfen'||d.tag==='Symbolnähe')heading.style.color='#924400';
    card.append(title,desc,note);
    function extra(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;card.append(b)}
+   if(d.via)extra('Zur Dose P'+d.via,()=>{select(d.via-1);go.click()});
    if(d.sec&&d.xyz)extra('Schnitt S'+d.sec,()=>source(d));
    if(d.source==='Licht')extra('Im Lichtplan',()=>{if(parent!==window)parent.postMessage({lightPlan:'light',lamp:d.id},location.origin);else location.href='./?lampe='+encodeURIComponent(d.id)+'#light'});
    return
@@ -255,6 +313,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
  }
  function update(){
   current=hits.get(list.value)||null;
+  if(current&&flags.obj&&objects.checked&&!flags.obj.has(current.k)&&search.value.trim())flags.obj.add(current.k);
   if(current?.device)build(current.point-1);
   sync();render();pulse()
  }
@@ -272,7 +331,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
   else if(!search.value.trim()&&trade.value==='ist'&&hits.has('0'))list.value='0';
   update()
  }
- function select(i){directScope=true;panel.hidden=false;active=true;objects.checked=true;trade.value=data[i][0];search.value='';filter(String(i))}
+ function select(i){flags.obj?.add(data[i][0]);directScope=true;panel.hidden=false;active=true;objects.checked=true;trade.value=data[i][0];search.value='';filter(String(i))}
  panel.addEventListener('pointerdown',e=>e.stopPropagation());panel.addEventListener('wheel',e=>e.stopPropagation());
  panel.addEventListener('keydown',e=>e.stopPropagation());
  tab.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden){active=true;filter(list.value)}};
@@ -289,7 +348,8 @@ export function installation(scene,start,draw,focus,meshes,cut){
   const d=current;if(!d?.xyz)return;
   const audio=document.getElementById('audioBtn');
   if(d.source==='Audio'&&audio?.getAttribute('aria-pressed')!=='true')audio?.click();
-  only.checked=true;allBoxes.checked=false;objects.checked=true;sync();focus(position(d),d.label,d,d.device?build(d.point-1).rail:null);pulse();if(innerWidth<700)panel.hidden=true
+  if(flags.obj)flags.obj.add(d.k);
+  only.checked=!flags.obj;allBoxes.checked=false;objects.checked=true;sync();focus(position(d),d.label,d,d.device?build(d.point-1).rail:null);pulse();if(innerWidth<700)panel.hidden=true
  };
  function source(d){
   if(parent!==window)parent.postMessage({cfSource:true,page:d.page,sec:d.sec},location.origin);
@@ -315,6 +375,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
   const tour=document.getElementById('tour');if(meshes&&tour)tour.href='rundgang.html'+location.search+location.hash;
  }
  scene.userData.showFloor=()=>{active=true;projection.checked=through.checked=outlines.checked=true;only.checked=false;sync()};
+ if(start==='ebenen'){tab.click();toggleLayer('obj','all');toggleLayer('floor','all')}
  if(start==='bodenlinien')scene.userData.showFloor();
  list.onchange=()=>{if(current?.xyz)go.click()};
  if(start==='suche'){

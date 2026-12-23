@@ -19,7 +19,7 @@ export const entries=[...window.cfAudit,...cabinet].map(d=>{
  const device=d.source==='Installation',model=items.find(i=>i.id===d.id),sec=d.sec?'S'+d.sec:'';
  const source=({Licht:'Lichtplan',SGK:'Elektroschema · Standschrank',Audio:'Lautsprecher',Installation:'Installation',Modell:'Apparate · BIM'})[d.source]||d.source;
  const extra=aliases.filter(([r])=>r.test(d.title)).map(a=>a[1]).join(' ');
- const label=[d.id,d.title,d.f,d.room,sec,source,d.k==='ist'?400:d.k==='iba'?300:500].filter(Boolean).join(' · ');
+ const label=[d.id,d.title,d.f,d.via?'via P'+d.via:'',d.room,sec,source,d.k==='ist'?400:d.k==='iba'?300:500].filter(Boolean).join(' · ');
  const corpus=[label,plans[d.k],d.note,extra,d.k==='iba'?'BMA':'',d.source,model?.k,model?.fw?.[2],d.sec?'Schnitt '+d.sec:'',d.page?'Verteilung Schaltschrank Sicherung UV':'',device&&d.point<=42?'Abzweigdose Abzweigdosen':'',d.source==='Audio'?'Musik Boxen':'',d.source==='Modell'?'Apparatenplan':''].filter(Boolean).map(norm).join(' ');
  return {...d,normal:model?.normal??model?.face?.[3],device,sourceName:source,label,code:norm(d.id),body:corpus,accent:corpus.replace(/([aou])e/g,'$1')};
 });

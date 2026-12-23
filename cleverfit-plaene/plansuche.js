@@ -30,7 +30,7 @@ function select(d){
  if(d.device){pick.value=String(d.point);pick.onchange()}
  else if(d.feed){feedPick.value=String(d.feed);feedPick.onchange()}
  else if(d.source==='Audio')window.chooseSpeaker(d.id);
- else if(d.source==='Licht')window.selectPlanLamp(d.id);
+ else if(d.source==='Licht'){window.selectPlanLamp(d.id);if(d.uv)centrePoint(...d.uv);else projectPoint(...d.xyz)}
  else if(d.uv)centrePoint(...d.uv);
  else projectPoint(d.xyz[0],d.xyz[1]);
  target=d;field.value=q;hide();field.blur();
@@ -38,7 +38,7 @@ function select(d){
 }
 const previous=window.cfDetail;
 window.cfDetail=file=>{
- if(target&&target.k===key&&!target.device&&!['Audio','Licht'].includes(target.source)){
+ if(target&&target.k===key&&!target.device&&target.source!=='Audio'){
   const [x,y,z]=target.xyz;window.cfJump(file,{x,y,z,id:target.feed?'Planpunkt '+target.id:target.id});return true
  }
  return previous(file)
@@ -117,16 +117,21 @@ function dismiss(){
  tip.hidden=halo.hidden=true;lastHit='';view.style.cursor=''
 }
 dismiss();window.cfDismissSymbol=dismiss;
+const register=new Map(entries.filter(d=>d.device).map(d=>[d.point,d]));
 function describe(d,index){
  const line=(s,style)=>{if(!s)return;const el=document.createElement('div');el.textContent=s;el.style.cssText=style;tip.append(el)};
  const name=d.source==='Audio'?'Lautsprecher · '+d.title:d.device&&d.point<=42?'Abzweigdose · '+d.title:d.title;
  const numbers=d.f?.match(/\d+F\d+/g)||[];
- const check=numbers.length>1||d.tag==='Prüfen'||d.tag==='Symbolnähe'||/Einzelabgang prüfen/i.test(d.note);
- const info=numbers.length?'Sicherung'+(numbers.length>1?'en':'')+' · '+numbers.join(' / ')+(check?' · prüfen':''):d.k==='ist'||d.field?'Sicherung offen':'';
+ const check=numbers.length>1||d.tag==='Prüfen'||(d.tag==='Symbolnähe'&&!d.via)||/Einzelabgang prüfen/i.test(d.note);
+ const parentBox=register.get(d.via),point=register.get(d.point);
+ const info=numbers.length?'Sicherung'+(numbers.length>1?'en':'')+' · '+numbers.join(' / ')+(check?' · prüfen':''):d.k==='ist'||d.field?(d.id.startsWith('NL')?'Notbeleuchtung · NLA':d.f==='XXFX'?'Im Plan als XXFX bezeichnet':'Sicherung nicht zugeordnet'):d.k==='iba'?(d.f||'Brandmeldeanlage'):d.f||'Schwachstrom';
  line(name+(d.field?'':' · '+d.id),'font-weight:700;font-size:15px;'+(index?'margin-top:8px;padding-top:6px;border-top:1px solid #ffffff45':''));
  line(info,'font-size:16px;font-weight:750;color:'+(check||!numbers.length?'#ffd381':'#65f2d6'));
- const connection=d.f&&d.f!=='…'&&!numbers.length?d.f:d.f?.includes('UV')?'UV Clever Fit':'';
- line([connection,d.room,d.sec?'S'+d.sec:'',d.device||d.field?d.note:'',d.source==='FWLP'?d.note.match(/Gruppe \d+/)?.[0]:''].filter(Boolean).join(' · '),'color:#d0e4ef');
+ if(parentBox)line('UV Clever Fit → '+(parentBox.title.startsWith('AD')?parentBox.title:'Dose')+' P'+d.via+' · '+parentBox.note.split(' · ').at(-1),'color:#c6f7f3');
+ if(d.f==='53F1'&&d.source==='Licht')line('UV Clever Fit · Strang 17','color:#c6f7f3');
+ const connection=d.k!=='ist'&&!numbers.length?'':d.f&&d.f!=='…'&&!numbers.length?d.f:d.f?.includes('UV')?'UV Clever Fit':'';
+ line([connection,d.room,d.sec?'S'+d.sec:'',d.device||d.field?d.note:point?'P'+d.point+' · '+point.note.split(' · Bezug')[0]:'',d.source==='FWLP'?d.note:d.source==='Audio'?'Audio · Plan 500':''].filter(Boolean).join(' · '),'color:#d0e4ef');
+ if(d.tag==='Symbolnähe'&&d.via)line('Modellposition am Plansymbol prüfen','color:#ffd381;font-size:12px');
  if(!d.uv&&!d.field&&instKeys.includes(key))line('Modellposition','color:#bdd2dd;font-size:12px')
 }
 function inspect(e){
@@ -143,7 +148,8 @@ function inspect(e){
  }
  if(!near.length)return dismiss();
  near.sort((a,b)=>a.dist-b.dist||Number(b.s.d.device)-Number(a.s.d.device));
- const first=near[0],hits=near.filter(a=>a.dist-first.dist<=Math.max(2,e.pointerType==='touch'?7:3)).slice(0,3);
+ const first=near[0],hits=near.filter(a=>!(a.s.d.source==='Modell'&&a.s.d.point&&near.some(b=>b.s.d.device&&b.s.d.point===a.s.d.point&&b.dist<=a.dist+2))&&a.dist-first.dist<=Math.max(2,e.pointerType==='touch'?7:3)).slice(0,3);
+ if(!hits.length)hits.push(first);
  const sig=key+first.s.x+','+first.s.y+hits.map(a=>a.s.d.source+':'+a.s.d.id).join('/');
  if(lastHit!==sig){
   lastHit=sig;tip.replaceChildren();hits.forEach(({s},i)=>describe(s.d,i));

@@ -85,12 +85,12 @@ function readSurface(e){
  if(!measureOn&&scene.userData.pickDose?.(ray)){e.stopImmediatePropagation();return}
  // Three.js also raycasts hidden descendants. Only pass visible surfaces.
  const surfaces=[];
- scene.traverseVisible(o=>{if(o.isMesh&&!o.userData.floorBox&&o.parent!==marks&&!o.userData.decor)surfaces.push(o)});
+ scene.traverseVisible(o=>{if(o.isMesh&&(!measureOn||!o.userData.planLayer)&&!o.userData.floorBox&&o.parent!==marks&&!o.userData.decor)surfaces.push(o)});
  const hits=ray.intersectObjects(surfaces,false);
  const hit=hits.find(({object:o,point:p})=>!o.userData.decor&&!(o.userData.bim&&(shaft(p)||p.x>51.52&&p.y>5.8&&p.y<42.8))&&!(o.userData.bim&&p.z>.1&&p.z<(p.y<2.4?2.64:p.x>51?2.78:2.15)&&maskPixels[4*(Math.floor(p.y*24)*1296+Math.floor(p.x*24))]>127));
  if(!measureOn){
    if(!hit)return;
-   if(hit.object.userData.planInfo){e.stopImmediatePropagation();hit.object.userData.planInfo();return}
+   if(hit.object.userData.planInfo){e.stopImmediatePropagation();hit.object.userData.planInfo(hit.instanceId);return}
    const u=hit.object.userData;
    if(liftControl?.(u)){e.stopImmediatePropagation();return}
    if(bma?.hit(u,u.appliance??u.elIndex?.[hit.face?.a],hit.point)){e.stopImmediatePropagation();return}

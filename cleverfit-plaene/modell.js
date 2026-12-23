@@ -108,10 +108,10 @@ function height(){
 function tap(e){
  const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
  if(!measure&&!boardOnly&&scene.userData.pickDose?.(ray))return;
- const hits=ray.intersectObjects(boardOnly?boardGroup.children:meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite)),false).filter(h=>h.point.z<=cut.constant&&!(h.object.userData.existing&&(shaft(h.point)||h.point.x>51.52&&h.point.y>5.8&&h.point.y<42.8)));const hit=hits.find(h=>h.object.isSprite)||hits[0];
+ const hits=ray.intersectObjects(boardOnly?boardGroup.children:meshes.filter(o=>o.visible&&o.parent.visible&&(!measure||!o.isSprite&&!o.userData.planLayer)),false).filter(h=>h.point.z<=cut.constant&&!(h.object.userData.existing&&(shaft(h.point)||h.point.x>51.52&&h.point.y>5.8&&h.point.y<42.8)));const hit=hits.find(h=>h.object.isSprite)||hits[0];
  if(!hit){msg.textContent='Auf eine sichtbare Bauteilfläche tippen';return}
  if(measure&&hit.object.userData.planName){dim.pick(hit,8,-1,hit.object.userData.planName);return}
- if(!measure&&hit.object.userData.planInfo){hit.object.userData.planInfo();return}
+ if(!measure&&hit.object.userData.planInfo){hit.object.userData.planInfo(hit.instanceId);return}
  if(!measure&&liftControl?.(hit.object.userData))return;
  if(!measure&&hit.object.userData.alarm?.id!=='HFM697'&&hit.object.userData.alarm){location.href='rundgang.html#'+(hit.point.y>30?'treppe3':hit.point.x<0?'treppe5':'treppe11');return}
  if(!measure&&hit.object.userData.horn){location.href='rundgang.html#horn';return}
