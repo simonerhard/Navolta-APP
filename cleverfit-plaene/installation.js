@@ -2,12 +2,12 @@ import * as T from './three.js';
 import './planregister.js';
 import {items as bim} from './elektropunkte.js';
 
-const titles={ist:'400 · Starkstrom',isw:'500 · Schwachstrom',iba:'300 · Brandmeldeanlage'};
+import {plans as titles,findAll} from './suche.js';
 const colors=[0xc63830,0x0879c6,0x008064,0xd37610,0xbd291f,0x147963,0x006d58];
 const vec=(...xyz)=>new T.Vector3(...xyz);
 export function installation(scene,start,draw,focus,meshes,cut){
  const data=window.cfPlanData,tab=document.createElement('button'),panel=document.createElement('section');
- tab.textContent='Installation';document.getElementById('electric').after(tab);
+ tab.textContent='Installation · Suche';document.getElementById('electric').after(tab);
  panel.id='cfInstallation';
  panel.innerHTML=`<style>
  #cfInstallation{position:fixed;z-index:90;right:12px;bottom:62px;max-height:calc(100dvh - 164px);width:min(330px,94vw);overflow:auto;background:#f7fafc;color:#123249;font:14px/1.4 system-ui;border-radius:14px;box-shadow:0 6px 30px #05192e55;padding:14px;box-sizing:border-box}
@@ -21,12 +21,12 @@ export function installation(scene,start,draw,focus,meshes,cut){
  #cfInstallation canvas{width:100%;height:auto;display:block;border-radius:7px;margin:8px 0;background:white}
  #cfInstallation main{display:block;position:static;height:auto;background:none;color:inherit;padding:0;margin:6px 0}
  </style><header><b>Installation · Basel</b><button>Schliessen</button></header>
- <small>Verbindliche Pläne · Druck 22.12.2026</small>
- <select aria-label="Gewerk"></select>
+ <small>Betriebsmittel finden · Basel</small>
+ <select aria-label="Suchbereich"></select>
  <article><label><input type="checkbox" checked>Objekte</label><label><input type="checkbox" checked>Info zur Auswahl</label><label><input type="checkbox">Nur Auswahl</label></article>
  <label><input type="checkbox">Planlinien am Boden</label>
- <input type="search" placeholder="Suchen, z. B. AD5, 51F3 oder Rack" aria-label="Kennzeichen oder Zuleitung">
- <select aria-label="Betriebsmittel"></select>
+ <input type="search" placeholder="P11, 52F5, S25, Küche, RJ45 …" aria-label="Betriebsmittel suchen">
+ <small aria-live="polite" id="treffer"></small><select aria-label="Betriebsmittel"></select>
  <main></main><article><button class="primary">Zum Standort</button><button>Plan & Messen</button><a target="_blank" rel="noopener">PDF ↗</a></article>
  <small>Die P-Nummern dienen der Navigation. Positionen aus dem Rasterplan, Höhen aus dem Modell oder schematisch. Bestehende BIM- und FWLP-Objekte separat prüfen.</small>`;
  panel.hidden=true;document.body.append(panel);
@@ -39,8 +39,11 @@ export function installation(scene,start,draw,focus,meshes,cut){
   const link=document.createElement('button');link.textContent=label;link.onclick=()=>{if(parent!==window)parent.postMessage({lightPlan,lamp:query.get('label')},location.origin);else location.href='./#'+lightPlan};links.append(link)
  }
  panel.append(links);
- for(const [k,t] of Object.entries(titles))trade.add(new Option(t,k));
- if(direct)trade.value=start;
+ const count=panel.querySelector('#treffer');
+ let current=null,hits=new Map();
+ for(const [k,t] of Object.entries({all:'Alle Pläne · Betriebsmittel',...titles,Licht:'Lichtplan',Audio:'Lautsprecher',sec:'Schnittpläne',Modell:'Apparate · BIM',FWLP:'Feuerwehrlaufplan',SGK:'Elektroschema · Standschrank','G-002':'G-002 · Geräte'}))trade.add(new Option(t,k));
+ trade.value=direct?start:'all';
+ const position=d=>d.device?build(d.point-1).group.position.clone():vec(...d.xyz);
  const img=new Image();img.onload=()=>{if(active)render()};img.src='belege.webp';
  const tray=[];scene.updateMatrixWorld(true);
  scene.traverse(o=>{if(o.isMesh&&o.userData.g===0&&(o.userData.existing||o.userData.bim))tray.push(o)});
@@ -106,9 +109,8 @@ export function installation(scene,start,draw,focus,meshes,cut){
  let tick=0;
  function pulse(){
   cancelAnimationFrame(tick);locator.visible=false;
-  const i=Number(list.value);
-  if(!active||!list.value||data[i][0]!=='ist'||!objects.checked){draw();return}
-  locator.position.copy(build(i).group.position);locator.visible=true;
+  if(!active||!current?.xyz||!objects.checked){draw();return}
+  locator.position.copy(position(current));locator.visible=true;
   const start=performance.now(),still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   function step(now){
    const elapsed=now-start,p=still?0:(1-Math.cos(elapsed*Math.PI/550))/2;
@@ -122,8 +124,8 @@ export function installation(scene,start,draw,focus,meshes,cut){
 
  const overlays=new Map();
  function sync(){
-  const k=trade.value;
-  if(projection.checked&&!overlays.has(k)){
+  const k=current?.k||trade.value;
+  if(titles[k]&&projection.checked&&!overlays.has(k)){
    const texture=new T.TextureLoader().load(k+'-lage.webp',draw);
    texture.colorSpace=T.SRGBColorSpace;
    const floor=new T.Mesh(new T.PlaneGeometry(8500/157.5,6820/157.5),new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));
@@ -133,19 +135,36 @@ export function installation(scene,start,draw,focus,meshes,cut){
   for(const [p,obj] of overlays)obj.visible=active&&projection.checked&&k===p;
 
   for(const [i,{group,label,parts}] of nodes){
-   const show=active&&data[i][0]===trade.value&&(!only.checked||i===+list.value)&&[...list.options].some(o=>+o.value===i);
-   group.visible=show;parts.forEach(p=>p.visible=objects.checked);label.visible=info.checked&&(i===+list.value||search.value.trim().length>0);
-   label.scale.setScalar(1);const scale=i===+list.value?1.02:.67;label.scale.set(scale,scale*.203,1)
+   const selected=current?.device&&current.point===i+1;
+   const show=active&&data[i][0]===k&&(selected||(!only.checked&&hits.has(String(i))));
+   group.visible=show;parts.forEach(p=>p.visible=objects.checked);label.visible=info.checked&&(selected||search.value.trim().length>0);
+   const scale=selected?1.02:.67;label.scale.set(scale,scale*.203,1)
   }
-  tab.textContent=active&&(info.checked||objects.checked||projection.checked)?'Installation ✓':'Installation';draw()
+  tab.textContent=active&&(info.checked||objects.checked||projection.checked)?'Installation · Suche ✓':'Installation · Suche';draw()
  }
  function render(){
-  card.replaceChildren();go.disabled=toPlan.disabled=!list.value;
-  const pdf=panel.querySelector('a');pdf.href=trade.value+'.pdf';
-  if(!list.value){card.textContent='Keine Treffer';return}
-  const i=+list.value,[k,u,v,t,n,f,w]=data[i],node=build(i);
+  const d=current,pdf=panel.querySelector('a');
+  card.replaceChildren();go.disabled=!d?.xyz;toPlan.disabled=!d;pdf.hidden=!d;
+  if(!d){card.textContent=hits.size?'Betriebsmittel auswählen.':'Keine Treffer. Suchbegriff oder Bereich ändern.';return}
+  pdf.href=d.page?'uv.pdf#page='+d.page:!d.xyz?'S'+d.sec+'.pdf':d.k+'.pdf';
+  toPlan.textContent=d.page?'Schema öffnen':!d.xyz?'Schnitt öffnen':'Plan & Messen';
+  if(!info.checked)return;
+  const heading=document.createElement('small');heading.textContent=titles[d.k]+' · '+d.sourceName+' · '+d.tag;card.append(heading);
+  if(!d.device){
+   const title=document.createElement('b'),desc=document.createElement('small'),note=document.createElement('small');
+   title.textContent=d.id+' · '+d.title;
+   desc.textContent=[d.room,d.f,d.sec?'S'+d.sec:'',d.xyz?'Z ≈ '+d.xyz[2].toFixed(2)+' m':'Standort offen'].filter(Boolean).join(' · ');
+   note.textContent=d.note;
+   if(d.tag==='Prüfen'||d.tag==='Symbolnähe')heading.style.color='#924400';
+   card.append(title,desc,note);
+   function extra(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;card.append(b)}
+   if(d.sec&&d.xyz)extra('Schnitt S'+d.sec,()=>source(d));
+   if(d.source==='Licht')extra('Im Lichtplan',()=>{if(parent!==window)parent.postMessage({lightPlan:'light',lamp:d.id},location.origin);else location.href='./?lampe='+encodeURIComponent(d.id)+'#light'});
+   return
+  }
+  const i=d.point-1,[k,u,v,t,n,f,w]=data[i],node=build(i);
   const match=f.match(/(\d+)F\d/),sheet=match?Number(match[1]):0;
-  card.innerHTML='<b>P'+(i+1)+' · '+n+'</b><br>'+f+' · '+w+'<small>'+(t<3?'AP 90 × 90 × 50 mm · ':'')+node.source+' · Z ≈ '+node.group.position.z.toFixed(2)+' m</small>';
+  card.innerHTML=heading.textContent+'<br><b>P'+(i+1)+' · '+n+'</b><br>'+f+' · '+w+'<small>'+(t<3?'AP 90 × 90 × 50 mm · ':'')+node.source+' · Z ≈ '+node.group.position.z.toFixed(2)+' m</small>';
   if(sheet){const link=document.createElement('a');link.href='uv.pdf#page='+(sheet-(sheet>=50?26:25));link.target='_blank';link.rel='noopener';link.textContent='Schema · Blatt '+sheet+' ↗';link.style.display='inline-block';card.append(link)}
   if(!info.checked){card.replaceChildren();return}
   if(img.naturalWidth){
@@ -153,24 +172,53 @@ export function installation(scene,start,draw,focus,meshes,cut){
    ctx.beginPath();ctx.arc(192,128,18,0,Math.PI*2);ctx.strokeStyle='#052f54';ctx.lineWidth=2;ctx.stroke();card.append(cv)
   }
  }
- function filter(){
-  const prev=list.value;list.replaceChildren();
-  data.forEach(([p,x,y,t,n,f,w],i)=>{
-   const label='P'+(i+1)+' · '+n+' · '+f;
-   if(p===trade.value&&(label+' '+w).toLowerCase().includes(search.value.trim().toLowerCase())){
-    list.add(new Option(label,String(i)));build(i)
-   }
-  });
-  if([...list.options].some(o=>o.value===prev))list.value=prev;
+ function update(){
+  current=hits.get(list.value)||null;
+  if(current?.device)build(current.point-1);
   sync();render();pulse()
  }
- function select(i){panel.hidden=false;active=true;trade.value=data[i][0];search.value='';filter();list.value=String(i);sync();render();pulse()}
- panel.addEventListener("pointerdown",e=>e.stopPropagation());panel.addEventListener("wheel",e=>e.stopPropagation());tab.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden){active=true;filter()}};
+ function filter(preferred){
+  const rows=findAll(search.value,trade.value),broad=!titles[trade.value]&&!search.value.trim();
+  hits=new Map();list.replaceChildren();
+  if(broad)list.add(new Option('Treffer auswählen …',''));
+  for(const d of rows){
+   const value=d.device?String(d.point-1):d.source+':'+d.id;
+   hits.set(value,d);list.add(new Option(d.label,value));
+   if(d.device&&titles[trade.value])build(d.point-1)
+  }
+  count.textContent=rows.length+' Treffer · '+(titles[trade.value]||trade.selectedOptions[0]?.textContent||'Alle Pläne');
+  if(hits.has(preferred))list.value=preferred;
+  update()
+ }
+ function select(i){directScope=true;panel.hidden=false;active=true;objects.checked=true;trade.value=data[i][0];search.value='';filter(String(i))}
+ panel.addEventListener('pointerdown',e=>e.stopPropagation());panel.addEventListener('wheel',e=>e.stopPropagation());
+ panel.addEventListener('keydown',e=>e.stopPropagation());
+ tab.onclick=()=>{panel.hidden=!panel.hidden;if(!panel.hidden){active=true;filter(list.value)}};
  close.onclick=()=>panel.hidden=true;
- for(const q of [search,objects,info,only,projection,trade,list])q.oninput=filter;
- search.onkeydown=e=>e.stopPropagation();
- go.onclick=()=>{const i=+list.value;only.checked=true;objects.checked=true;sync();pulse();focus(build(i).group.position.clone(),list.selectedOptions[0].textContent);if(innerWidth<700)panel.hidden=true};
- toPlan.onclick=()=>{const point=+list.value+1;if(parent!==window)parent.postMessage({cfInstall:trade.value,point},location.origin);else location.href='./?punkt='+point+'#'+trade.value};
+ for(const q of [objects,info,only,projection,list])q.oninput=update;
+
+ search.oninput=()=>{if(directScope){trade.value='all';directScope=false}filter()};
+ let directScope=direct;
+ trade.oninput=()=>{directScope=false;filter()};
+ search.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&current?.xyz){e.preventDefault();go.click()}};
+ go.onclick=()=>{
+  const d=current;if(!d?.xyz)return;
+  const audio=document.getElementById('audioBtn');
+  if(d.source==='Audio'&&audio?.getAttribute('aria-pressed')!=='true')audio?.click();
+  only.checked=true;objects.checked=true;sync();focus(position(d),d.label,d);pulse();if(innerWidth<700)panel.hidden=true
+ };
+ function source(d){
+  if(parent!==window)parent.postMessage({cfSource:true,page:d.page,sec:d.sec},location.origin);
+  else location.href=d.page?'./?blatt='+d.page+'#uv':'./#S'+d.sec
+ }
+ toPlan.onclick=()=>{
+  const d=current;if(!d)return;
+  if(d.page||!d.xyz)return source(d);
+  const [x,y]=d.xyz,point=d.device?d.point:0;
+  if(d.source==='Audio'){if(parent!==window)parent.postMessage({speaker:d.id},location.origin);else location.href='./?ls='+d.id+'#isw';return}
+  if(parent!==window)parent.postMessage({cfInstall:d.k,point,x,y},location.origin);
+  else location.href='./?'+(point?'punkt='+point:'xy='+x+','+y)+'#'+d.k
+ };
  if(coords.length===3&&coords.every(n=>Number.isFinite(n)&&Math.abs(n)<100)){
   const label=ls?.id||(query.get('label')||'Standort').slice(0,35);
   const aim=vec(...coords);
@@ -179,6 +227,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
   focus(aim,label);
   const tour=document.getElementById('tour');if(meshes&&tour)tour.href='rundgang.html'+location.search+location.hash;
  }
+ if(start==="suche")tab.click();
  if(direct){
   const i=Number(new URLSearchParams(location.search).get('punkt'))-1;
   if(data[i]?.[0]===start){select(i);go.click()}else {panel.hidden=false;filter()}

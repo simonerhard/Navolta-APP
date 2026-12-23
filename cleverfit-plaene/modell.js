@@ -20,8 +20,8 @@ import {electrical} from './elektro.js';let electro;
 import * as T from './three.js';
 import {OrbitControls} from './orbit.js';
 const el=id=>document.getElementById(id),canvas=el('scene'),msg=el('result'),load=el('load'),id=location.hash.slice(1)||'map',store='cf3d-v1-'+id;
-el('key').textContent=({power:'Apparateplan',map:'Übersicht',cuts:'Schnitte',light:'Beleuchtung',fwlp:'FWLP',situation:'Situation',bsp:'Brandschutz',uv:'Schema'})[id]||(id.startsWith('uv')?'Schema '+id.slice(2):id);
-el('back').href='./#'+encodeURIComponent(id==='cuts'?'map':id);if(/^L[0-9]+$/.test(id))el('key').textContent='Beleuchtung';
+el('key').textContent=({suche:'Betriebsmittel',power:'Apparateplan',map:'Übersicht',cuts:'Schnitte',light:'Beleuchtung',fwlp:'FWLP',situation:'Situation',bsp:'Brandschutz',uv:'Schema'})[id]||(id.startsWith('uv')?'Schema '+id.slice(2):id);
+el('back').href='./#'+encodeURIComponent(id==='cuts'||id==='suche'?'map':id);if(/^L[0-9]+$/.test(id))el('key').textContent='Beleuchtung';
 if(parent!==window)el('back').onclick=e=>{e.preventDefault();parent.postMessage('cf-close',location.origin)};
 const names=['Elektrotrassen','Kernbohrungen','Bestand / UG','Einrichtung · CAD','Lüftung','Trockenbau','Abhängungen','Gebäudehülle','Elektro & Licht','Profile & Zubehör','Innenausbau','Garderoben','Sanitär','Ausstattung','Kälte','Decke'];
 const colors=['#cd7029','#9249ac','#85939f','#334f63','#008cb2','#b3bec9','#835640','#95aabb','#ee8b14','#53748a','#c8b8a4','#819a8d','#087e76','#986e60','#7e63bd','#92a9ba'];
@@ -234,9 +234,9 @@ async function init(){
  el('mode').add(new Option('Standschrank','sgk'));
  el('mode').onchange=()=>{if(el('mode').value==='sgk')showBoard();else {const was=boardOnly;visibility(presets[el('mode').selectedIndex]);if(was)fit()}};
  if(id==='technik'||/^uv[0-9]*$/.test(id))showBoard();
- installation(scene,id,draw,(pos,title)=>{
-  activate('');electro.close();visibility([0,5,6,7,8,10,11]);el('cut').value=6;height();
-  controls.target.copy(pos);camera.position.copy(pos).add(new T.Vector3(.66,-1.24,pos.z<1.65?1.05:-.68));controls.update();msg.textContent=title;draw()
+ installation(scene,id,draw,(pos,title,entry)=>{
+  activate('');electro.close();visibility(entry?.source==='G-002'?[0,3,5,6,7,8,10,11]:[0,5,6,7,8,10,11]);el('cut').value=6;height();
+  controls.target.copy(pos);camera.position.copy(pos).add(entry?.page?new T.Vector3(0,.64,.04):new T.Vector3(.66,-1.24,pos.z<1.65?1.05:-.68));controls.update();msg.textContent=title;draw()
  },meshes,cut);
  modelTarget(id,scene,camera,controls,()=>{
   activate('');electro.close();visibility([5,7,8,10,11,13]);el('cut').value=6;height()

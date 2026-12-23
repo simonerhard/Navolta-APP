@@ -54,3 +54,4 @@ window.addEventListener('message',e=>{
 });
 $('fit').addEventListener('click',()=>{pointer.hidden=true;lamps.value=pick.value=feedPick.value='';window.clearSpeaker?.()});
 })();
+if(location.hash==='#light'&&new URLSearchParams(location.search).has('lampe'))window.showLightPoint(new URLSearchParams(location.search).get('lampe'));

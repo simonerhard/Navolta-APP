@@ -208,3 +208,13 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();$('native')
 if('serviceWorker' in navigator){
  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('state').textContent='Alle Pläne, die Stückliste, das Elektroschema und der FWLP sind offline verfügbar.'}).catch(()=>{$('state').textContent='Offline-Speicherung nicht verfügbar.'})
 }else $('state').textContent='Offline-Speicherung wird hier nicht unterstützt.';
+
+function showSource(page,sec){
+ if(Number.isInteger(page)&&page>0&&page<=schemaPages.length)setUV(page);
+ else if(Number.isInteger(sec)&&sec>=1&&sec<=48)openPlan('S'+sec)
+}
+window.addEventListener('message',e=>{
+ if(e.origin!==location.origin||e.source!==modelFrame.contentWindow||!e.data?.cfSource)return;
+ modelBox.close();showSource(e.data.page,e.data.sec)
+});
+if(location.hash==='#uv')showSource(Number(new URLSearchParams(location.search).get('blatt')));
