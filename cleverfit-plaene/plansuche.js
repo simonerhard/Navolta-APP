@@ -1,4 +1,4 @@
-import {findAll,terms} from './suche.js';
+import {findAll,terms,entries} from './suche.js';
 const field=document.createElement('input'),box=document.createElement('div');
 field.type='search';field.id='planText';field.placeholder='Suchen · Steckdose 47F1, P11 …';
 field.setAttribute('aria-label','Freitextsuche in den Installationsplänen');
@@ -89,3 +89,79 @@ const initialQuery=new URLSearchParams(location.search).get('suche')?.trim().sli
 if(initialQuery&&instKeys.includes(key)){
  field.value=initialQuery;show();if(results.length)select(results[0])
 }
+
+// Symbolzentren je Plan. Die Gerätezuordnung stammt ausschliesslich aus dem Register.
+import {fields} from './lesefelder.js';
+const spots={ist:[],isw:[],iba:[],power:[],light:[]};
+for(const d of entries){
+ if(!d.xyz||d.page||d.source==='G-002')continue;
+ const [x,y]=d.xyz,[u,v]=d.uv||[901+157.5*x,7652-157.5*y];
+ spots[d.k].push({d,x:u/12600,y:v/7874});
+ if(d.source==='Licht'||d.source==='Modell'){
+  spots.power.push({d,x:(373.5+60*x)/5400,y:(2918.5-60*y)/3000});
+  if(d.source==='Licht')spots.light.push({d,x:(373.5+60*x)/5400,y:(2897-60*y)/3000})
+ }
+}
+for(const [u,v,t,turn,top,mid,low] of fields){
+ const a=t===2?82:62;
+ spots.ist.push({x:u/12600,y:v/7874,rx:(turn?38:a)/12600,ry:(turn?a:38)/7874,
+ d:{title:'Leitungsangabe',id:mid,f:mid,room:top,note:low,field:true}})
+}
+const tip=document.createElement('div'),halo=document.createElement('div');
+tip.setAttribute('role','tooltip');tip.id='symbolInfo';
+tip.style.cssText='position:absolute;z-index:44;pointer-events:none;background:#0b293ff7;color:white;border:1px solid #71939d;border-left:4px solid #35dec5;border-radius:10px;padding:10px 13px;box-shadow:0 5px 20px #00183144;font:13px/1.45 system-ui;max-width:min(322px,96%);overflow-wrap:anywhere;max-height:96%;overflow:hidden';
+halo.style.cssText='position:absolute;z-index:43;pointer-events:none;width:30px;height:30px;transform:translate(-50%,-50%);border:2px solid #007369;box-shadow:0 0 0 2px white,inset 0 0 0 2px white;border-radius:50%';
+view.append(halo,tip);
+let lastHit='';
+function dismiss(){
+ tip.hidden=halo.hidden=true;lastHit='';view.style.cursor=''
+}
+dismiss();window.cfDismissSymbol=dismiss;
+function describe(d,index){
+ const line=(s,style)=>{if(!s)return;const el=document.createElement('div');el.textContent=s;el.style.cssText=style;tip.append(el)};
+ const name=d.source==='Audio'?'Lautsprecher · '+d.title:d.device&&d.point<=42?'Abzweigdose · '+d.title:d.title;
+ const numbers=d.f?.match(/\d+F\d+/g)||[];
+ const check=numbers.length>1||d.tag==='Prüfen'||d.tag==='Symbolnähe'||/Einzelabgang prüfen/i.test(d.note);
+ const info=numbers.length?'Sicherung'+(numbers.length>1?'en':'')+' · '+numbers.join(' / ')+(check?' · prüfen':''):d.k==='ist'||d.field?'Sicherung offen':'';
+ line(name+(d.field?'':' · '+d.id),'font-weight:700;font-size:15px;'+(index?'margin-top:8px;padding-top:6px;border-top:1px solid #ffffff45':''));
+ line(info,'font-size:16px;font-weight:750;color:'+(check||!numbers.length?'#ffd381':'#65f2d6'));
+ const connection=d.f&&d.f!=='…'&&!numbers.length?d.f:d.f?.includes('UV')?'UV Clever Fit':'';
+ line([connection,d.room,d.sec?'S'+d.sec:'',d.device||d.field?d.note:'',d.source==='FWLP'?d.note.match(/Gruppe \d+/)?.[0]:''].filter(Boolean).join(' · '),'color:#d0e4ef');
+ if(!d.uv&&!d.field&&instKeys.includes(key))line('Modellposition','color:#bdd2dd;font-size:12px')
+}
+function inspect(e){
+ if(!spots[key]||routes[key]?.active||touches.size||e.target.closest?.('button:not(#plan button)'))return dismiss();
+ const r=plan.getBoundingClientRect(),vr=view.getBoundingClientRect();
+ const x=e.clientX-r.left,y=e.clientY-r.top,scale=r.width/(instKeys.includes(key)?12600:14175);
+ if(x<0||y<0||x>r.width||y>r.height)return dismiss();
+ const radius=Math.max(e.pointerType==='touch'?18:8,Math.min(54,scale*21)),near=[];
+ for(const s of spots[key]){
+  const dx=Math.abs(x-s.x*r.width),dy=Math.abs(y-s.y*r.height);
+  if(s.rx){if(dx<=s.rx*r.width&&dy<=s.ry*r.height)near.push({s,dist:0});continue}
+  if(dx>radius||dy>radius)continue;
+  const dist=Math.hypot(dx,dy);if(dist<=radius)near.push({s,dist})
+ }
+ if(!near.length)return dismiss();
+ near.sort((a,b)=>a.dist-b.dist||Number(b.s.d.device)-Number(a.s.d.device));
+ const first=near[0],hits=near.filter(a=>a.dist-first.dist<=Math.max(2,e.pointerType==='touch'?7:3)).slice(0,3);
+ const sig=key+first.s.x+','+first.s.y+hits.map(a=>a.s.d.source+':'+a.s.d.id).join('/');
+ if(lastHit!==sig){
+  lastHit=sig;tip.replaceChildren();hits.forEach(({s},i)=>describe(s.d,i));
+  if(hits.length>1){const hint=document.createElement('div');hint.textContent='Mehrere Einträge an dieser Stelle';hint.style.color='#ffd381';tip.append(hint)}
+ }
+ tip.hidden=halo.hidden=false;view.style.cursor='pointer';
+ const px=r.left-vr.left+first.s.x*r.width,py=r.top-vr.top+first.s.y*r.height;
+ halo.style.left=px+'px';halo.style.top=py+'px';
+ const W=tip.offsetWidth,H=tip.offsetHeight;
+ const left=px+W+28<=vr.width?px+22:px-W-28>=0?px-W-22:px-W/2;
+ const top=left<=px&&left+W>=px?(py-H>32?py-H-26:py+26):py-H/2;
+ tip.style.left=Math.max(4,Math.min(vr.width-W-4,left))+'px';
+ tip.style.top=Math.max(4,Math.min(vr.height-H-4,top))+'px'
+}
+view.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&!e.buttons)inspect(e)});
+view.addEventListener('pointerdown',dismiss);
+view.addEventListener('pointerup',e=>{if(!moved&&e.button===0)inspect(e)});
+view.addEventListener('pointerleave',e=>{if(e.pointerType!=='touch')dismiss()});
+view.addEventListener('pointercancel',dismiss);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')dismiss()});
+document.addEventListener('pointerdown',e=>{if(!view.contains(e.target))dismiss()});

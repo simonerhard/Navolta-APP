@@ -81,6 +81,7 @@ for(const [k,label] of Object.entries(names)){
 $('search').oninput=e=>{let q=e.target.value.trim().toUpperCase().replace(/^S/,'');for(let b of $('grid').children)b.hidden=!b.dataset.k.slice(1).startsWith(q)};
 $('search').onkeydown=e=>{if(e.key==='Enter')$('grid').querySelector('button:not([hidden])')?.click()};
 function draw(){
+ window.cfDismissSymbol?.();
  if(!key)return;
  let W=view.clientWidth,H=view.clientHeight,r=instKeys.includes(key)?12600/7874:key==='uv'?1214.22/865.56:['fwlp','bsp','situation'].includes(key)?1191/842:key==='map'?8859/7677:key.startsWith('S')?4962/3509:10631/5906;
  w=Math.min(W,H*r)*z;h=w/r;
