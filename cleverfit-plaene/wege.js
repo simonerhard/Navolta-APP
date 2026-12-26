@@ -101,6 +101,7 @@ function drawRoute(){
  const route=routes[key],svg=wayEl('waylayer');
  paint32(key);wayEl('note32').hidden=!layered32(key)||nl32.getAttribute('aria-pressed')!=='true';
  svg.style.display=route?.active?'block':'none';svg.toggleAttribute('hidden',!route?.active);
+ const take=wayEl('aTake');take.hidden=!route?.active||route.points.length<2;
  if(!route?.active)return;
  const pts=route.points;
  wayEl('wayUndo').disabled=wayEl('wayClear').disabled=!pts.length;
@@ -117,6 +118,10 @@ function drawRoute(){
  pts.forEach(([x,y],i)=>out+='<g transform="translate('+x*w+' '+y*h+')"><circle r="10" stroke="white" stroke-width="1.8" fill="#006b9f"/><text fill="white" y="4">'+(i<26?String.fromCharCode(65+i):i+1)+'</text></g>');
  svg.style.zIndex=7;svg.innerHTML='<g font-family="system-ui" font-weight="600" text-anchor="middle" font-size="11">'+out+'</g>';
  if(route.multi&&pts.length>1)text=(pts.length-1)+' × Teilstrecke · Gesamt ≈ '+sum.toFixed(2).replace('.',',')+' m ('+Math.round(sum*100)+' cm)';
+ if(take){
+  take.disabled=!(sum>0);
+  take.onclick=()=>window.cfAusmass?.({length:sum,k:['iba','ist','isw'].includes(key)?key:'other',source:'Plan '+key.toUpperCase()+' · '+(direction32.selectedOptions?.[0]?.text||direction32.value)+' · '+(pts.length-1)+' Teilstrecken · '+sum.toFixed(2)+' m',ref:pts.map(p=>p[2]).filter(Boolean).join(' > ')})
+ }
  wayEl('distance').textContent=text
 }
 wayEl('wayStart').onclick=()=>{routes[key].active=!routes[key].active;prepareRoute(key);draw()};

@@ -33,8 +33,11 @@ function target(hit,g,i,name){
 export function ruler(group,label,camera,render){
  const pts=[],multi=document.createElement('button'),undo=document.createElement('button');
  multi.title='Mehrpunktmessung ein- oder ausschalten';undo.textContent='Zurück';mode.after(multi,undo);
+ const take=document.createElement('button');take.textContent='+ Ausmass';take.hidden=true;
+ if(typeof undo.after==='function')undo.after(take);
  let chain=false;
  function sync(){
+  take.hidden=mode.hidden||pts.length<2;
   multi.hidden=undo.hidden=mode.hidden;undo.disabled=!pts.length;
   multi.textContent=chain?'Mehrpunkt ✓':'Mehrpunkt';multi.setAttribute('aria-pressed',chain);
   multi.style.background=chain?'#007588':'';multi.style.color=chain?'white':''
@@ -72,6 +75,8 @@ export function ruler(group,label,camera,render){
    const title=raw?'Diagonal':v?'Vertikal':perp?'Wandabstand':'Horizontal';
    label.textContent=(chain?'Strecke '+j:a.name+' → '+b.name)+' · '+title+' ≈ '+fmt(dist)
   }
+  take.disabled=!(sum>0);
+  take.onclick=()=>window.cfAusmass?.({length:sum,source:(walk?'Rundgang':'3D')+' · '+(mode.selectedOptions?.[0]?.text||mode.value)+' · '+(pts.length-1)+' Teilstrecken · '+sum.toFixed(2)+' m',ref:pts.map(t=>t.name).join(' > ').slice(0,95)});
   if(chain&&pts.length>1)label.textContent+=' · Gesamt ≈ '+fmt(sum);
   render()
  }
