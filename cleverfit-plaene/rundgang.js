@@ -365,10 +365,12 @@ function input(){
  const switches=document.querySelectorAll('.toggleEquipment');
  function showEquipment(on){
   desk?.invalidate();gear.group.visible=equipmentLayer.visible=$('gear').checked=on;
+  scene.userData.equipmentVisible=on;
+  scene.userData.syncEquipment?.();
   for(const button of switches){
    button.setAttribute('aria-pressed',String(on));
    button.textContent=on?'Geräte ✓':'Geräte aus';
-   button.title='Geräte und Möbel '+(on?'ausblenden':'einblenden');
+   button.title='Geräte, Möbel und Umrisse '+(on?'ausblenden':'einblenden');
    button.setAttribute('aria-label',button.title)
   }
   for(const m of mats)if(m.userData.shader)m.userData.shader.uniforms.showGear.value=+on;

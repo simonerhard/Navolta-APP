@@ -209,6 +209,17 @@ export function installation(scene,start,draw,focus,meshes,cut){
   scene.add(dots);meshes?.push(dots);symbols.set(k,dots);return dots
  }
 
+ // Remember the CAD preference even while the equipment is hidden.
+ function syncEquipment(){
+  const visible=scene.userData.equipmentVisible!==false;
+  outlines.disabled=!visible;
+  outlines.title=visible?'Geräteumrisse am Boden':'Zuerst Geräte einblenden';
+  const cad=overlays.get('geraete');
+  scene.userData.cadActive=!!(visible&&active&&projection.checked&&outlines.checked&&cad);
+  if(cad)cad.visible=scene.userData.cadActive
+ }
+ scene.userData.syncEquipment=syncEquipment;
+ syncEquipment();
  function sync(){
   const k=current?.k||trade.value;
   const automatic=titles[k]?k:trade.value==='Audio'?'isw':trade.value==='FWLP'?'iba':'ist';
@@ -232,8 +243,6 @@ export function installation(scene,start,draw,focus,meshes,cut){
   floorToggle.textContent=projection.checked?'Bodenlinien ✓':'Bodenlinien';
   floorToggle.setAttribute('aria-pressed',String(projection.checked));
   floorToggle.style.background=projection.checked?'#00766e':'';
-  scene.userData.cadActive=!!(projection.checked&&outlines.checked);
-  for(const line of scene.userData.footprints||[])line.visible=!scene.userData.cadActive&&!line.parent.getObjectByName('gymCAD')?.visible;
   if(projection.checked)for(const key of layers)if(!overlays.has(key)){
    const floor=projectionMesh(T,key,draw,msg=>{if(msg)status.textContent=msg});
    scene.add(floor);overlays.set(key,floor)
@@ -243,6 +252,7 @@ export function installation(scene,start,draw,focus,meshes,cut){
    obj.material.depthTest=!through.checked;
    obj.renderOrder=300+['ist','isw','iba'].indexOf(p)
   }
+  syncEquipment();
   const showPads=projection.checked&&layers.includes('ist');
   if(showPads&&hd.checked){
    printLayer??=legible(T,scene);

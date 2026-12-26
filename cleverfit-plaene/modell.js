@@ -99,8 +99,19 @@ function make(g,b){
 }
 const dim=ruler(markers,msg,camera,draw);
 function resetMeasure(){dim.reset(measure)}
+function syncGym(){
+ const on=groups[3].visible,gym=groups[3].getObjectByName('gymCAD');
+ if(gym)gym.visible=on;
+ boxes[3].checked=on;
+ const button=el('gym32');
+ button.textContent=on?'Geräte ✓':'Geräte aus';
+ button.setAttribute('aria-pressed',String(on));
+ button.title='Geräte und Umrisse '+(on?'ausblenden':'einblenden');
+ scene.userData.equipmentVisible=on;
+ scene.userData.syncEquipment?.()
+}
 function visibility(ids){boardOnly=false;
- resetMeasure();groups.forEach((g,i)=>g.visible=boxes[i].checked=ids.includes(i));el('gym32').textContent=groups[3].visible&&groups[3].getObjectByName('gymCAD')?.visible?'Geräte ✓':'Geräte';draw()
+ resetMeasure();groups.forEach((g,i)=>g.visible=boxes[i].checked=ids.includes(i));syncGym();draw()
 }
 function height(){
  const n=Number(el('cut').value);cut.constant=n===6?100:n;el('level').textContent=n===6?'Alle':n.toFixed(2)+' m';resetMeasure()
@@ -145,7 +156,7 @@ async function init(){
  size();new ResizeObserver(size).observe(canvas);fit();
  names.forEach((name,i)=>{
  const row=document.createElement('label');row.innerHTML='<input type="checkbox"><i style="background:'+colors[i]+'"></i>'+name;el('list').append(row);boxes.push(row.firstChild);
- row.firstChild.onchange=()=>{boardOnly=false;groups[i].visible=boxes[i].checked;if(i===3)el('gym32').textContent=groups[i].visible&&groups[i].getObjectByName('gymCAD')?.visible?'Geräte ✓':'Geräte';resetMeasure()}
+ row.firstChild.onchange=()=>{boardOnly=false;groups[i].visible=boxes[i].checked;if(i===3)syncGym();resetMeasure()}
  });
  for(const key of ['filter','close'])el(key).onclick=()=>el('layers').hidden=!el('layers').hidden;
  el('all').onclick=()=>visibility(names.map((_,i)=>i));el('none').onclick=()=>visibility([]);
@@ -196,11 +207,12 @@ async function init(){
  studio(groups[11],groups[11],cut,draw);sanitation(groups[13],cut);
  sprintLane(groups[10],cut,meshes);const gym=equipment(T,groups[3],cut);
  meshes.push(...gym.group.children);
- const footprints=groups[3].children.filter(o=>o.isLineSegments);scene.userData.footprints=footprints;for(const lines of footprints)lines.visible=false;gym.group.name='gymCAD';const gymButton=el('gym32');gymButton.textContent=groups[3].visible?'Geräte ✓':'Geräte';
- gymButton.onclick=()=>{
-  const on=!gym.group.visible||!groups[3].visible;
-  if(on)groups[3].visible=boxes[3].checked=true;
-  gym.group.visible=on;for(const lines of footprints)lines.visible=!on&&!scene.userData.cadActive;gymButton.textContent=on?'Geräte ✓':'Geräte';draw()
+ // Never substitute the original line drawing for hidden machines.
+ for(const line of groups[3].children)if(line.isLineSegments)line.visible=false;
+ gym.group.name='gymCAD';syncGym();
+ el('gym32').onclick=()=>{
+  groups[3].visible=!groups[3].visible;
+  syncGym();draw()
  };
  stations(scene,groups,meshes,cut,draw);furnish(groups[11],cut,meshes);
  reflectScene=install(scene,groups,meshes,cut);
