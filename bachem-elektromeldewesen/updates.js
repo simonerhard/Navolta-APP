@@ -49,6 +49,7 @@ function needed(el){
  (k===7&&['Installateur-Nr.','Fachkundiger'].includes(t))||
  (k===8&&t==='Kontrollorgan')
  if(src!=='d'){
+ if(k===11&&[26,27].includes(tab8())&&t==='Istwert mit Einheit')return true
  if(k===9&&t==='Frist')return rows[+src].Priorität?.startsWith('2')&&!rows[+src]['Behoben am']
  if(k===10&&!Object.values(rows[+src]).some(x=>x.trim()))return false
  return ({1:['Geräteart','Anzahl'],2:['Geräteart','Anzahl'],3:['Stromkreis / Abgang','Beurteilung'],4:['Stromkreis / Abgang','Beurteilung'],9:['Priorität','Mangel','Ort / Betriebsmittel','Massnahme','Zuständigkeit'],10:['Stromkreis / Abgang','Beurteilung'],11:['Bezeichnung','Beurteilung']}[k]||[]).includes(t)
@@ -57,7 +58,7 @@ function needed(el){
  if(['Prüfdatum','Prüfperson','Prüfumfang','Ergebnis','Prüfplan','Dokumenttyp','Kontrolldatum','Kontrollorgan / Kontakt','Kontrollart','Installationsart','Installationsbeschrieb','Netzbetreiber','Anschluss','Netzanschlusspunkt','Betriebsweise','Zone Gas / Staub','Betriebsmittel','Kennzeichnung','Status'].includes(t))return true
  if(t==='Schutzsystem')return k===7||d.Installationsart!=='Demontage'
  if(t==='Kontrollperiode')return d.Kontrollart==='Periodische Kontrolle'
- if(t==='Messgerät / Seriennummer')return [3,4].includes(k)
+ if(t==='Messgerät / Seriennummer')return [3,4].includes(k)||[8,13,22,26,27].includes(tab8())
  if(t==='Massnahmen')return d.Ergebnis==='Mängel festgestellt'
  if(t==='Kontrollberechtigte Person')return k===7&&d.Kontrollart!=='Schlusskontrolle'
  return false

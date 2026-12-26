@@ -37,7 +37,7 @@ function variant(name){checkpoint('Typ gewechselt');attempt=false;
  p.more[id]=d
  let fallback={Status:'Entwurf',rows:[{}],[group]:name}
  d=p.d[k]=p.more[k+'_'+name]||fallback
- rows=d.rows;files=[];$('includeDetails').checked=false;$('attach').value='';showFiles();render();save()
+ rows=d.rows;files=[];$('includeDetails').checked=false;$('attach').value='';showFiles();render();save();if(k===11)$('form').querySelector('[data-name=Dokumenttyp]')?.scrollIntoView({block:'start'})
 }
 function go(i){checkpoint('Formular gewechselt');attempt=false;k=i;p=list[idx];d=p.d[k];doc=docs[k];rows=d.rows;files=[];$('includeDetails').checked=false;$('attach').value='';showFiles();render();save();window.scrollTo(0,0)}
 function showFiles(){
@@ -83,11 +83,11 @@ function render(){
  navigation();$('phase').textContent='Bubendorf   /   '+doc[1];$('title').textContent=doc[0]
  $('form').innerHTML=panel(6,'Anlagendaten',grid(common,'c')+'<hr><details><summary>Eigentümer, Installateur und Kontrollorgan</summary>'+grid(contacts,'c')+'</details>','<span class=pill id=pill>'+esc(d.Status)+'</span>')+
  panel(doc[2],['Installation','Anschlussdaten','Netzdaten'][k]||'Kontrollangaben',((k===10||k===11)?'<p style="margin-bottom:16px">Zuerst die Art auswählen. Jeder Typ hat eigene Eingaben und Beilagen werden beim Wechsel zurückgesetzt.</p>':'')+grid(doc[3]))+
- (doc[4]?panel(11,doc[4]+' erfassen',rows.map((r,j)=>'<div class="line rowBtns"><strong>'+doc[4]+' '+(j+1)+'</strong>'+(rows.length>1?'<button onclick="rows.splice('+j+',1);change();render();save()">Entfernen</button>':'')+'</div>'+grid(doc[5],String(j))+'<hr>').join('')+'<button onclick="rows.push({});change();render();save()">＋ '+doc[4]+' hinzufügen</button>'):'')+questions()+panel(9,'Bearbeitung und Termine',grid(flow));decorate()}
+ bar8()+(doc[4]&&!(k===11&&terminal8())?panel(11,doc[4]+' erfassen',rows.map((r,j)=>'<div class="line rowBtns"><strong>'+doc[4]+' '+(j+1)+'</strong>'+(rows.length>1?'<button onclick="rows.splice('+j+',1);change();render();save()">Entfernen</button>':'')+'</div>'+grid(doc[5],String(j))+'<hr>').join('')+'<button onclick="rows.push({});change();render();save()">＋ '+doc[4]+' hinzufügen</button>'):'')+questions()+panel(9,'Bearbeitung und Termine',grid(flow));decorate();photoPanel8();update8()}
 $('form').oninput=e=>{let {src,name}=e.target.dataset;if(!name)return;let o=src==='c'?p.c:src==='d'?d:rows[+src];if(name==='Prüfplan'||name==='Dokumenttyp'){variant(e.target.value);return}o[name]=e.target.value;change();if(name==='Status'){$('pill').textContent=d.Status;navigation()}save();if(name==='Prüfplan')render()}
 const closeBtn='<button onclick="$(&quot;dlg&quot;).close()">Schliessen</button>'
 function modal(s){$('dlg').innerHTML=s;$('dlg').showModal()}
-function manage(){checkpoint('Datenverwaltung');modal('<h2>Anlagen verwalten</h2><p>Die Eingaben bleiben in diesem Browser. Die Sicherung enthält alle Anlagen mit Historie, ohne Dateianhänge. Importierte Anlagen werden ergänzt.</p><div class=actions><button onclick="download(new Blob([JSON.stringify(list)]),\'Bachem-Anlagen.json\')">Alle sichern</button><button onclick="$(\'imp\').click()">Importieren</button><input type=file accept=.json id=imp style="display:none" onchange="restore(this)">'+closeBtn+'</div><hr><h2>'+esc(label(p))+'</h2>'+docs.map(([t],i)=>'<p>'+t+' · '+esc(p.d[i].Status)+' '+esc(p.d[i].Frist||'')+'</p>').join('')+'<button onclick="removeProject()">Anlage löschen</button>')}
+function manage(){checkpoint('Datenverwaltung');modal('<h2>Anlagen verwalten</h2><p>Die Eingaben bleiben in diesem Browser. Die Sicherung enthält alle Anlagen mit Historie, ohne Fotos und Dateianhänge. Importierte Anlagen werden ergänzt.</p><div class=actions><button onclick="download(new Blob([JSON.stringify(list)]),\'Bachem-Anlagen.json\')">Alle sichern</button><button onclick="$(\'imp\').click()">Importieren</button><input type=file accept=.json id=imp style="display:none" onchange="restore(this)">'+closeBtn+'</div><hr><h2>'+esc(label(p))+'</h2>'+docs.map(([t],i)=>'<p>'+t+' · '+esc(p.d[i].Status)+' '+esc(p.d[i].Frist||'')+'</p>').join('')+'<button onclick="removeProject()">Anlage löschen</button>')}
 function removeProject(){
  const target=p
  modal('<h2>Anlage löschen?</h2><strong>'+esc(label(target))+'</strong><p>Eintrag '+(idx+1)+' von '+list.length+' · '+esc(target.c['Auftrags-Nr. Besteller']||'')+'</p><p>Alle Formulare und die Historie dieser Anlage werden in diesem Browser endgültig gelöscht. Bereits exportierte Dateien bleiben erhalten.</p><div class=actions><button autofocus onclick="$(&quot;dlg&quot;).close()">Abbrechen</button><button id=erase>Endgültig löschen</button></div>')
@@ -96,7 +96,7 @@ function removeProject(){
  const next=list.filter((_,i)=>i!==idx),pos=Math.max(0,Math.min(idx,next.length-1))
  if(!next.length)next.push(fresh())
  try{localStorage.setItem(key,JSON.stringify(next))}catch{return alert('Löschen konnte nicht gespeichert werden.')}
- clearTimeout(timer);dirty=false;list=next;$('dlg').close();choose(pos)
+ clearTimeout(timer);dirty=false;list=next;$('dlg').close();choose(pos);clean8()
  }
 }
 async function restore(input){try{let a=JSON.parse(await input.files[0].text()),valid=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.entries(o).every(([k,v])=>typeof v==='string'||(k==='rows'&&Array.isArray(v)&&v.length&&v.every(valid)));if(!Array.isArray(a)||!a.length||!a.every(x=>validProject(x)&&valid(x.c)&&(!x.more||Object.values(x.more).every(y=>valid(y)&&Array.isArray(y.rows)))&&x.d?.length===docs.length&&x.d.every(y=>valid(y)&&Array.isArray(y.rows))))throw 1;let i=list.length;list.push(...a);$('dlg').close();choose(i)}catch{alert('Ungültige Anlagensicherung.')}}

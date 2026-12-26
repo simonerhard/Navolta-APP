@@ -46,7 +46,7 @@ function eml(sub,body,parts){
  return lines.concat('--'+bound+'--','').join(cr)}
 let overflowNotes=[]
 async function output(mail,omit=false){
- if(!jump())return;checkpoint(mail?"Outlook vorbereitet":"PDF erstellt",true)
+ if(check8())return alert(check8());if(!jump())return;checkpoint(mail?"Outlook vorbereitet":"PDF erstellt",true)
  let part=t=>String(t||'').normalize('NFC').replace(/[^0-9a-zA-ZäöüÄÖÜ-]+/g,'_').replace(/^_+|_+$/g,'')
  const kind=part(d.Prüfplan||(d.Dokumenttyp==='Beleuchtungsmessung'?'Luxmessungen':d.Dokumenttyp)||doc[1])
  let name=['BBU',part(p.c.Gebäude).slice(0,15),part(p.c['Anlage / Apparatur']).slice(0,74).replace(/_+$/,''),kind.slice(0,44)].filter(Boolean).join('_')
