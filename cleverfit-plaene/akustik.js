@@ -48,40 +48,8 @@ if(document.getElementById('plan')){
  if(key==='isw')window.chooseSpeaker(new URLSearchParams(location.search).get('ls'));
  document.getElementById('audioDocs').onclick=()=>info();window.audioLayer()
 }
-// cf8.bin: 21 BIM pendants, each with ceiling foot, lower and upper shell,
-// trim and suspension. Keep face offsets stable for measurement and picking.
-function originalSpeakers(scene){
- const ids=new Set(),batches=[];
- for(const [from,to] of [[1277,1297],[1644,1662],[2050,2068],[2539,2559],[2684,2704],[3445,3446],[3849,3850]])
-  for(let id=from;id<=to;id++)ids.add(id);
- scene.traverse(o=>{
-  const {g,existing,ends,bim,elIndex}=o.userData;
-  if(g!==8||!o.geometry?.index||!(existing&&ends||bim&&elIndex))return;
-  const index=o.geometry.index,arr=index.array,ranges=[];
-  function remember(start,end){ranges.push([start,arr.slice(start,end)])}
-  if(elIndex){
-   // Walkthrough tiles use per-vertex BIM IDs instead of consecutive faces.
-   let start=-1;
-   for(let i=0;i<=arr.length;i+=3){
-    const speaker=i<arr.length&&ids.has(elIndex[arr[i]]);
-    if(speaker&&start===-1)start=i;
-    if(!speaker&&start!==-1){remember(start,i);start=-1}
-   }
-  }else for(const id of ids)if(ends[id]>ends[id-1])remember(ends[id-1]*3,ends[id]*3);
-  if(ranges.length)batches.push({index,ranges})
- });
- return hidden=>{
-  for(const {index,ranges} of batches){
-   for(const [start,original] of ranges){
-    if(hidden)index.array.fill(original[0],start,start+original.length);
-    else index.array.set(original,start)
-   }
-   index.needsUpdate=true
-  }
- }
-}
 window.makeAudio=(T,scene,meshes,cut,update)=>{
- const hideOriginals=originalSpeakers(scene);
+
  if(meshes)document.getElementById('audioBtn').title='Lautsprecher ein- und ausblenden · Höhe schematisch';
  const badges=[];
  const group=new T.Group();group.visible=false;scene.add(group);
@@ -109,7 +77,7 @@ window.makeAudio=(T,scene,meshes,cut,update)=>{
   add(new T.TorusGeometry(rim,.009,6,32),new T.MeshBasicMaterial({...cfg,color:color[d.t]}),base-.009);
   if(small)for(const m of group.children.slice(start)){m.scale.set(.80,.80,.80);m.position.z=z+.8*(m.position.z-z)}
  }
- btn.onclick=()=>{state(!on);hideOriginals(on);group.visible=on;if(on&&meshes&&cut.constant<3.75){const h=document.getElementById('cut');h.value=6;h.dispatchEvent(new Event('input'))}update()};
+ btn.onclick=()=>{state(!on);group.visible=on;if(on&&meshes&&cut.constant<3.75){const h=document.getElementById('cut');h.value=6;h.dispatchEvent(new Event('input'))}update()};
  if(location.hash==='#audio'||location.hash==='#isw'||location.hash==='#kursraum')btn.click();
  scene.userData.layoutAudio=camera=>{
   if(!group.visible||!badges.length)return;

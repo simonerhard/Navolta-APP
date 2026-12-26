@@ -42,6 +42,8 @@ async function read(file){
  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 function make(g,b){
+ // cf8.bin – 21 alte Lautsprecher einschliesslich Seilen und Haltern. Elementnummern beibehalten.
+ const isOldSpeaker=id=>id>=1277&&id<=1297||id>=1644&&id<=1662||id>=2050&&id<=2068||id>=2539&&id<=2559||id>=2684&&id<=2704||id===3445||id===3446||id===3849||id===3850;
  const head=new Uint32Array(b,0,2),pos=new Float32Array(head[0]*3),idx=new Uint32Array(head[1]*3),color=new Uint8Array(pos.length),ends=[];
  const panes=[];let j=8,k=0,m=0;
  while(j<b.byteLength){
@@ -54,6 +56,7 @@ function make(g,b){
    for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
    if(g===7&&labels[g][ends.length]==='Glas'){panes.push(...idx.subarray(m-ni,m));idx.fill(0,m-ni,m)}
    if(g===8&&((ends.length>=3744&&ends.length<=3753)||(ends.length>=3761&&ends.length<=3765)||ends.length===3775))idx.fill(0,m-ni,m);
+   if(g===8&&isOldSpeaker(ends.length))idx.fill(0,m-ni,m);
    if(g===11&&stationParts(ends.length))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
    if(g===10&&((ends.length>=3279&&ends.length<=3282)||ends.length===3154||(ends.length>=3439&&ends.length<=3443)))idx.fill(0,m-ni,m);

@@ -502,6 +502,8 @@ function material(){
 }
 const mats=[],equipmentLayer=new T.Group();
 function make(g,b){
+ // cf8.bin – 21 alte Lautsprecher einschliesslich Seilen und Haltern. Elementnummern beibehalten.
+ const isOldSpeaker=id=>id>=1277&&id<=1297||id>=1644&&id<=1662||id>=2050&&id<=2068||id>=2539&&id<=2559||id>=2684&&id<=2704||id===3445||id===3446||id===3849||id===3850;
  const head=new Uint32Array(b,0,2),pos=new Float32Array(head[0]*3),idx=new Uint32Array(head[1]*3),color=new Uint8Array(pos.length),ends=[];
  let j=8,k=0,m=0;const types=new Float32Array(head[0]),glass=[],elIndex=g===8?new Uint16Array(head[0]):null;
  while(j<b.byteLength){
@@ -516,6 +518,7 @@ function make(g,b){
    const start=k/3;if(elIndex)elIndex.fill(ends.length,start,start+n);
    const id=ends.length;if(g===11&&id===4059)movable.push({id,pos,start,n});if(g===8&&((id>=3744&&id<=3753)||(id>=3761&&id<=3765)||id===3775)){m+=ni;k+=n*3;ends.push(0);continue}
    if(/^Glas$/.test(name)){for(let h=0;h<ni;h++)glass.push(ix[h]+start);m+=ni}else for(let h=0;h<ni;h++)idx[m++]=ix[h]+k/3;
+   if(g===8&&isOldSpeaker(id))idx.fill(0,m-ni,m);
    if(g===13&&id>=266&&id<=271)idx.fill(0,m-ni,m);
    if(g===11&&(stationParts(ends.length)||id===4052||id===4053))idx.fill(0,m-ni,m);
    // Nur die Beschriftungen auf dem Lounge-Boden ausblenden.
