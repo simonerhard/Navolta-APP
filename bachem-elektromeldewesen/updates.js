@@ -41,19 +41,42 @@ function resume(i){
  Object.assign(p,old);$('dlg').close();go(old.last);checkpoint('Wiederaufgenommen',true)
 }
 function fields(){return Array.from($('form').querySelectorAll('[data-name]'))}
+function needed(el){
+ const {name:t,src}=el.dataset
+ if(src==='c')return ['Anlage / Apparatur','Gebäude','Raum','Installationsfirma','Sachbearbeitung'].includes(t)||
+ ([0,1,7].includes(k)&&['Eigentümer','Adresse'].includes(t))||
+ ([0,1].includes(k)&&['Auftraggeber','Telefon / E-Mail'].includes(t))||
+ (k===7&&['Installateur-Nr.','Fachkundiger'].includes(t))||
+ (k===8&&t==='Kontrollorgan')
+ if(src!=='d'){
+ if(k===9&&t==='Frist')return rows[+src].Priorität?.startsWith('2')&&!rows[+src]['Behoben am']
+ if(k===10&&!Object.values(rows[+src]).some(x=>x.trim()))return false
+ return ({1:['Geräteart','Anzahl'],2:['Geräteart','Anzahl'],3:['Stromkreis / Abgang','Beurteilung'],4:['Stromkreis / Abgang','Beurteilung'],9:['Priorität','Mangel','Ort / Betriebsmittel','Massnahme','Zuständigkeit'],10:['Stromkreis / Abgang','Beurteilung'],11:['Bezeichnung','Beurteilung']}[k]||[]).includes(t)
+ }
+ if(plan()&&t.startsWith(plan())&&/^\d+( Notiz)?$/.test(t.slice(plan().length)))return !t.endsWith(' Notiz')||d[t.slice(0,-6)]==='n.i.O.'
+ if(['Prüfdatum','Prüfperson','Prüfumfang','Ergebnis','Prüfplan','Dokumenttyp','Kontrolldatum','Kontrollorgan / Kontakt','Kontrollart','Installationsart','Installationsbeschrieb','Netzbetreiber','Anschluss','Netzanschlusspunkt','Betriebsweise','Zone Gas / Staub','Betriebsmittel','Kennzeichnung','Status'].includes(t))return true
+ if(t==='Schutzsystem')return k===7||d.Installationsart!=='Demontage'
+ if(t==='Kontrollperiode')return d.Kontrollart==='Periodische Kontrolle'
+ if(t==='Messgerät / Seriennummer')return [3,4].includes(k)
+ if(t==='Massnahmen')return d.Ergebnis==='Mängel festgestellt'
+ if(t==='Kontrollberechtigte Person')return k===7&&d.Kontrollart!=='Schlusskontrolle'
+ return false
+}
 function progress(){
- let all=fields(),miss=[]
+ let all=fields(),miss=[],total=0
  for(let el of all){
- el.required=true
- let invalid=!el.value.trim()||!el.validity.valid
+ el.required=needed(el)
+ el.closest('label').classList.toggle('mandatory',el.required)
+ if(el.required)total++
+ let invalid=(el.required&&!el.value.trim())||!el.validity.valid
  if(invalid)miss.push(el)
  el.classList.toggle('bad',invalid&&attempt)
  el.setAttribute('aria-invalid',String(invalid&&attempt))
  }
- $('count').textContent=miss.length?miss.length+' von '+all.length+' Feldern offen':'Alle '+all.length+' Felder ausgefüllt'
+ $('count').textContent=miss.length?miss.length+' von '+total+' Pflichtfeldern offen':'Alle '+total+' Pflichtfelder ausgefüllt'
  $('jump').hidden=!miss.length
  $('count').style.color=attempt&&miss.length?'#a33117':'#13487a'
- $('meter').max=all.length;$('meter').value=all.length-miss.length
+ $('meter').max=total;$('meter').value=total-miss.length
  return miss
 }
 function jump(){
@@ -67,10 +90,10 @@ function jump(){
 function decorate(){
  for(let el of fields()){
  let name=el.dataset.name
- if(dateFlags.includes(name)){
+ if(dateFlags.includes(name)&&!(name==='Frist'&&el.dataset.src!=='d')){
  let wrapper=el.parentElement,button=document.createElement('button')
  let flag=name==='Frist'?'Keine Frist':name==='Nachkontrolle'?'Nicht vorgesehen':name==='Arbeitsbeginn'||name==='Inbetriebnahme'?'Noch nicht festgelegt':'Noch nicht erfolgt'
- let stored=d[name]
+ let stored=(el.dataset.src==='d'?d:rows[+el.dataset.src])[name]
  function toggle(on){el.type=on?'text':'date';el.readOnly=on;el.value=on?flag:'';button.textContent=on?'Datum eintragen':flag}
  button.type='button';button.className='flag';button.textContent=flag
  if(stored===flag)toggle(true)

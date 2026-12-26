@@ -13,7 +13,7 @@ const docs=[
 ['Schlusskontrolle','SK',5,test+';Sicherheitsberater;Protokoll-Nr.;Massnahmen*'],
 ['Sicherheitsnachweis','SiNa',5,'Kontrollart:Schlusskontrolle|Technische Kontrolle|Periodische Kontrolle|Abnahmekontrolle;Kontrollperiode:1 Jahr|3 Jahre|5 Jahre|10 Jahre|20 Jahre|Andere;Schutzsystem:TN-S|TN-C|TN-C-S|TT|IT|Schema III|Andere;Raumart / Ex-Zone;MSRE-Schema;Protokoll-Nr.;'+test+';Fachkundige Person;Kontrollberechtigte Person;Datum der Übergabe@;Nachweise / Unterschriften*'],
 ['Abnahmekontrolle','AK',3,test+';Kontrollbericht;Nachkontrolle@'],
-['Mängelbericht','MB',0,'Kontrolldatum@;Kontrollorgan / Kontakt;Bericht-Nr.','Mangel','Ort / Betriebsmittel;Mangel*;Massnahme*;Zuständigkeit;Frist@;Behoben am@;Nachweis / Visum'],
+['Mängelbericht','MB',0,'Kontrolldatum@;Kontrollorgan / Kontakt;Bericht-Nr.','Mangel','Priorität:1 – Sofort|2 – Mit Frist|3 – Empfehlung;Ort / Betriebsmittel;Mangel*;Massnahme*;Zuständigkeit;Frist@;Behoben am@;Nachweis / Visum'],
 ['Ex-Prüfung','EX',5,'Prüfplan:Ex d|Ex e|Ex i|Ex t|Ex p;Zone Gas / Staub;Betriebsmittel;Kennzeichnung;'+test,'Messung',measure],
 ['Zusatzprotokoll','ZP',9,'Dokumenttyp:Motoren|Motoren Foto|Ik Berechnung FU|Ik Berechnung Gruppe|EX-i Messprotokoll|EX-i Übereinstimmungserklärung|EX-i Nachweis|Bauartnachweis|Stücknachweis|Etikette|Funktionserhalt|Bodenableitfähigkeit|Erdungsmessung|Beleuchtungsmessung|Dokumentationskontrolle|Kontrollbericht;'+test,'Position','Bezeichnung;Referenz / Foto;Sollwert mit Einheit;Istwert mit Einheit;Beurteilung;Beschreibung*']]
 const common='Anlage / Apparatur;Gebäude;Raum;Stockwerk;Auftrags-Nr. Besteller;Auftrags-Nr. Installateur;Laufnummer Netzbetreiber;Projekt / MAPPS-Nr.;Schema-Nr.',contacts='Eigentümer;Adresse;Telefon;Auftraggeber;Kontakt Auftraggeber;Adresse Auftraggeber;Installationsfirma;Installateur-Nr.;Fachkundiger;Adresse Installationsfirma;Telefon / E-Mail;Kontrollorgan;Kontrollorgan-Nr.;Kontrollberechtigte Person;Adresse Kontrollorgan;Kontakt Kontrollorgan;Unabhängigkeit / Akkreditierung;Sachbearbeitung;E-Mail Sachbearbeitung',flow='Status:Entwurf|In Bearbeitung|Zur Prüfung|Eingereicht|Rückfrage|Abgeschlossen|Entfällt;Zuständig;Frist@;Dokumentdatum@;Versandt am@;Version;Rückmeldung / nächste Schritte*'
@@ -75,7 +75,7 @@ function field(spec,source='d',display=''){
 function grid(s,src){return '<div class=grid>'+s.split(';').map(x=>field(x,src)).join('')+'</div>'}
 function panel(i,title,content,extra=''){return '<div class=panel><div class=line><h2>'+icon(i)+title+'</h2>'+extra+'</div>'+content+'</div>'}
 function plan(){return k===5?'Checkliste':k===10?d.Prüfplan:''}
-function isHeading(t){return t===t.toUpperCase()&&t.length>3}
+function isHeading(t){return t==='Sicherheitseinrichtungen überprüft:'||t==='Prüfplan EN 60079-17 oder gleichwertig'||(t!=='NOT-AUS'&&t===t.toUpperCase()&&t.length>3)}
 function questions(){let a=plan();if(!checks[a])return '';return panel(3,'Prüfpunkte '+esc(a),checks[a].map((t,i)=>isHeading(t)?'<h3>'+esc(t)+'</h3>':'<div class=check><span>'+esc(t)+'</span>'+field(a+i+':i.O.|n.i.O.|n.a.','d',' ')+field(a+i+' Notiz','d',' ')+'</div>').join(''))}
 function navigation(){$('nav').innerHTML=docs.map(([t,b,i],j)=>({0:'Anmeldung',3:'Prüfung',7:'Nachweise'}[j]?'<h3>'+({0:'Anmeldung',3:'Prüfung',7:'Nachweise'}[j])+'</h3>':'')+'<button class="'+(k===j?'active':'')+'" onclick="go('+j+')">'+icon(i)+(j===1?'Anschlussgesuch (TAG)':t)+(p.d[j].Status!=='Entwurf'?'<span class=dot></span>':'')+'</button>').join('')+'<hr><button onclick="training()">Schulungsvideo</button><a href="Anleitung.pdf" download>'+icon(8)+'Anleitung (PDF)</a>'}
 function render(){
@@ -87,7 +87,17 @@ $('form').oninput=e=>{let {src,name}=e.target.dataset;if(!name)return;let o=src=
 const closeBtn='<button onclick="$(&quot;dlg&quot;).close()">Schliessen</button>'
 function modal(s){$('dlg').innerHTML=s;$('dlg').showModal()}
 function manage(){checkpoint('Datenverwaltung');modal('<h2>Anlagen verwalten</h2><p>Die Eingaben bleiben in diesem Browser. Die Sicherung enthält alle Anlagen mit Historie, ohne Dateianhänge. Importierte Anlagen werden ergänzt.</p><div class=actions><button onclick="download(new Blob([JSON.stringify(list)]),\'Bachem-Anlagen.json\')">Alle sichern</button><button onclick="$(\'imp\').click()">Importieren</button><input type=file accept=.json id=imp style="display:none" onchange="restore(this)">'+closeBtn+'</div><hr><h2>'+esc(label(p))+'</h2>'+docs.map(([t],i)=>'<p>'+t+' · '+esc(p.d[i].Status)+' '+esc(p.d[i].Frist||'')+'</p>').join('')+'<button onclick="removeProject()">Anlage löschen</button>')}
-function removeProject(){if(confirm('Aktuelle Anlage mit allen Dokumentdaten löschen?')){list.splice(idx,1);if(!list.length)list.push(fresh());$('dlg').close();choose(0)}}
+function removeProject(){
+ const target=p
+ modal('<h2>Anlage löschen?</h2><strong>'+esc(label(target))+'</strong><p>Eintrag '+(idx+1)+' von '+list.length+' · '+esc(target.c['Auftrags-Nr. Besteller']||'')+'</p><p>Alle Formulare und die Historie dieser Anlage werden in diesem Browser endgültig gelöscht. Bereits exportierte Dateien bleiben erhalten.</p><div class=actions><button autofocus onclick="$(&quot;dlg&quot;).close()">Abbrechen</button><button id=erase>Endgültig löschen</button></div>')
+ $('erase').onclick=()=>{
+ if(conflict||list[idx]!==target)return alert('Die Daten haben sich geändert. Bitte sichern und neu laden.')
+ const next=list.filter((_,i)=>i!==idx),pos=Math.max(0,Math.min(idx,next.length-1))
+ if(!next.length)next.push(fresh())
+ try{localStorage.setItem(key,JSON.stringify(next))}catch{return alert('Löschen konnte nicht gespeichert werden.')}
+ clearTimeout(timer);dirty=false;list=next;$('dlg').close();choose(pos)
+ }
+}
 async function restore(input){try{let a=JSON.parse(await input.files[0].text()),valid=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.entries(o).every(([k,v])=>typeof v==='string'||(k==='rows'&&Array.isArray(v)&&v.length&&v.every(valid)));if(!Array.isArray(a)||!a.length||!a.every(x=>validProject(x)&&valid(x.c)&&(!x.more||Object.values(x.more).every(y=>valid(y)&&Array.isArray(y.rows)))&&x.d?.length===docs.length&&x.d.every(y=>valid(y)&&Array.isArray(y.rows))))throw 1;let i=list.length;list.push(...a);$('dlg').close();choose(i)}catch{alert('Ungültige Anlagensicherung.')}}
 choose(list[Number(localStorageSafe())]?Number(localStorageSafe()):0)
 function localStorageSafe(){try{return localStorage.getItem(lastKey)||0}catch{return 0}}

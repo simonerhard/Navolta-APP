@@ -11,17 +11,17 @@ function sections(){
  if(files.length)all.push(['Separate E-Mail-Beilagen',files.map(f=>['Datei',f.name])])
  return all
 }
-function pdf(){
+function pdf(data=sections()){
  let objects=['','<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'],pages=[],y,s
  const ink='0.06 0.19 0.33',blue='0.01 0.30 0.59',gray='0.3 0.39 0.48',white='1 1 1'
  function enc(t){return String(t).replace(/Ω/g,'Ohm').replace(/²/g,'²').replace(/[–—]/g,'-').replace(/’/g,"'").replace(/…/g,'...').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/[“”„]/g,'"').replace(/[^ -~\xa0-\xff]/g,'?').replace(/[()\\]/g,'\\$&')}
  function box(x,y,w,h,c){s+=c+' rg '+x+' '+(842-y-h)+' '+w+' '+h+' re f\n'}
  function txt(x,y,t,z=10,b=0,c=ink){s+='BT /F'+(b?4:3)+' '+z+' Tf '+c+' rg '+x+' '+(842-y)+' Td ('+enc(t)+') Tj ET\n'}
  function start(){s='';box(0,0,595,96,ink);box(0,96,595,4,'0.02 0.66 0.75');txt(36,33,'BACHEM AG    /    BUBENDORF                                     ELEKTRO-MELDEWESEN',11,1,white);txt(36,71,doc[0],21,1,white);txt(36,125,label(p).slice(0,50),11,1);txt(410,125,'Status: '+d.Status,10,1,blue);y=142}
- function end(){box(36,788,523,1,blue);txt(36,806,'Erfassungsblatt  /  Ohne Unterschrift  /  '+new Date().toLocaleDateString('de-CH'),9,0,gray);txt(500,806,'Seite '+(pages.length+1),9,1);pages.push(s)}
+ function end(){box(36,788,523,1,blue);txt(36,806,'Beiblatt  /  Ohne Unterschrift  /  '+new Date().toLocaleDateString('de-CH'),9,0,gray);txt(500,806,'Seite '+(pages.length+1),9,1);pages.push(s)}
  function wrap(t,n){return t.replace(/Ω/g,'Ohm').split(/\n/).flatMap(l=>{let a=[];while(l.length>n){let i=l.lastIndexOf(' ',n);if(i<n/2)i=n;a.push(l.slice(0,i));l=l.slice(i).trimStart()}a.push(l);return a})}
  start()
- for(let [title,lines] of sections()){
+ for(let [title,lines] of data){
  if(!lines.length)continue
  function heading(){box(36,y,523,24,'0.89 0.94 0.98');txt(44,y+16,title,11,1,blue);y+=29}
  if(y>719){end();start()}heading()
@@ -30,7 +30,7 @@ function pdf(){
  for(let j=0;j<count;j++){if(y>754){end();start();heading()}txt(44,y+12,left[j]||'',9,1,gray);txt(224,y+12,right[j]||'',10);y+=14}
  y+=5;box(40,y,514,.5,'0.82 0.87 0.91');y+=4}
  y+=9}
- if(y>700){end();start()}txt(38,y+14,'Originalformulare und erforderliche Unterschriften separat beilegen.',10,1,blue);txt(38,y+32,'Empfang: '+addr,10);end()
+ if(y>700){end();start()}txt(38,y+14,'Bitte alle Angaben prüfen und erforderliche Unterschriften einholen.',10,1,blue);txt(38,y+32,'Empfang: '+addr,10);end()
  objects[2]='<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(5+2*i)+' 0 R').join(' ')+'] >>'
  for(let stream of pages){objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F3 3 0 R /F4 4 0 R >> >> /Contents '+(objects.length+1)+' 0 R >>');objects.push('<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream')}
  let out='%PDF-1.4\n',xref='xref\n0 '+objects.length+'\n0000000000 65535 f \n'
@@ -44,17 +44,21 @@ function eml(sub,body,parts){
  let used=new Set()
  for(let [name,type,buf] of parts){let base=name.replace(/[^A-Za-z0-9._-]/g,'_'),fname=base,n=1;while(used.has(fname.toLowerCase()))fname=(++n)+'_'+base;used.add(fname.toLowerCase());lines.push('--'+bound,'Content-Type: '+type+'; name="'+fname+'"','Content-Disposition: attachment; filename="'+fname+'"','Content-Transfer-Encoding: base64','',(b64(buf).match(/.{1,76}/g)||[]).join(cr))}
  return lines.concat('--'+bound+'--','').join(cr)}
-function output(mail){
+async function output(mail){
  if(!jump())return;checkpoint(mail?"Outlook vorbereitet":"PDF erstellt",true)
  let name=subject().replace(/[^A-Za-z0-9äöüÄÖÜ_.-]+/g,'_').slice(0,150)
- if(!mail)return download(new Blob([pdf()],{type:'application/pdf'}),name+'.pdf')
+ let bytes
+ const before=JSON.stringify([p,k,files.map(f=>f.name)])
+ try{bytes=await originalPDF()}catch(e){console.error(e);return modal('<h2>PDF konnte nicht erstellt werden</h2><p>'+esc(e.message)+'</p>'+closeBtn)}
+ if(before!==JSON.stringify([p,k,files.map(f=>f.name)]))return alert('Eingaben geändert. Bitte PDF nochmals erstellen.')
+ if(!mail)return download(new Blob([bytes],{type:'application/pdf'}),name+'.pdf')
  let missing=['Anlage / Apparatur','Gebäude','Raum'].filter(t=>!p.c[t]?.trim())
  if(missing.length)return modal('<h2>Anlage ergänzen</h2><p>Für die Zuordnung im Outlook-Betreff fehlen '+missing.join(', ')+'.</p>'+closeBtn)
- let body='Guten Tag\n\nIm Anhang erhalten Sie das Erfassungsblatt für '+(d.Dokumenttyp||doc[0])+' zur Anlage '+label(p)+'.\nBearbeitungsstand: '+d.Status+'.\n\nFreundliche Grüsse\n'+(p.c.Sachbearbeitung||'')
+ let body='Guten Tag\n\nIm Anhang erhalten Sie die Unterlagen für '+(d.Dokumenttyp||doc[0])+' zur Anlage '+label(p)+'.\nBearbeitungsstand: '+d.Status+'.\n\nFreundliche Grüsse\n'+(p.c.Sachbearbeitung||'')
  modal('<h2>'+icon(7)+'Outlook-Entwurf</h2><p>An '+addr+'</p><p><b>'+esc(subject())+'</b></p><textarea id=body rows=7>'+esc(body)+'</textarea><p>1 PDF und '+files.length+' weitere Beilage(n). Die EML-Datei in Outlook öffnen, Anhänge prüfen und selbst senden. Falls sie schreibgeschützt öffnet, über «Weiterleiten» den Empfänger neu einsetzen.</p><div class=actions><button class=primary id=send>Entwurf herunterladen</button>'+closeBtn+'</div><p id=notice></p>')
  $('send').onclick=async()=>{try{
  if(files.reduce((n,f)=>n+f.size,0)>18000000)throw Error('Beilagen bitte auf insgesamt 18 MB reduzieren.')
- let parts=[[name+'.pdf','application/pdf',pdf()]]
+ let parts=[[name+'.pdf','application/pdf',bytes]]
  for(let f of files)parts.push([f.name,f.type||'application/octet-stream',new Uint8Array(await f.arrayBuffer())])
  download(new Blob([eml(subject(),$('body').value||'Guten Tag',parts)],{type:'message/rfc822'}),name+'.eml')
  $('notice').textContent='Entwurf erstellt. Nach dem Versand das Versanddatum nachtragen.'
