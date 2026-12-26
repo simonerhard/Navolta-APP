@@ -8,7 +8,7 @@ function sections(){
  if(doc[4])rows.forEach((r,j)=>all.push([doc[4]+' '+(j+1),pairs(doc[5],r)]))
  let a=plan();if(checks[a])all.push(['Prüfpunkte '+a,checks[a].map((t,i)=>isHeading(t)?[t,'']: [d[a+i]||'Offen',t+(d[a+i+' Notiz']?' / '+d[a+i+' Notiz']:'')])])
  all.push(['Bearbeitung',pairs(flow,d)])
- if(files.length)all.push(['Separate E-Mail-Beilagen',files.map(f=>['Datei',f.name])])
+ 
  return all
 }
 function pdf(data=sections()){
@@ -44,22 +44,31 @@ function eml(sub,body,parts){
  let used=new Set()
  for(let [name,type,buf] of parts){let base=name.replace(/[^A-Za-z0-9._-]/g,'_'),fname=base,n=1;while(used.has(fname.toLowerCase()))fname=(++n)+'_'+base;used.add(fname.toLowerCase());lines.push('--'+bound,'Content-Type: '+type+'; name="'+fname+'"','Content-Disposition: attachment; filename="'+fname+'"','Content-Transfer-Encoding: base64','',(b64(buf).match(/.{1,76}/g)||[]).join(cr))}
  return lines.concat('--'+bound+'--','').join(cr)}
-async function output(mail){
+let overflowNotes=[]
+async function output(mail,omit=false){
  if(!jump())return;checkpoint(mail?"Outlook vorbereitet":"PDF erstellt",true)
- let name=subject().replace(/[^A-Za-z0-9äöüÄÖÜ_.-]+/g,'_').slice(0,150)
+ let part=t=>String(t||'').normalize('NFC').replace(/[^0-9a-zA-ZäöüÄÖÜ-]+/g,'_').replace(/^_+|_+$/g,'')
+ const kind=part(d.Prüfplan||(d.Dokumenttyp==='Beleuchtungsmessung'?'Luxmessungen':d.Dokumenttyp)||doc[1])
+ let name=['BBU',part(p.c.Gebäude).slice(0,15),part(p.c['Anlage / Apparatur']).slice(0,74).replace(/_+$/,''),kind.slice(0,44)].filter(Boolean).join('_')
  let bytes
  const before=JSON.stringify([p,k,files.map(f=>f.name)])
  try{bytes=await originalPDF()}catch(e){console.error(e);return modal('<h2>PDF konnte nicht erstellt werden</h2><p>'+esc(e.message)+'</p>'+closeBtn)}
  if(before!==JSON.stringify([p,k,files.map(f=>f.name)]))return alert('Eingaben geändert. Bitte PDF nochmals erstellen.')
+ if(overflowNotes.length&&!$('includeDetails').checked&&!omit){
+ modal('<h2>Lange Eingaben prüfen</h2><p>Diese Angaben passen nicht vollständig ins Formular. «Mit Beiblatt» fügt alle Eingaben vollständig an. Bei «Nur Formular» bleiben gekürzte Einträge mit … markiert.</p><ul>'+[...new Set(overflowNotes)].map(t=>'<li>'+esc(t.slice(0,100))+'</li>').join('')+'</ul><div class=actions><button id=full class=primary>Mit Beiblatt</button><button id=short>Nur Formular</button>'+closeBtn+'</div>')
+ $('full').onclick=()=>{$('includeDetails').checked=true;$('dlg').close();output(mail)}
+ $('short').onclick=()=>{$('dlg').close();output(mail,true)}
+ return
+ }
  if(!mail)return download(new Blob([bytes],{type:'application/pdf'}),name+'.pdf')
  let missing=['Anlage / Apparatur','Gebäude','Raum'].filter(t=>!p.c[t]?.trim())
  if(missing.length)return modal('<h2>Anlage ergänzen</h2><p>Für die Zuordnung im Outlook-Betreff fehlen '+missing.join(', ')+'.</p>'+closeBtn)
  let body='Guten Tag\n\nIm Anhang erhalten Sie die Unterlagen für '+(d.Dokumenttyp||doc[0])+' zur Anlage '+label(p)+'.\nBearbeitungsstand: '+d.Status+'.\n\nFreundliche Grüsse\n'+(p.c.Sachbearbeitung||'')
- modal('<h2>'+icon(7)+'Outlook-Entwurf</h2><p>An '+addr+'</p><p><b>'+esc(subject())+'</b></p><textarea id=body rows=7>'+esc(body)+'</textarea><p>1 PDF und '+files.length+' weitere Beilage(n). Die EML-Datei in Outlook öffnen, Anhänge prüfen und selbst senden. Falls sie schreibgeschützt öffnet, über «Weiterleiten» den Empfänger neu einsetzen.</p><div class=actions><button class=primary id=send>Entwurf herunterladen</button>'+closeBtn+'</div><p id=notice></p>')
+ modal('<h2>'+icon(7)+'Outlook-Entwurf</h2><p>An '+addr+'</p><p><b>'+esc(subject())+'</b></p><textarea id=body rows=7>'+esc(body)+'</textarea><p>1 Formular-PDF '+($('includeDetails').checked?'inklusive Beiblatt':'ohne Beiblatt')+'</p>'+(files.length?'<strong>Nur angekreuzte Dateien mitsenden</strong>'+files.map((f,i)=>'<label class=pick><input class=attachOpt type=checkbox value="'+i+'">'+esc(f.name)+'</label>').join(''):'')+'<p>Die EML-Datei in Outlook öffnen, Anhänge prüfen und selbst senden. Falls sie schreibgeschützt öffnet, über «Weiterleiten» den Empfänger neu einsetzen.</p><div class=actions><button class=primary id=send>Entwurf herunterladen</button>'+closeBtn+'</div><p id=notice></p>')
  $('send').onclick=async()=>{try{
- if(files.reduce((n,f)=>n+f.size,0)>18000000)throw Error('Beilagen bitte auf insgesamt 18 MB reduzieren.')
+ let selected=[...document.querySelectorAll(".attachOpt:checked")].map(el=>files[+el.value]);if(selected.reduce((n,f)=>n+f.size,0)>18000000)throw Error('Beilagen bitte auf insgesamt 18 MB reduzieren.')
  let parts=[[name+'.pdf','application/pdf',bytes]]
- for(let f of files)parts.push([f.name,f.type||'application/octet-stream',new Uint8Array(await f.arrayBuffer())])
+ for(let f of selected)parts.push([f.name,f.type||'application/octet-stream',new Uint8Array(await f.arrayBuffer())])
  download(new Blob([eml(subject(),$('body').value||'Guten Tag',parts)],{type:'message/rfc822'}),name+'.eml')
  $('notice').textContent='Entwurf erstellt. Nach dem Versand das Versanddatum nachtragen.'
  }catch(e){$('notice').textContent=e.message}}}

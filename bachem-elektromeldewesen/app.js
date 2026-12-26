@@ -15,7 +15,7 @@ const docs=[
 ['Abnahmekontrolle','AK',3,test+';Kontrollbericht;Nachkontrolle@'],
 ['Mängelbericht','MB',0,'Kontrolldatum@;Kontrollorgan / Kontakt;Bericht-Nr.','Mangel','Priorität:1 – Sofort|2 – Mit Frist|3 – Empfehlung;Ort / Betriebsmittel;Mangel*;Massnahme*;Zuständigkeit;Frist@;Behoben am@;Nachweis / Visum'],
 ['Ex-Prüfung','EX',5,'Prüfplan:Ex d|Ex e|Ex i|Ex t|Ex p;Zone Gas / Staub;Betriebsmittel;Kennzeichnung;'+test,'Messung',measure],
-['Zusatzprotokoll','ZP',9,'Dokumenttyp:Motoren|Motoren Foto|Ik Berechnung FU|Ik Berechnung Gruppe|EX-i Messprotokoll|EX-i Übereinstimmungserklärung|EX-i Nachweis|Bauartnachweis|Stücknachweis|Etikette|Funktionserhalt|Bodenableitfähigkeit|Erdungsmessung|Beleuchtungsmessung|Dokumentationskontrolle|Kontrollbericht;'+test,'Position','Bezeichnung;Referenz / Foto;Sollwert mit Einheit;Istwert mit Einheit;Beurteilung;Beschreibung*']]
+['Zusatzprotokoll','ZP',9,'Dokumenttyp:Motoren|Motoren Foto|Ik Berechnung FU|Ik Berechnung Gruppe|EX-i Messprotokoll|EX-i Übereinstimmungserklärung|EX-i Nachweis|Bauartnachweis|Stücknachweis|Etikette|Funktionserhalt|Bodenableitfähigkeit|Erdungsmessung|Beleuchtungsmessung|Dokumentationskontrolle|Kontrollbericht|EX-Zone Messprotokoll|Mängel Datenblatt|Erstprüfung EN 60079_EX;'+test,'Position','Bezeichnung;Referenz / Foto;Sollwert mit Einheit;Istwert mit Einheit;Beurteilung;Beschreibung*']]
 const common='Anlage / Apparatur;Gebäude;Raum;Stockwerk;Auftrags-Nr. Besteller;Auftrags-Nr. Installateur;Laufnummer Netzbetreiber;Projekt / MAPPS-Nr.;Schema-Nr.',contacts='Eigentümer;Adresse;Telefon;Auftraggeber;Kontakt Auftraggeber;Adresse Auftraggeber;Installationsfirma;Installateur-Nr.;Fachkundiger;Adresse Installationsfirma;Telefon / E-Mail;Kontrollorgan;Kontrollorgan-Nr.;Kontrollberechtigte Person;Adresse Kontrollorgan;Kontakt Kontrollorgan;Unabhängigkeit / Akkreditierung;Sachbearbeitung;E-Mail Sachbearbeitung',flow='Status:Entwurf|In Bearbeitung|Zur Prüfung|Eingereicht|Rückfrage|Abgeschlossen|Entfällt;Zuständig;Frist@;Dokumentdatum@;Versandt am@;Version;Rückmeldung / nächste Schritte*'
 function validProject(x){
  let vals=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.values(o).every(v=>typeof v==='string')
@@ -37,9 +37,9 @@ function variant(name){checkpoint('Typ gewechselt');attempt=false;
  p.more[id]=d
  let fallback={Status:'Entwurf',rows:[{}],[group]:name}
  d=p.d[k]=p.more[k+'_'+name]||fallback
- rows=d.rows;files=[];$('attach').value='';showFiles();render();save()
+ rows=d.rows;files=[];$('includeDetails').checked=false;$('attach').value='';showFiles();render();save()
 }
-function go(i){checkpoint('Formular gewechselt');attempt=false;k=i;p=list[idx];d=p.d[k];doc=docs[k];rows=d.rows;files=[];$('attach').value='';showFiles();render();save();window.scrollTo(0,0)}
+function go(i){checkpoint('Formular gewechselt');attempt=false;k=i;p=list[idx];d=p.d[k];doc=docs[k];rows=d.rows;files=[];$('includeDetails').checked=false;$('attach').value='';showFiles();render();save();window.scrollTo(0,0)}
 function showFiles(){
  $('dropMsg').textContent=''
  $('size').textContent=files.length+' Beilage'+(files.length===1?'':'n')+' · '+(files.reduce((a,f)=>a+f.size,0)/1000000).toLocaleString('de-CH',{maximumFractionDigits:2})+' / 18 MB'
@@ -49,7 +49,8 @@ function addFiles(batch){
  const messages=[]
  for(let f of batch){
  let why=''
- if(!/\.(pdf|jpe?g|png|xlsx)$/i.test(f.name))why='Dateiformat nicht unterstützt'
+ if(!/\.(pdf|jpe?g|png|xlsx|zip)$/i.test(f.name))why='Dateiformat nicht unterstützt'
+ else if(/\s/.test(f.name))why='Leerzeichen durch Unterstriche ersetzen'
  else if(!f.size)why='Datei leer'
  else if(files.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified))why='bereits ausgewählt'
  else if(files.reduce((a,b)=>a+b.size,0)+f.size>18000000)why='Gesamtgrösse über 18 MB'

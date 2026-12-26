@@ -105,6 +105,7 @@ function decorate(){
 }
 let movieURL,loading=false
 function training(pdfMode=false){
+ $('folderFilm').pause();$('folderArea').hidden=true
  let t=$('training');t.showModal()
  $('viewer').hidden=!pdfMode;$('playerArea').hidden=pdfMode
  if(pdfMode){$('film').pause();$('reader').src='Anleitung.pdf#view=FitH'}
