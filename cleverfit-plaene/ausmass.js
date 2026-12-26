@@ -1,4 +1,4 @@
-import {auto,defaults,rows,code,stats,fmt,pdf,codes,names,csvHeader,importLV} from './ausmass-core.js';
+import {bill,sector,cableTypes,auto,defaults,rows,code,stats,fmt,pdf,codes,names,csvHeader,importLV} from './ausmass-core.js';
 const model=auto(window.cfAudit),storage='navolta.cf.ausmass.v1',esc=s=>String(s??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';');
 let state=defaults(),data=[],pending=null,issue='';
 function read(){try{let z=JSON.parse(localStorage.getItem(storage));if(z?.version===1)state=z}catch{issue='Lokaler Speicher nicht verfügbar.'}}
@@ -54,8 +54,9 @@ panel.innerHTML=`<style>
 <p>Die App rechnet rechtwinklig über die Trasse, einschliesslich bekannter Höhen. Fehlende Höhen liegen auf Trassenniveau. Einzelwege ab UV oder Notlichtverteiler zu den Dosen, Datenleitungen ab Rack. Steckdosen ab der nächsten Dose derselben Sicherung, sonst ab UV. CEE und T25 als Kabel. Keine Durchschlaufung. Suche nach «Ersatzstart» zum Prüfen.</p>
 <p>Nur Teilmengen. Endleitungen zu Licht, Audio und BMA fehlen. Schätzung, Aufmass und LV getrennt halten. Manuell gespeicherte Wege bleiben bei Neuberechnung fixiert. Mit «Änderung zurücknehmen» gilt wieder der Rechenwert.</p>
 <p>Der Stern * kennzeichnet Montagevorschläge. Für den Einzug ist Rohr oder Kanal angenommen, für AP Beton oder vorbereitete Dosenbefestigung, für UP Backstein und für FLF und Leuchten Einbau. Montageverhältnis normal. Positionen einzeln ändern und prüfen.</p></details>
+<details id="aSummary"><summary>Stückzahlen und Leitungslängen je Bereich</summary><div id="aTotals" class="aCards"></div><p>394 Leuchten aus 23 Strängen. Die Automatik ergänzt die Differenz zu 413 Plansymbolen und eine Notleuchte ohne Standort. Lichtzubehör inklusive Schienen separat. FWZ-P kennzeichnet Fluchtwegzeichen.</p><p>Für Licht und Notlicht wird je Dose eine Folge benachbarter Punkte geschätzt. Lautsprecher ab Rack, BMA ab Zentrale mit Rückweg. Reines Mengenmodell. Unbekannte Anschlüsse S47 und NL41 je 5 m, Verstärker und SPS je 1 m. Stückkorrekturen ändern die Leitungswege nicht. Zugehörige Wege einzeln prüfen.</p></details>
 <div id="aCards"  class="aCards"></div>
-<div class="aBar"><button id="aAdd" class="aPrimary">+ Leitung oder Material</button><button id="aAuto">Automatisch zählen</button><button id="aCsv">CSV</button><button id="aAll">Alle anzeigen</button></div>
+<div class="aBar"><button id="aAdd" class="aPrimary">+ Leitung oder Material</button><button id="aAuto">Alles automatisch berechnen</button><button id="aPieces">Stückliste anzeigen</button><button id="aShort" class="aPrimary">Stückliste PDF</button><button id="aCsv">CSV</button><button id="aAll">Alle anzeigen</button></div>
 <form id="aForm" hidden>
 <strong id="aFrom"></strong>
 <div class="aEdit">
@@ -77,7 +78,7 @@ panel.innerHTML=`<style>
 <p>NPK und Steiger führen eigene Positionsfelder. IC-Hilfe nach EIT.swiss 2026, Kapitel 7. VA-Auswahl nach Steiger 2025, Abschnitt 21.10–11. Andere projektspezifische VA können eingegeben werden. Keine Lizenzdatenbank oder Preisberechnung. Prüfe den vereinbarten Katalog und die Ausführung vor Ort.</p>
 <div class="aBar"><button id="aSample">LV-Vorlage CSV</button><label>LV-Mengen laden · lokal<input id="aImport" type="file" accept=".csv,text/csv"></label><button id="aCopy">LV-Positionen und VA als Steiger-Vorschlag</button><button id="aRemove">LV entfernen</button></div>
 <p>Import ersetzt nach Bestätigung ausschliesslich den LV-Vergleich. Nur Mengendaten im Vorlagenformat verwenden, ohne Preise. VA/IC aus dem LV bleiben Quellenangaben. Daten werden lokal im aktuellen Browser gespeichert. Auf gemeinsam genutzten Geräten nach Export die LV-Daten entfernen.</p></details>
-<div class="aBar"><input type="search" id="aQuery" placeholder="Suchen · SD35, P20, Kabel …" aria-label="Position suchen"><select id="aFilter" aria-label="Gewerk"><option value="">Alle Gewerke</option></select><select id="aState" aria-label="Prüfstatus"><option value="">Alle Positionen</option><option value="open">Offene Prüfung</option><option value="off">Ausgeschlossen</option><option value="auto">Automatisch angenommen</option><option value="custom">Eigene Messungen</option></select></div>
+<div class="aBar"><input type="search" id="aQuery" placeholder="Suchen · SD35, P20, Kabel …" aria-label="Position suchen"><select id="aFilter" aria-label="Gewerk"><option value="">Alle Gewerke</option></select><select id="aState" aria-label="Prüfstatus"><option value="">Alle Positionen</option><option value="open">Offene Prüfung</option><option value="off">Ausgeschlossen</option><option value="parts">Stückliste ohne LV</option><option value="auto">Automatisch angenommen</option><option value="custom">Eigene Messungen</option></select></div>
 <p id="aCount" aria-live="polite"></p><p class="aMessage" id="aMsg" role="status"></p><div id="aList"></div>
 </div>`;
 document.body.append(panel);
@@ -99,26 +100,36 @@ function render(){
  $('Mode').value=state.mode;$('Scenario').checked=!active&&state.scenario;
  const np=state.mode==='npk',field=np?'npk':'steiger',q=$('Query').value.toLowerCase().split(/\s+/),k=$('Filter').value,status=$('State').value;
  $('Info').textContent=(np?'NPK-Position und Installationscode je Gruppe prüfen. Ein x bedeutet, dass das Montageverhältnis fehlt.':'Steiger-Nummer und Verlegungsart je Gruppe prüfen. Führende Nullen bei Fremdmaterial beibehalten.')+' Änderungen bleiben in diesem Browser.';
- data=rows(model,state).filter(r=>(!k||r.k===k)&&(!status||({off:r.off,open:r.open&&!r.off,auto:r.src==="Annahme",custom:['Manuell','Messung'].includes(r.src)})[status])&&q.every(w=>[r.cat,r.title,r.src,r.pos,r.code,...r.refs].join(' ').toLowerCase().includes(w)));
+ data=rows(model,state).filter(r=>(!k||r.k===k)&&(!status||({parts:r.unit==='St'&&r.src!=='LV'&&!r.off,off:r.off,open:r.open&&!r.off,auto:r.src==="Annahme",custom:['Manuell','Messung'].includes(r.src)})[status])&&q.every(w=>[sector(r),r.cat,r.title,r.src,r.pos,r.code,...r.refs].join(' ').toLowerCase().includes(w)));
  const fallback=data.filter(r=>!r.off&&r.src==='Annahme'&&r.refs[1]?.includes('Ersatzstart')).length;
  if(fallback)$('Notice').textContent+=' · '+fallback+' Ersatzstarts ab UV prüfen';
  const s=stats(data),cards=[['Steckdosen',s.socket+' St'],['Abzweigdosen',s.box+' St'],['Kabel erfasst',s.cable?fmt(s.cable)+' m':'offen'],['Draht erfasst',s.wire?fmt(s.wire)+' m':'offen']];
+ const pieces=bill(data),sub=[...new Set(pieces.map(sector))].map(t=>[t,pieces.filter(r=>sector(r)===t).reduce((v,r)=>v+r.qty,0)+' St']);
+ const meters=pieces.reduce((n,r)=>n+(r.rail||0)*r.qty,0);
+ if(meters)sub.push(['DALI-Schienen',fmt(meters)+' m']);
+ $('Totals').innerHTML=[...sub,...cableTypes(data).map(([t,m])=>[t+' · Annahme',fmt(m)+' m'])].map(([t,v])=>'<div>'+esc(t)+'<strong>'+esc(v)+'</strong></div>').join('');
+ cards.push(...sub.filter(([t])=>['Beleuchtung','Audio','Notlicht','Brandmeldung'].includes(t)));
  if(active)cards.splice(2,0,['Kabel · Annahme',fmt(s.guess)+' m'],['Draht · Annahme',fmt(s.cores)+' m']);
  if(state.lv.length)cards.push(['LV · Kabel separat',fmt(s.lv)+' m']);if(!active&&state.scenario)cards.push(['Teilwege · Schätzung',fmt(s.estimate)+' m']);
  $('Cards').innerHTML=cards.map(([a,b])=>'<div>'+a+'<strong>'+b+'</strong></div>').join('');
  $('Msg').textContent=issue;$('Count').textContent=data.length+' Gruppen · '+s.open+' offen. Suche zeigt ganze Gruppen. PDF und CSV verwenden die sichtbaren Gruppen ohne ausgeschlossene Positionen.';
- $('List').innerHTML=data.map((r,i)=>{
+  function showRows(start){
+ $('List').insertAdjacentHTML('beforeend',data.slice(start,start+60).map((r,i)=>{
+ i+=start;
  const own=['Messung','Manuell'].includes(r.src);
  return `<details data-i="${i}"><summary><span class="aName">${esc(r.title)}<small style="display:block">${names[r.k]} · ${r.src} · ${np?'IC':'VA'} ${esc(r.code)}${r.suggested?' *':''} · ${esc(r.pos||'Pos. offen')}</small></span><span class="aVal">${fmt(r.qty)} ${r.unit}</span><span class="aStatus ${!r.open&&!r.off?'aOk':''}">${r.off?'ausgeschlossen':r.open?'prüfen':'geprüft'}</span></summary>
  <p class="aRefs">${esc(r.refs.join('  /  '))}</p>
- <p>${r.risk?esc(r.risk)+' Punkte mit Prüfhinweis oder nur Symbolnähe. ':''}${r.src==='Annahme'||r.src==='Szenario'?'Geschätzter Weg, keine Abrechnung. ':''}${r.orig!=null?(r.src==='Annahme'?'Manuell fixiert · ursprünglicher Weg ':'Ausgangsmenge ')+fmt(r.orig):''}</p>
+ <p>${r.risk?esc(r.risk)+' Punkte mit Prüfhinweis oder nur Symbolnähe. ':''}${r.src==='Vorschlag'?'Angenommene Stückzahl. ':r.src==='Annahme'||r.src==='Szenario'?'Geschätzter Weg, keine Abrechnung. ':''}${r.orig!=null?(r.src==='Annahme'?'Manuell fixiert · ursprünglicher Weg ':'Ausgangsmenge ')+fmt(r.orig):''}</p>
  <form data-row="${i}"><div class="aEdit"><label>${np?'NPK-Position':'Steiger-Nummer'}<input name="pos" maxlength="20" value="${esc(r[field])}"></label>
  ${np?`<label>Montageart<select name="kind">${opts({'':'offen',...codes.npk},r.ic?.[0])}</select></label><label>Montageverhältnis<select name="level">${opts({'':'offen',0:'0 · sehr einfach',1:'1 · einfach',2:'2 · normal',3:'3 · aufwändig'},r.ic?.[1])}</select></label>`:`<label>VA · 2–3 Ziffern<input list="vaSelect" name="va" pattern="[0-9]{2,3}" value="${esc(r.va)}" placeholder="offen"></label>`}
  <label>${r.unit==='m'?'Weg (m)':'Anzahl'}<input name="base" inputmode="decimal" required value="${r.base}" ${['LV','Szenario'].includes(r.src)?'readonly':''}></label>
  ${(own||r.src==='Annahme')&&r.unit==='m'?'<label>Faktor<input name="factor" type="number" min="1" max="10000" step="1" required value="'+r.n+'"></label>':''}
  <label><input type="checkbox" name="ok" ${r.ok?'checked':''}> Angaben geprüft</label><label><input type="checkbox" name="off" ${r.off?'checked':''}> Ausschliessen</label></div>
  <div class="aBar"><button type="submit" class="aPrimary">Speichern</button><button type="button" data-reset="${i}">Änderung zurücknehmen</button>${own?'<button data-del="'+i+'" type="button">Entfernen</button>':''}</div><small role="alert"></small></form></details>`
- }).join('')||'<p>Keine passenden Positionen.</p>';
+ }).join('')||'<p>Keine passenden Positionen.</p>');
+ if(data.length>start+60){const btn=document.createElement('button');btn.textContent='Weitere Positionen anzeigen · '+(data.length-start-60)+' übrig';btn.onclick=()=>{btn.remove();showRows(start+60)};$('List').append(btn)}
+ }
+ $('List').replaceChildren();showRows(0);
 }
 const dl=document.createElement('datalist');dl.id='vaSelect';dl.innerHTML=opts(codes.va,'');panel.append(dl);
 const num=v=>Number(v.trim().replace(',','.'));
@@ -162,7 +173,9 @@ $('Params').onsubmit=e=>{e.preventDefault();const p=e.target.elements;Object.ass
 $('Scenario').onchange=e=>{state.scenario=e.target.checked;apply()};
 $('Query').oninput=render;$('State').onchange=$('Filter').onchange=render;
 $('All').onclick=()=>{resetFilter();render()};
-$('Auto').onclick=()=>{resetFilter();Object.assign(model,auto(window.cfAudit));render();$('Msg').textContent=issue||'Planmengen neu gezählt. Gespeicherte Korrekturen bleiben erhalten.'};
+$('Pieces').onclick=()=>{resetFilter();$('State').value='parts';render();$('Summary').open=true};
+$('Short').onclick=()=>{if(!bill(data).length){$('Msg').textContent='Keine Stückpositionen im Filter.';return}download('Stueckliste_'+state.mode+'.pdf',pdf(data,state.mode,new Date().toLocaleDateString('de-CH'),true),'application/pdf')};
+$('Auto').onclick=()=>{state.assume=true;save();resetFilter();Object.assign(model,auto(window.cfAudit));render();$('Msg').textContent=issue||'Stückliste und Leitungswege berechnet. Gespeicherte Korrekturen bleiben erhalten.'};
 function download(name,content,type){
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type}));a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
