@@ -10,7 +10,7 @@ import {sprintLane} from './rasen.js';
 import {facade,bays,bayName} from './fenster.js';
 import {switchboard} from './sgk.js';
 import {equipment} from './geraete.js';
-import {ruler,emergency} from './messen.js';
+import {ruler,emergency} from './messen.js?v=261204';
 import {course} from './kurs.js';let courseInfo;const oldAV=[];
 import {stations,stationMode,stationParts} from './getraenke.js';
 import {furnish,inLounge} from './lounge.js';

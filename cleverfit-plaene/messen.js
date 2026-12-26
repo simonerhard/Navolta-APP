@@ -7,7 +7,7 @@ for(const d of items)if(d.xyz&&['PIR','S','RJ','HFM','BM','SG','A'].includes(d.k
  for(const i of d.mesh||[])electricalCenters.set(i,d);
 const fmt=n=>n.toFixed(2).replace('.',',')+' m ('+Math.round(n*100)+' cm)';
 const mode=document.createElement('select');
-mode.innerHTML='<option value="auto">Auto</option><option value="h">Horizontal</option><option value="v">Vertikal</option>';
+mode.innerHTML='<option value="auto">Auto</option><option value="h">Horizontal</option><option value="v">Vertikal</option><option value="d">Diagonal · frei</option>';
 mode.id='dimension';mode.title='Messrichtung';mode.setAttribute('aria-label',mode.title);
 const walk=!!document.getElementById('world');
 if(walk)document.getElementById('measurement').prepend(mode);
@@ -31,12 +31,21 @@ function target(hit,g,i,name){
  return {p,name:name&&name!=='Teil'?name.slice(0,28):'Bauteil'}
 }
 export function ruler(group,label,camera,render){
- let a,b;
+ const pts=[],multi=document.createElement('button'),undo=document.createElement('button');
+ multi.title='Mehrpunktmessung ein- oder ausschalten';undo.textContent='Zurück';mode.after(multi,undo);
+ let chain=false;
+ function sync(){
+  multi.hidden=undo.hidden=mode.hidden;undo.disabled=!pts.length;
+  multi.textContent=chain?'Mehrpunkt ✓':'Mehrpunkt';multi.setAttribute('aria-pressed',chain);
+  multi.style.background=chain?'#007588':'';multi.style.color=chain?'white':''
+ }
+ multi.onclick=()=>{chain=!chain;if(!chain)pts.splice(2);refresh()};
+ undo.onclick=()=>{pts.pop();refresh()};sync();
  function erase(){
   for(const o of group.children){o.material.dispose();o.geometry.dispose()}group.clear()
  }
  function reset(active){
-  a=b=null;erase();mode.hidden=!active;label.textContent=active?'Bezugspunkt antippen':'';render()
+  pts.length=0;erase();mode.hidden=!active;sync();label.textContent=active?'Bezugspunkt antippen':'';render()
  }
  function dot(p,color){
   const m=new T.Mesh(new T.SphereGeometry(Math.max(.01,camera.position.distanceTo(p)*.004),10,8),new T.MeshBasicMaterial({color,depthTest:false}));m.position.copy(p);m.renderOrder=502;group.add(m)
@@ -46,23 +55,30 @@ export function ruler(group,label,camera,render){
   m.computeLineDistances();m.renderOrder=helper?500:501;group.add(m)
  }
  function refresh(){
-  if(!a)return;
-  erase();dot(a.p,0xffb500);
-  if(!b){label.textContent=a.name+' · Ziel wählen';render();return}
+  sync();erase();let sum=0;
+  const raw=mode.value==='d',points=pts.map(t=>raw?{p:t.raw,name:'Freier Punkt'}:t);
+  label.textContent=points.length?points[0].name+' · Ziel wählen':'Bezugspunkt antippen';
+  if(points.length)dot(points[0].p,0xffb500);
+  for(let j=1;j<points.length;j++){
+   const a=points[j-1],b=points[j];
   const ref=a.wall||a.vertical?a:b.wall||b.vertical?b:a,end=ref===a?b:a;
   const delta=end.p.clone().sub(ref.p),perp=ref.wall&&Math.abs(delta.dot(ref.wall))>.003,v=mode.value==='v'||mode.value==='auto'&&(ref.vertical||!ref.wall&&Math.hypot(delta.x,delta.y)<.015);
   const q=end.p.clone();
-  if(v)q.z=ref.p.z;
+  if(raw)q.copy(ref.p);else if(v)q.z=ref.p.z;
   else if(perp)q.addScaledVector(ref.wall,-delta.dot(ref.wall));
   else q.copy(ref.p).setZ(end.p.z);
-  line(q,end.p);line(q,ref.p,true);dot(q,0x00b6df);dot(b.p,0xff3259);
-  label.textContent=a.name+' → '+b.name+' · '+(v?'Vertikal':perp?'Wandabstand':'Horizontal')+' ≈ '+fmt(q.distanceTo(end.p));render()
+  line(q,end.p);if(!raw){line(q,ref.p,true);dot(q,0x00b6df)}dot(b.p,0xff3259);
+   const dist=q.distanceTo(end.p);sum+=dist;
+   const title=raw?'Diagonal':v?'Vertikal':perp?'Wandabstand':'Horizontal';
+   label.textContent=(chain?'Strecke '+j:a.name+' → '+b.name)+' · '+title+' ≈ '+fmt(dist)
+  }
+  if(chain&&pts.length>1)label.textContent+=' · Gesamt ≈ '+fmt(sum);
+  render()
  }
  mode.onchange=refresh;
  return {reset,pick(hit,g,i,name){
-  const t=target(hit,g,i,name);
-  if(!a||b){a=t;b=null}else b=t;
-  refresh()
+  if(!chain&&pts.length>=2)pts.length=0;
+  pts.push({...target(hit,g,i,name),raw:hit.point.clone()});refresh()
  }}
 }
 // Die weissen Zeichen werden aus den Originaldreiecken des BIM abgeleitet.

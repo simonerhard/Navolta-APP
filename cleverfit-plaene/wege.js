@@ -32,6 +32,8 @@ function prepareRoute(k){setDetail(k);window.audioLayer?.();
  wayEl('wayStart').classList.toggle('on',route.active);
  for(const el of ['wayUndo','wayClear','distance'])wayEl(el).hidden=!route.active;
 }
+const chain32=wayEl('chain32');
+chain32.onclick=()=>{const r=routes[key];r.multi=!r.multi;if(!r.multi)r.points.splice(2);drawRoute()};
 const direction32=wayEl('axis32'),snap32=wayEl('snap32'),nl32=wayEl('em32');
 const layered32=k=>k==='light'||k==='power';
 const coords32=(d,k)=>[(373.5+60*d[2])/5400,((k==='power'?2918.5:2897)-60*d[3])/3000];
@@ -55,7 +57,7 @@ compareNL.onclick=()=>{openPlan(key==='light'?'power':'light');nlPick.onchange()
 function paint32(k){
  const route=routes[k],active=route?.active,ok=layered32(k);
  wayEl('basis32').hidden=!ok||!active||!!snap32.value;
- direction32.hidden=!active;snap32.hidden=!(ok&&active);nl32.hidden=!ok;
+ chain32.hidden=!active;chain32.setAttribute('aria-pressed',!!route?.multi);chain32.textContent=route?.multi?'Mehrpunkt ✓':'Mehrpunkt';direction32.hidden=!active;snap32.hidden=!(ok&&active);nl32.hidden=!ok;
  const cat=ok&&active?snap32.value:'',show=ok&&nl32.getAttribute('aria-pressed')==='true',sig=k+cat+show+nlPick.value+(z>=2.5);
  if(old32===sig)return;old32=sig;layer32.replaceChildren();
  if(!ok)return;
@@ -92,7 +94,7 @@ function placeWaypoint(e){
   if(!id){wayEl('distance').textContent='Auf eine Markierung tippen oder näher zoomen';return}
   [u,v]=route.nearest
  }
- if(route.points.length===2)route.points.pop();
+ if(!route.multi&&route.points.length>=2)route.points.splice(1);
  route.points.push([u,v,id]);drawRoute()
 }
 function drawRoute(){
@@ -103,17 +105,18 @@ function drawRoute(){
  const pts=route.points;
  wayEl('wayUndo').disabled=wayEl('wayClear').disabled=!pts.length;
  let out='',text=pts.length?(pts[0][2]||'Bezugspunkt')+' · Ziel wählen':'Bezugspunkt antippen';
- if(pts.length===2){
-  const [[a,b,id],[c,d,to]]=pts,dx=Math.abs(a-c)*route.width,dy=Math.abs(b-d)*route.height;
+ let sum=0;for(let j=1;j<pts.length;j++){
+  const [[a,b,id],[c,d,to]]=[pts[j-1],pts[j]],dx=Math.abs(a-c)*route.width,dy=Math.abs(b-d)*route.height;
   const hor=direction32.value==='auto'?dx>=dy:direction32.value==='h';
-  const x=(hor?c:a)*w,y=(hor?b:d)*h,m=(hor?dx:dy)*(layered32(key)&&!id?+wayEl('basis32').value:1);
-  const fmt=m.toFixed(2).replace('.',',')+' m ('+Math.round(m*100)+' cm)';
-  text=(id?'BIM · '+id+' → '+to+' · ':'')+(hor?'Horizontal':'Vertikal')+' ≈ '+fmt;
+  const diag=direction32.value==='d',x=(diag||hor?c:a)*w,y=(diag||!hor?d:b)*h,m=(diag?Math.hypot(dx,dy):hor?dx:dy)*(layered32(key)&&!id?+wayEl('basis32').value:1);
+  sum+=m;const fmt=m.toFixed(2).replace('.',',')+' m ('+Math.round(m*100)+' cm)';
+  text=(id?'BIM · '+id+' → '+to+' · ':'')+(diag?'Diagonal':hor?'Horizontal':'Vertikal')+' ≈ '+fmt;
   const path='M'+a*w+' '+b*h+'L'+x+' '+y;
-  out='<path d="'+path+'" stroke="white" stroke-width="6"/><path d="'+path+'" stroke="#00628e" stroke-width="3"/><path d="M'+x+' '+y+'L'+c*w+' '+d*h+'" stroke="#506576" stroke-width="1.6" stroke-dasharray="5 4"/><g transform="translate('+clamp((x+a*w)/2,76,w-76)+' '+clamp((y+b*h)/2-19,13,h-13)+')"><rect x="-73" y="-11" width="146" height="22" rx="6" fill="#092e49"/><text fill="white" y="4">'+fmt+'</text></g>'
+  out+='<path d="'+path+'" stroke="white" stroke-width="6"/><path d="'+path+'" stroke="#00628e" stroke-width="3"/><path d="M'+x+' '+y+'L'+c*w+' '+d*h+'" stroke="#506576" stroke-width="1.6" stroke-dasharray="5 4"/><g transform="translate('+clamp((x+a*w)/2,76,w-76)+' '+clamp((y+b*h)/2-19,13,h-13)+')"><rect x="-73" y="-11" width="146" height="22" rx="6" fill="#092e49"/><text fill="white" y="4">'+fmt+'</text></g>'
  }
- pts.forEach(([x,y],i)=>out+='<g transform="translate('+x*w+' '+y*h+')"><circle r="10" stroke="white" stroke-width="1.8" fill="#006b9f"/><text fill="white" y="4">'+(i?'B':'A')+'</text></g>');
+ pts.forEach(([x,y],i)=>out+='<g transform="translate('+x*w+' '+y*h+')"><circle r="10" stroke="white" stroke-width="1.8" fill="#006b9f"/><text fill="white" y="4">'+(i<26?String.fromCharCode(65+i):i+1)+'</text></g>');
  svg.style.zIndex=7;svg.innerHTML='<g font-family="system-ui" font-weight="600" text-anchor="middle" font-size="11">'+out+'</g>';
+ if(route.multi&&pts.length>1)text=(pts.length-1)+' × Teilstrecke · Gesamt ≈ '+sum.toFixed(2).replace('.',',')+' m ('+Math.round(sum*100)+' cm)';
  wayEl('distance').textContent=text
 }
 wayEl('wayStart').onclick=()=>{routes[key].active=!routes[key].active;prepareRoute(key);draw()};
