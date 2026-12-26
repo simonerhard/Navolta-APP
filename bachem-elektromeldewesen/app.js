@@ -17,14 +17,20 @@ const docs=[
 ['Ex-Prüfung','EX',5,'Prüfplan:Ex d|Ex e|Ex i|Ex t|Ex p;Zone Gas / Staub;Betriebsmittel;Kennzeichnung;'+test,'Messung',measure],
 ['Zusatzprotokoll','ZP',9,'Dokumenttyp:Motoren|Motoren Foto|Ik Berechnung FU|Ik Berechnung Gruppe|EX-i Messprotokoll|EX-i Übereinstimmungserklärung|EX-i Nachweis|Bauartnachweis|Stücknachweis|Etikette|Funktionserhalt|Bodenableitfähigkeit|Erdungsmessung|Beleuchtungsmessung|Dokumentationskontrolle|Kontrollbericht;'+test,'Position','Bezeichnung;Referenz / Foto;Sollwert mit Einheit;Istwert mit Einheit;Beurteilung;Beschreibung*']]
 const common='Anlage / Apparatur;Gebäude;Raum;Stockwerk;Auftrags-Nr. Besteller;Auftrags-Nr. Installateur;Laufnummer Netzbetreiber;Projekt / MAPPS-Nr.;Schema-Nr.',contacts='Eigentümer;Adresse;Telefon;Auftraggeber;Kontakt Auftraggeber;Adresse Auftraggeber;Installationsfirma;Installateur-Nr.;Fachkundiger;Adresse Installationsfirma;Telefon / E-Mail;Kontrollorgan;Kontrollorgan-Nr.;Kontrollberechtigte Person;Adresse Kontrollorgan;Kontakt Kontrollorgan;Unabhängigkeit / Akkreditierung;Sachbearbeitung;E-Mail Sachbearbeitung',flow='Status:Entwurf|In Bearbeitung|Zur Prüfung|Eingereicht|Rückfrage|Abgeschlossen|Entfällt;Zuständig;Frist@;Dokumentdatum@;Versandt am@;Version;Rückmeldung / nächste Schritte*'
+function validProject(x){
+ let vals=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.values(o).every(v=>typeof v==='string')
+ let form=o=>o&&Array.isArray(o.rows)&&o.rows.length>0&&o.rows.every(vals)&&Object.entries(o).every(([k,v])=>k==='rows'||typeof v==='string')
+ let valid=y=>vals(y.c)&&Array.isArray(y.d)&&y.d.length===docs.length&&y.d.every(form)&&(!y.more||Object.values(y.more).every(form))&&(y.last==null||Number.isInteger(y.last)&&!!docs[y.last])
+ return valid(x)&&(!x.log||Array.isArray(x.log)&&x.log.length<=25&&x.log.every(e=>typeof e.state==='string'&&valid(JSON.parse(e.state))&&Object.keys(JSON.parse(e.state)).every(n=>['last','d','c','more'].includes(n))))
+}
 function fresh(){return {c:{Eigentümer:'Bachem AG',Adresse:'Hauptstrasse 144, 4416 Bubendorf',Telefon:'+41 58 595 20 21'},d:docs.map(()=>({Status:'Entwurf',rows:[{}]}))}}
 let list=[fresh()],idx=0,k=0,files=[],p,d,doc,rows
 try{let a=JSON.parse(localStorage.getItem(key));if(a?.length)list=a}catch{}
 const label=a=>[a.c['Anlage / Apparatur'],a.c.Gebäude,a.c.Raum].filter(Boolean).join(' · ')||'Neue Anlage'
-function save(){try{localStorage.setItem(key,JSON.stringify(list));$('saved').textContent='Lokal gespeichert'}catch{$('saved').textContent='Nicht gespeichert – Daten sichern'}$('project').innerHTML=list.map((a,i)=>'<option value="'+i+'" '+(idx===i?'selected':'')+'>'+esc(label(a))+'</option>').join('')}
-function choose(i){idx=i;go(0)}
+function save(){p.last=k;persist();progress();$('project').innerHTML=list.map((a,i)=>'<option value="'+i+'" '+(idx===i?'selected':'')+'>'+esc(label(a))+'</option>').join('')}
+function choose(i){checkpoint('Anlage gewechselt');idx=i;go(list[i].last||0)}
 function add(){list.push(fresh());choose(list.length-1)}
-function variant(name){
+function variant(name){checkpoint('Typ gewechselt');attempt=false;
  let group=k===10?'Prüfplan':'Dokumenttyp'
  let id=k+'_'+(d[group]||'')
  p.more??={}
@@ -33,8 +39,35 @@ function variant(name){
  d=p.d[k]=p.more[k+'_'+name]||fallback
  rows=d.rows;files=[];$('attach').value='';showFiles();render();save()
 }
-function go(i){k=i;p=list[idx];d=p.d[k];doc=docs[k];rows=d.rows;files=[];$('attach').value='';showFiles();render();save();window.scrollTo(0,0)}
-function showFiles(){$('files').innerHTML=files.map((f,i)=>'<button onclick="files.splice('+i+',1);showFiles()">'+esc(f.name)+' ×</button>').join('')}
+function go(i){checkpoint('Formular gewechselt');attempt=false;k=i;p=list[idx];d=p.d[k];doc=docs[k];rows=d.rows;files=[];$('attach').value='';showFiles();render();save();window.scrollTo(0,0)}
+function showFiles(){
+ $('dropMsg').textContent=''
+ $('size').textContent=files.length+' Beilage'+(files.length===1?'':'n')+' · '+(files.reduce((a,f)=>a+f.size,0)/1000000).toLocaleString('de-CH',{maximumFractionDigits:2})+' / 18 MB'
+ $('files').innerHTML=files.map((f,i)=>'<div class=file>'+icon(0)+'<span>'+esc(f.name)+'<br><small>'+Math.ceil(f.size/1000)+' KB</small></span><button onclick="files.splice('+i+',1);showFiles()">Entfernen</button></div>').join('')
+}
+function addFiles(batch){
+ const messages=[]
+ for(let f of batch){
+ let why=''
+ if(!/\.(pdf|jpe?g|png|xlsx)$/i.test(f.name))why='Dateiformat nicht unterstützt'
+ else if(!f.size)why='Datei leer'
+ else if(files.some(x=>x.name===f.name&&x.size===f.size&&x.lastModified===f.lastModified))why='bereits ausgewählt'
+ else if(files.reduce((a,b)=>a+b.size,0)+f.size>18000000)why='Gesamtgrösse über 18 MB'
+ if(why)messages.push(f.name+' – '+why)
+ else files.push(f)
+ }
+ showFiles();$('dropMsg').textContent=messages.join(' · ')
+}
+$('attach').onchange=e=>{addFiles([...e.target.files]);e.target.value=''}
+$('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('attach').click()}}
+for(let event of ['dragenter','dragover','dragleave','drop'])document.addEventListener(event,e=>{
+ if(!Array.from(e.dataTransfer.types).includes('Files'))return
+ e.preventDefault()
+ let inside=$('drop').contains(e.target)
+ $('drop').classList.toggle('hot',inside&&event!=='dragleave'&&event!=='drop')
+ if(event==='dragover')e.dataTransfer.dropEffect=inside?'copy':'none'
+ if(event==='drop'&&inside&&!document.querySelector('dialog[open]'))addFiles(e.dataTransfer.files)
+})
 const fieldName=x=>x.split(':')[0].replace(/[*@]/g,'')
 function field(spec,source='d',display=''){
  let [raw,opts]=spec.split(':'),name=fieldName(spec),obj=source==='c'?p.c:source==='d'?d:rows[+source],val=obj[name]||'',info='data-src="'+source+'" data-name="'+esc(name)+'"',ph={'Anlage / Apparatur':'z. B. LR09-10',Gebäude:'z. B. G',Raum:'z. B. G-009',Stockwerk:'z. B. EG','Geräteart':'z. B. PV, WP, Speicher, Ladestation'}
@@ -44,19 +77,20 @@ function panel(i,title,content,extra=''){return '<div class=panel><div class=lin
 function plan(){return k===5?'Checkliste':k===10?d.Prüfplan:''}
 function isHeading(t){return t===t.toUpperCase()&&t.length>3}
 function questions(){let a=plan();if(!checks[a])return '';return panel(3,'Prüfpunkte '+esc(a),checks[a].map((t,i)=>isHeading(t)?'<h3>'+esc(t)+'</h3>':'<div class=check><span>'+esc(t)+'</span>'+field(a+i+':i.O.|n.i.O.|n.a.','d',' ')+field(a+i+' Notiz','d',' ')+'</div>').join(''))}
-function navigation(){$('nav').innerHTML=docs.map(([t,b,i],j)=>({0:'Anmeldung',3:'Prüfung',7:'Nachweise'}[j]?'<h3>'+({0:'Anmeldung',3:'Prüfung',7:'Nachweise'}[j])+'</h3>':'')+'<button class="'+(k===j?'active':'')+'" onclick="go('+j+')">'+icon(i)+(j===1?'Anschlussgesuch (TAG)':t)+(p.d[j].Status!=='Entwurf'?'<span class=dot></span>':'')+'</button>').join('')+'<hr><a href="Anleitung.pdf" download>'+icon(8)+'Anleitung (PDF)</a>'}
+function navigation(){$('nav').innerHTML=docs.map(([t,b,i],j)=>({0:'Anmeldung',3:'Prüfung',7:'Nachweise'}[j]?'<h3>'+({0:'Anmeldung',3:'Prüfung',7:'Nachweise'}[j])+'</h3>':'')+'<button class="'+(k===j?'active':'')+'" onclick="go('+j+')">'+icon(i)+(j===1?'Anschlussgesuch (TAG)':t)+(p.d[j].Status!=='Entwurf'?'<span class=dot></span>':'')+'</button>').join('')+'<hr><button onclick="training()">Schulungsvideo</button><a href="Anleitung.pdf" download>'+icon(8)+'Anleitung (PDF)</a>'}
 function render(){
  navigation();$('phase').textContent='Bubendorf   /   '+doc[1];$('title').textContent=doc[0]
  $('form').innerHTML=panel(6,'Anlagendaten',grid(common,'c')+'<hr><details><summary>Eigentümer, Installateur und Kontrollorgan</summary>'+grid(contacts,'c')+'</details>','<span class=pill id=pill>'+esc(d.Status)+'</span>')+
  panel(doc[2],['Installation','Anschlussdaten','Netzdaten'][k]||'Kontrollangaben',((k===10||k===11)?'<p style="margin-bottom:16px">Zuerst die Art auswählen. Jeder Typ hat eigene Eingaben und Beilagen werden beim Wechsel zurückgesetzt.</p>':'')+grid(doc[3]))+
- (doc[4]?panel(11,doc[4]+' erfassen',rows.map((r,j)=>'<div class="line rowBtns"><strong>'+doc[4]+' '+(j+1)+'</strong>'+(rows.length>1?'<button onclick="rows.splice('+j+',1);render();save()">Entfernen</button>':'')+'</div>'+grid(doc[5],String(j))+'<hr>').join('')+'<button onclick="rows.push({});render();save()">＋ '+doc[4]+' hinzufügen</button>'):'')+questions()+panel(9,'Bearbeitung und Termine',grid(flow))}
-$('form').oninput=e=>{let {src,name}=e.target.dataset;if(!name)return;let o=src==='c'?p.c:src==='d'?d:rows[+src];if(name==='Prüfplan'||name==='Dokumenttyp'){variant(e.target.value);return}o[name]=e.target.value;if(name==='Status'){$('pill').textContent=d.Status;navigation()}save();if(name==='Prüfplan')render()}
+ (doc[4]?panel(11,doc[4]+' erfassen',rows.map((r,j)=>'<div class="line rowBtns"><strong>'+doc[4]+' '+(j+1)+'</strong>'+(rows.length>1?'<button onclick="rows.splice('+j+',1);change();render();save()">Entfernen</button>':'')+'</div>'+grid(doc[5],String(j))+'<hr>').join('')+'<button onclick="rows.push({});change();render();save()">＋ '+doc[4]+' hinzufügen</button>'):'')+questions()+panel(9,'Bearbeitung und Termine',grid(flow));decorate()}
+$('form').oninput=e=>{let {src,name}=e.target.dataset;if(!name)return;let o=src==='c'?p.c:src==='d'?d:rows[+src];if(name==='Prüfplan'||name==='Dokumenttyp'){variant(e.target.value);return}o[name]=e.target.value;change();if(name==='Status'){$('pill').textContent=d.Status;navigation()}save();if(name==='Prüfplan')render()}
 const closeBtn='<button onclick="$(&quot;dlg&quot;).close()">Schliessen</button>'
 function modal(s){$('dlg').innerHTML=s;$('dlg').showModal()}
-function manage(){modal('<h2>Anlagen verwalten</h2><p>Die Eingaben bleiben in diesem Browser. Die Sicherung enthält alle Anlagen ohne Dateianhänge. Importierte Anlagen werden ergänzt.</p><div class=actions><button onclick="download(new Blob([JSON.stringify(list)]),\'Bachem-Anlagen.json\')">Alle sichern</button><button onclick="$(\'imp\').click()">Importieren</button><input type=file accept=.json id=imp style="display:none" onchange="restore(this)">'+closeBtn+'</div><hr><h2>'+esc(label(p))+'</h2>'+docs.map(([t],i)=>'<p>'+t+' · '+esc(p.d[i].Status)+' '+esc(p.d[i].Frist||'')+'</p>').join('')+'<button onclick="removeProject()">Anlage löschen</button>')}
+function manage(){checkpoint('Datenverwaltung');modal('<h2>Anlagen verwalten</h2><p>Die Eingaben bleiben in diesem Browser. Die Sicherung enthält alle Anlagen mit Historie, ohne Dateianhänge. Importierte Anlagen werden ergänzt.</p><div class=actions><button onclick="download(new Blob([JSON.stringify(list)]),\'Bachem-Anlagen.json\')">Alle sichern</button><button onclick="$(\'imp\').click()">Importieren</button><input type=file accept=.json id=imp style="display:none" onchange="restore(this)">'+closeBtn+'</div><hr><h2>'+esc(label(p))+'</h2>'+docs.map(([t],i)=>'<p>'+t+' · '+esc(p.d[i].Status)+' '+esc(p.d[i].Frist||'')+'</p>').join('')+'<button onclick="removeProject()">Anlage löschen</button>')}
 function removeProject(){if(confirm('Aktuelle Anlage mit allen Dokumentdaten löschen?')){list.splice(idx,1);if(!list.length)list.push(fresh());$('dlg').close();choose(0)}}
-async function restore(input){try{let a=JSON.parse(await input.files[0].text()),valid=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.entries(o).every(([k,v])=>typeof v==='string'||(k==='rows'&&Array.isArray(v)&&v.length&&v.every(valid)));if(!Array.isArray(a)||!a.length||!a.every(x=>valid(x.c)&&(!x.more||Object.values(x.more).every(y=>valid(y)&&Array.isArray(y.rows)))&&x.d?.length===docs.length&&x.d.every(y=>valid(y)&&Array.isArray(y.rows))))throw 1;let i=list.length;list.push(...a);$('dlg').close();choose(i)}catch{alert('Ungültige Anlagensicherung.')}}
-go(0)
+async function restore(input){try{let a=JSON.parse(await input.files[0].text()),valid=o=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.entries(o).every(([k,v])=>typeof v==='string'||(k==='rows'&&Array.isArray(v)&&v.length&&v.every(valid)));if(!Array.isArray(a)||!a.length||!a.every(x=>validProject(x)&&valid(x.c)&&(!x.more||Object.values(x.more).every(y=>valid(y)&&Array.isArray(y.rows)))&&x.d?.length===docs.length&&x.d.every(y=>valid(y)&&Array.isArray(y.rows))))throw 1;let i=list.length;list.push(...a);$('dlg').close();choose(i)}catch{alert('Ungültige Anlagensicherung.')}}
+choose(list[Number(localStorageSafe())]?Number(localStorageSafe()):0)
+function localStorageSafe(){try{return localStorage.getItem(lastKey)||0}catch{return 0}}
 let installer
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e})
 if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})

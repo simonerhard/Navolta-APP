@@ -41,9 +41,11 @@ function b64(bytes){let s='';for(let j=0;j<bytes.length;j+=8192)s+=String.fromCh
 function mimeText(s){return b64(new TextEncoder().encode(s))}
 function eml(sub,body,parts){
  let bound='BBU_'+Date.now(),cr='\r\n',encode=t=>'=?UTF-8?B?'+mimeText(t)+'?=',lines=['X-Unsent: 1','To: '+addr,'Subject: '+sub.match(/.{1,14}/gu).map(encode).join(cr+' '),'MIME-Version: 1.0','Content-Type: multipart/mixed; boundary="'+bound+'"','', '--'+bound,'Content-Type: text/plain; charset=utf-8','Content-Transfer-Encoding: base64','',...mimeText(body).match(/.{1,76}/g)]
- for(let [name,type,buf] of parts){let fname=name.replace(/[^A-Za-z0-9._-]/g,'_');lines.push('--'+bound,'Content-Type: '+type+'; name="'+fname+'"','Content-Disposition: attachment; filename="'+fname+'"','Content-Transfer-Encoding: base64','',...(b64(buf).match(/.{1,76}/g)||[]))}
+ let used=new Set()
+ for(let [name,type,buf] of parts){let base=name.replace(/[^A-Za-z0-9._-]/g,'_'),fname=base,n=1;while(used.has(fname.toLowerCase()))fname=(++n)+'_'+base;used.add(fname.toLowerCase());lines.push('--'+bound,'Content-Type: '+type+'; name="'+fname+'"','Content-Disposition: attachment; filename="'+fname+'"','Content-Transfer-Encoding: base64','',(b64(buf).match(/.{1,76}/g)||[]).join(cr))}
  return lines.concat('--'+bound+'--','').join(cr)}
 function output(mail){
+ if(!jump())return;checkpoint(mail?"Outlook vorbereitet":"PDF erstellt",true)
  let name=subject().replace(/[^A-Za-z0-9äöüÄÖÜ_.-]+/g,'_').slice(0,150)
  if(!mail)return download(new Blob([pdf()],{type:'application/pdf'}),name+'.pdf')
  let missing=['Anlage / Apparatur','Gebäude','Raum'].filter(t=>!p.c[t]?.trim())
