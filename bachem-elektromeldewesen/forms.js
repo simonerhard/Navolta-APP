@@ -2,7 +2,7 @@ const checkPoints={"0":{"Z22":[419.6,315.8],"AE22":[498.9,315.8],"C25":[79.7,346
 const exPositions=[[67.43, 3.8, [97.99, 103.24, 108.49, 115.29, 122.08, 127.33, 136.08, 144.84, 155.56, 169.77, 182.04, 190.8, 199.55, 211.81, 220.57, 227.37, 239.41, 248.16, 267.64, 278.35, 285.15, 297.19, 302.44, 309.24, 317.58, 325.92, 340.14, 354.37, 364.67, 376.93, 387.24, 395.58, 405.88, 416.19, 429.78, 440.08, 448.84, 455.63, 462.43, 469.23, 477.57, 485.91, 494.26, 509.8, 518.56]], [52.59, 4.1, [84.92, 90.47, 96.02, 103.2, 110.39, 115.94, 125.19, 134.45, 145.78, 157.1, 166.35, 175.61, 181.16, 186.71, 192.26, 197.81, 204.99, 217.72, 223.27, 232.52, 253.11, 264.44, 271.62, 284.36, 289.9, 297.09, 305.91, 320.94, 335.98, 346.87, 359.83, 370.73, 379.55, 388.37, 402.74, 413.62, 422.88, 430.07, 437.25, 444.44, 453.26, 462.08, 470.9, 485.27, 501.7, 510.96, 516.51]], [59.3, 5.7, [107.04, 119.44, 131.84, 144.23, 154.33, 164.43, 176.82, 186.92, 197.02, 218.14, 236.98, 258.72, 280.46, 288.26, 296.06, 306.15, 326.35, 338.74, 348.84, 358.94, 371.33, 389.55, 407.77, 417.87, 425.67, 438.67, 453.98, 466.38, 478.78, 501.87, 514.89]], [54.86, 4.6, [91.51, 97.8, 104.1, 112.26, 122.27, 130.43, 136.72, 147.22, 157.74, 170.59, 183.45, 193.95, 204.47, 210.76, 218.92, 227.07, 233.37, 241.53, 251.54, 259.7, 267.85, 282.3, 288.6, 299.1, 322.47, 335.33, 343.49, 357.94, 364.24, 372.39, 382.41, 399.47, 416.54, 428.9, 441.27, 451.28, 467.59, 479.95, 500.96, 511.47, 517.77]], [66.46, 7.5, [125.83, 136.03, 149.23, 162.44, 172.63, 189.65, 206.65, 216.85, 237.24, 250.45, 278.09, 305.71, 321.92, 338.13, 354.34, 370.55, 383.76, 393.96, 410.98, 434.8, 454.81, 485.03, 502.03]]]
 async function originalPDF(draft=false){
  overflowNotes=[]
- const withDetails=$('includeDetails').checked
+ let used=new Set(),placed=[]
  const {PDFDocument,StandardFonts}=PDFLib
  const src=await PDFDocument.load(await (await fetch('Formulare.pdf')).arrayBuffer())
  const out=await PDFDocument.create(),font=await out.embedFont(StandardFonts.Helvetica)
@@ -16,7 +16,7 @@ async function originalPDF(draft=false){
  }
  if([3,4].includes(k))for(let j=0;j<rows.length;j+=18)ids.push(k===3?5:8)
  if(!ids?.length)throw Error('Bitte Dokumenttyp wählen.')
- let page,extra=overflowNotes,done=new Set(),all=sections(),idNow
+ let page,extra=overflowNotes,done=new Set(),idNow
  function put(x,y,w,t,size=8,count=1,step=13){
  if(!t?.trim())return
  let s=t.trim().replace(/^(\d{4})-(\d\d)-(\d\d)$/,'$3.$2.$1').replace(/Ω/g,'Ohm').replace(/\s+/g,' ')
@@ -24,7 +24,7 @@ async function originalPDF(draft=false){
  let width=v=>font.widthOfTextAtSize(v,size)
  for(let j=0;j<count&&s;j++){
  let v=s.slice(0,Math.ceil(w*5/size)+4)
- if(j===count-1&&width(v)>w)size=Math.max(size*.81,size*w/width(v))
+ if(j===count-1&&width(v)>w)size=Math.max(Math.min(4,size),size*w/width(v))
  let lo=0,hi=v.length
  while(lo<hi){let mid=Math.ceil((lo+hi)/2);if(width(v.slice(0,mid))<=w)lo=mid;else hi=mid-1}
  v=v.slice(0,lo)
@@ -35,14 +35,14 @@ async function originalPDF(draft=false){
  v+='…'
  }else if(v.lastIndexOf(' ')>0)v=v.slice(0,v.lastIndexOf(' '))
  }
- page.drawText(v,{x,y:page.getHeight()-y-j*step,size,font})
+ placed.push([x,y+j*step-size,width(v)+x,y+j*step+size*.2,t]);page.drawText(v,{x,y:page.getHeight()-y-j*step,size,font})
  s=s.slice(v.length).trimStart()
  }
  }
  function fieldsAt(o,m){for(let [name,[x,y,w,z,l,h]] of Object.entries(m)){put(x,y,w,o[name],z,l,h);done.add(name)}}
  function orders(x,y,w,h){fieldsAt(c,{'Auftrags-Nr. Besteller':[x,y,w],'Auftrags-Nr. Installateur':[x,y+h,w],'Laufnummer Netzbetreiber':[x,y+h*2,w]})}
  function cross(x,y,r=2.45){
- const h=page.getHeight()-y
+ placed.push([x-r,y-r,x+r,y+r,"X"]);const h=page.getHeight()-y
  for(let sign of [-1,1])page.drawLine({start:{x:x-r,y:h-r*sign},end:{x:x+r,y:h+r*sign},thickness:r<2?.65:1.1})
  }
  function tick(key,test=true){let pt=checkPoints[idNow]?.[key];if(test&&pt)cross(...pt,idNow===1||idNow===2?1.17:2.4)}
@@ -50,7 +50,7 @@ async function originalPDF(draft=false){
  function address(t,x,y,w,h){let [street,...city]=(t||'').split(',');put(x,y,w,street);put(x,y+h,w,city.join(', '))}
  const names=['Anlage / Apparatur','Gebäude','Raum','Stockwerk']
  for(let [j,id] of ids.entries()){
- ;[page]=await out.copyPages(src,[id]);out.addPage(page);idNow=id;if(j===0||![5,8,9,14].includes(id))print8(page,id,put,cross)
+ ;[page]=await out.copyPages(src,[id]);out.addPage(page);idNow=id;placed=[]
  if(id===0||id===6){
  let si=id===6,u=si?1:0
  orders(457-10*u,34+3*u,90,17)
@@ -102,7 +102,7 @@ async function originalPDF(draft=false){
  put(93,83,98,firm,5);put(108,90,184,loc,5);put(85,97,106,c.Adresse?.split(',')[0],5);put(293,97,41,c.Adresse?.split(',')[1],5)
  ;[d['VNB Objekt-Nr.'],d['VNB TAG-Nr.'],d.Netzbetreiber].forEach((v,i)=>put(401,77+i*7,137,v,5))
  }
- if(id===3)put(54,123,480,[loc,d['Bemerkungen zum Anschluss']].filter(Boolean).join(' / '),6,6,7)
+ if(id===1&&d.Inbetriebnahme)put(420,205.6,120,d.Inbetriebnahme,5);if(id===3)put(54,123,480,[loc,d['Bemerkungen zum Anschluss'],info9(d,'Anschluss;Blindstromkompensation;Max. Einspeisung (kW);Netzbezug (kVA);Lastmanagement;Netzparallelbetrieb / Inselbetrieb;Regelung / Schnittstelle'),...rows.map(r=>info9(r,'Geräteart;Anzahl;Phasen / Spannung;Betriebsart;Scheinleistung (kVA);Nennstrom (A);Anlaufstrom (A);Kapazität (kWh);Weitere Gerätedaten'))].filter(Boolean).join(' / '),6,6,7)
  let counts=[0,0,0,0,0]
  for(let r of rows){
  const t=r.Geräteart||'',g=/speicher|batterie/i.test(t)?3:/lade|wallbox/i.test(t)?4:/pv|solar|photovoltaik|erzeug/i.test(t)?1:/wärme|heiz|kälte|^wp$/i.test(t)?0:2
@@ -139,10 +139,10 @@ async function originalPDF(draft=false){
  put(60,178,130,ref,7);put(2,191,189,room);put(2,203,189,d['Messgerät / Seriennummer'],7);put(42,496,194,d.Prüfperson);put(351,496,165,c.Fachkundiger);put(619,496,163,c['Kontrollberechtigte Person'])
  rows.slice(j*18,j*18+18).forEach((r,i)=>{
  let y=215+i*12.45
- put(2,y,190,[r['Stromkreis / Abgang'],r.Beurteilung].filter(Boolean).join(' / '),7);if(!rv8('R'+(i+19)))put(196,y,25,floor,6);put(224,y,42,r['Schutzorgan / In'],6);put(270,y,46,r['Leitung / Querschnitt'],6);if(!rv8('Y'+(i+19)))put(321,y,25,a['Nennspannung (V)'],6)
+ put(2,y,190,[r['Stromkreis / Abgang'],r.Beurteilung,r['Zs (Ω)']&&'Zs '+r['Zs (Ω)']+' Ohm',r.Bemerkung].filter(Boolean).join(' / '),7);if(!rv8('R'+(i+19)))put(196,y,25,floor,6);put(351,y,46,r['Schutzorgan / In'],6);put(470,y,28,r['Ik (A)'],6);put(270,y,46,r['Leitung / Querschnitt'],6);if(!rv8('Y'+(i+19)))put(321,y,25,r['Prüfspannung (V)']||a['Nennspannung (V)'],6)
  put(592,y,15,r['Riso (MΩ)'],6);put(689,y,21,r['RPE (Ω)'],6)
  let rcd=r['RCD (mA / ms)']?.split('/')
- if(rcd?.length===2){put(650,y,15,rcd[0],6);put(670,y,15,rcd[1],6)}
+ if(rcd?.length){put(650,y,15,rcd[0],6);put(670,y,15,rcd[1],6)}
  put(730,y,39,d.Prüfdatum,6)
  })
  }
@@ -157,7 +157,7 @@ async function originalPDF(draft=false){
  })
  }
  if(id===9||id===14){
- rows.slice(j*18,j*18+18).forEach((r,i)=>{let y=228+i*13.35;put(2,y,204,[r.Bezeichnung,r.Beurteilung,r['Istwert mit Einheit']].filter(Boolean).join(' / '),7);put(210,y,26,floor,6);put(id===9?665:667,y,43,d.Prüfdatum,6)})
+ rows.slice(j*18,j*18+18).forEach((r,i)=>{let y=228+i*13.35;put(2,y,204,[r.Bezeichnung,r['Referenz / Foto'],r['Sollwert mit Einheit'],r['Istwert mit Einheit'],r.Beurteilung,r.Beschreibung].filter(Boolean).join(' / '),7);put(210,y,26,floor,6);put(id===9?665:667,y,43,d.Prüfdatum,6)})
  put(42,530,165,d.Prüfperson,7)
  }
  if(id===9){
@@ -182,7 +182,7 @@ async function originalPDF(draft=false){
  const batch=rows.slice(9*j,9*j+9)
  batch.forEach((r,i)=>{
  const y=406+i*19
- ;['Bezeichnung','Referenz / Foto','Sollwert mit Einheit','Istwert mit Einheit','Beurteilung'].forEach((t,q)=>put([72,199,293,382,468][q],y,[121,88,83,80,80][q],r[t],8))
+ ;['Bezeichnung','Referenz / Foto','Sollwert mit Einheit','Istwert mit Einheit','Beurteilung'].forEach((t,q)=>q===1&&d["foto"+(j*9+i)]?null:put([72,199,293,382,468][q],y,[121,88,83,80,80][q],r[t],8))
  })
  put(71,607,476,batch.map((r,i)=>r.Beschreibung?(i+1+j*9)+'. '+r.Beschreibung:'').filter(Boolean).join('   /   '),8.4,6,14)
  let result=['Ohne festgestellte Mängel','Mängel festgestellt','Nachprüfung offen','Mängel behoben'].indexOf(d.Ergebnis)
@@ -201,14 +201,9 @@ async function originalPDF(draft=false){
  let g=['1','2','3'].indexOf(r.Priorität?.charAt(0)),i=groups[g]++
  if(g<0||Math.floor(i/[1,8,1][g])!==j)continue;i%=[1,8,1][g]
  let y=[142,187,568][g]+i*30.6
- put(58,y,30,floor,5);put(92,y,50,r['Ort / Betriebsmittel'],5);put(146,y,96,[r.Mangel,r.Massnahme,r.Zuständigkeit,r.Frist].filter(Boolean).join(' / '),5,g?4:1,6);put(246,y,25,r['Behoben am'],4.4)
+ put(58,y,30,floor,5);put(92,y,50,r['Ort / Betriebsmittel'],5);put(146,y,96,[r.Mangel,r.Massnahme,r.Zuständigkeit,r.Frist,r['Nachweis / Visum']].filter(Boolean).join(' / '),5,g?4:1,6);put(246,y,25,r['Behoben am'],4.4)
  }
  }
- }
- if(k===11&&id<34&&![9,14].includes(id)){
- let space={10:[58,800,490],11:[58,800,490],12:[20,578,780],13:[20,578,780],15:[53,808,480],16:[217,822,755],17:[57,815,490],18:[52,778,480],19:[15,579,801],20:[57,811,475],21:[57,215,465],22:[63,724,474],23:[37,812,508],30:[53,808,484],32:[53,808,484],33:[53,808,484]}[id]
- if(space){const [x,y,w]=space;put(x,y,w,[loc,d.Prüfdatum,d.Prüfperson,d.Ergebnis].filter(Boolean).join('   /   '),7.3)
- put(x,y+11,w,rows.map(r=>[r.Bezeichnung,r['Sollwert mit Einheit'],r['Istwert mit Einheit'],r.Beurteilung].filter(Boolean).join(' · ')).join('   /   '),7.3)}
  }
  if(id===10||id===11){
  put(463,69,78,job)
@@ -222,33 +217,45 @@ async function originalPDF(draft=false){
  }}
  if(id===14){orders(668,76,144,20);put(335,96,160,building);put(357,116,140,asset);put(3,190,202,ref);put(3,202,202,room)}
  if(id===15){orders(446,94,77,13.5);put(145,183,369,loc);put(81,197,97,building);put(214,197,52,room);put(314,197,42,floor);put(424,197,94,asset)}
- if(id===16){page.drawRectangle({x:919,y:page.getHeight()-115,width:16,height:16,color:PDFLib.rgb(1,1,1)});put(885,110,36,job);put(478,207,480,asset)}
+ if(id===16){put(885,110,36,job);put(478,207,480,asset)}
  if(id===17){put(453,65,91,job);put(101,128,188,c.Auftraggeber);put(363,128,168,firm);put(340,193,188,asset);address(c['Adresse Installationsfirma'],361,143,169,14)}
  if(id===18){put(60,259,193,ref);put(271,259,193,asset)}
  if(id===19){orders(737,50,86,21);put(321,70,175,building)}
  if(id===22){
- orders(378,30,74,14);put(143,107,302,loc);put(94,119,78,building,6);put(201,119,31,room,6);put(284,119,31,floor,6);put(367,119,81,asset,6)
- put(119,146,122,c.Eigentümer,7);put(319,146,130,c.Auftraggeber,7);address(c.Adresse,121,179,84,11)
- put(119,218,124,firm,7);put(316,218,134,c.Kontrollorgan,7);put(188,207,54,c['Telefon / E-Mail'],6);put(389,207,60,c['Kontakt Kontrollorgan'],6);put(330,311,121,d['Messgerät / Seriennummer'],7)
+ let values={...auto8(),H22:c['Installateur-Nr.'],O27:d.Prüfnummer,O28:d.Prüfdatum}
+ for(let [key,val] of Object.entries(values)){
+ if(!val||['K38','AA38','U30','AI30','AO35'].includes(key))continue
+ if(rv8(key)&&val!==rv8(key))throw Error('Doppelte Angabe in '+key)
+ text9(page,font,rect9(id,key),val,7,'left',key);used.add(key)
+ }
  tick('K38',d.Ergebnis==='Ohne festgestellte Mängel');tick('AA38',d.Ergebnis==='Mängel behoben')
  }
  if(id===23){
  put(86,93,26,building,5);put(86,100,26,room,5);put(86,115,26,floor,5);put(86,130,26,asset,5);put(255,100,34,ref,5);put(255,85,34,c.Sachbearbeitung,5);put(255,78,34,d.Prüfdatum,5)
  }
  if(id>=24&&id<=28){
- let [y,z,ys]=exPositions[id-24],scale=[1,1.05,1.48,1.2,1.94][id-24],pos=v=>36+(v-36)*scale
- put(pos(66),y,97*scale,d.Prüfnummer,z);put(pos(66),y+7.6*scale,97*scale,d.Prüfperson,z);put(pos(66),y+15.2*scale,97*scale,c.Kontrollorgan,z)
- put(pos(186),y,51*scale,d.Prüfdatum,z);put(pos(186),y+7.5*scale,51*scale,room+' / '+asset,z)
- put(pos(272),y,23*scale,building,z);put(pos(272),y+7.5*scale,22*scale,d['Zone Gas / Staub'],z)
- let m=0;checks[plan()].forEach((t,i)=>{if(!isHeading(t)){let y=ys[m++];put(pos(167),y,16*scale,d[plan()+i],z*.94);put(pos(187),y,49*scale,d[plan()+i+' Notiz'],z*.94)}})
+ let z=exPositions[id-24][1],h=[9,73,140,187,247][id-24]
+ for(let [col,values] of [['B',[d.Prüfnummer,d.Prüfperson,c.Kontrollorgan]],['D',[d.Prüfdatum,[room,asset].filter(Boolean).join(' / ')]],['F',[building,d['Zone Gas / Staub']]]]){
+ values.forEach((v,n)=>{if(!v)return
+ let a=col+(h+n)
+ if(rv8(a)&&rv8(a)!==v)throw Error('Doppelte Angabe in '+a)
+ used.add(a);text9(page,font,rect9(id,a),v,z,'left',a)})
  }
+ let m=0,keys=exRows9(id)
+ checks[plan()].forEach((t,i)=>{if(!isHeading(t)){
+ let n=keys[m++].slice(1)
+ for(let [a,v] of [['C'+n,d[plan()+i]],['D'+n,d[plan()+i+' Notiz']]])if(v){
+ if(rv8(a)&&rv8(a)!==v)throw Error('Doppelte Eingabe im Prüfpunkt '+t)
+ text9(page,font,rect9(id,a),v,z*.94,'center',t);used.add(a)
  }
- 
- await supplement8(out,font)
- if(withDetails){
- const annex=await PDFDocument.load(pdf(all))
- for(let q of await out.copyPages(annex,annex.getPageIndices()))out.addPage(q)
+ }})
  }
+ print9(page,id,font,put,cross,used,j)
+ fields9(page,id,font,placed,used)
+ }
+ let missing=Object.keys(zfields8()).filter(a=>!used.has(a))
+ if(missing.length)throw Error('Kein Druckfeld für '+missing.join(', ')+'. Bitte Eingabe im Excel-Blatt prüfen.')
+ await placeImages9(out,font)
  if(draft)for(let q of out.getPages())q.drawText('ENTWURF',{x:10,y:10,size:10,font,color:PDFLib.rgb(.78,.16,.08)})
  out.setTitle((draft?'Entwurf – ':'')+subject());return out.save()
 }

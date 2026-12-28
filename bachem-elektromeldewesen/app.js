@@ -37,9 +37,9 @@ function variant(name){checkpoint('Typ gewechselt');attempt=false;
  p.more[id]=d
  let fallback={Status:'Entwurf',rows:[{}],[group]:name}
  d=p.d[k]=p.more[k+'_'+name]||fallback
- rows=d.rows;files=[];$('includeDetails').checked=false;$('attach').value='';showFiles();render();save();if(k===11)$('form').querySelector('[data-name=Dokumenttyp]')?.scrollIntoView({block:'start'})
+ rows=d.rows;files=[];$('attach').value='';showFiles();render();save();if(k===11)$('form').querySelector('[data-name=Dokumenttyp]')?.scrollIntoView({block:'start'})
 }
-function go(i){checkpoint('Formular gewechselt');attempt=false;k=i;p=list[idx];d=p.d[k];doc=docs[k];rows=d.rows;files=[];$('includeDetails').checked=false;$('attach').value='';showFiles();render();save();window.scrollTo(0,0)}
+function go(i){checkpoint('Formular gewechselt');attempt=false;k=i;p=list[idx];d=p.d[k];doc=docs[k];rows=d.rows;files=[];$('attach').value='';showFiles();render();save();window.scrollTo(0,0)}
 function showFiles(){
  $('dropMsg').textContent=''
  $('size').textContent=files.length+' Beilage'+(files.length===1?'':'n')+' · '+(files.reduce((a,f)=>a+f.size,0)/1000000).toLocaleString('de-CH',{maximumFractionDigits:2})+' / 18 MB'
@@ -83,7 +83,7 @@ function render(){
  navigation();$('phase').textContent='Bubendorf   /   '+doc[1];$('title').textContent=doc[0]
  $('form').innerHTML=panel(6,'Anlagendaten',grid(common,'c')+'<hr><details><summary>Eigentümer, Installateur und Kontrollorgan</summary>'+grid(contacts,'c')+'</details>','<span class=pill id=pill>'+esc(d.Status)+'</span>')+
  panel(doc[2],['Installation','Anschlussdaten','Netzdaten'][k]||'Kontrollangaben',((k===10||k===11)?'<p style="margin-bottom:16px">Zuerst die Art auswählen. Jeder Typ hat eigene Eingaben und Beilagen werden beim Wechsel zurückgesetzt.</p>':'')+grid(doc[3]))+
- bar8()+(doc[4]&&!(k===11&&terminal8())?panel(11,doc[4]+' erfassen',rows.map((r,j)=>'<div class="line rowBtns"><strong>'+doc[4]+' '+(j+1)+'</strong>'+(rows.length>1?'<button onclick="rows.splice('+j+',1);change();render();save()">Entfernen</button>':'')+'</div>'+grid(doc[5],String(j))+'<hr>').join('')+'<button onclick="rows.push({});change();render();save()">＋ '+doc[4]+' hinzufügen</button>'):'')+questions()+panel(9,'Bearbeitung und Termine',grid(flow));decorate();photoPanel8();update8()}
+ bar8()+(doc[4]&&!(k===11&&terminal8())?panel(11,doc[4]+' erfassen',rows.map((r,j)=>'<div class="line rowBtns"><strong>'+doc[4]+' '+(j+1)+'</strong>'+(rows.length>1?'<button onclick="deleteRow9('+j+');change();render();save()">Entfernen</button>':'')+'</div>'+grid(doc[5],String(j))+'<hr>').join('')+'<button onclick="rows.push({});change();render();save()">＋ '+doc[4]+' hinzufügen</button>'):'')+questions()+panel(9,'Bearbeitung und Termine',grid(flow));decorate();photoPanel8();update8()}
 $('form').oninput=e=>{let {src,name}=e.target.dataset;if(!name)return;let o=src==='c'?p.c:src==='d'?d:rows[+src];if(name==='Prüfplan'||name==='Dokumenttyp'){variant(e.target.value);return}o[name]=e.target.value;change();if(name==='Status'){$('pill').textContent=d.Status;navigation()}save();if(name==='Prüfplan')render()}
 const closeBtn='<button onclick="$(&quot;dlg&quot;).close()">Schliessen</button>'
 function modal(s){$('dlg').innerHTML=s;$('dlg').showModal()}

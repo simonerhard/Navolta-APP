@@ -9,7 +9,7 @@ function persist(){
  }catch{$('saved').textContent=conflict?'Andere Sitzung geändert – Daten sichern':'Speicher voll oder gesperrt – Daten sichern';return false}
  return true
 }
-window.addEventListener('storage',ev=>{if(ev.key===key){conflict=true;$('saved').textContent='Andere Sitzung geändert – Daten sichern und neu laden'}})
+window.addEventListener('storage',ev=>{if(ev.key==='bbu.v1'&&typeof key!=='undefined'){conflict=true;$('saved').textContent='Andere Sitzung geändert – Daten sichern und neu laden'}})
 function checkpoint(why='Zwischenstand',force=false){
  clearTimeout(timer)
  if(!p||(!force&&!dirty))return

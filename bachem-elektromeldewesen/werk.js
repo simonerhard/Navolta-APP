@@ -3,7 +3,7 @@ const typ8=()=>k===11?d.Dokumenttyp:''
 const tab8=()=>k===11?(!typ8()?-1:typ8()==='Kontrollbericht'?20:register.findIndex(r=>r[3]===typ8())):[1,2,3,4,7,6,5,5,5,20,25][k]
 const floorKeys=Array.from({length:18},(_,y)=>Array.from({length:y<7?22:21},(_,x)=>col8(3+x*2)+(40+y)))
 const motKeys=[11,12,13,14,17,18,19,20,21],captions=['Schirmanschluss Frequenzumformer','Schirmanschluss Motor','Anschlussbrett Motor','PA Anschluss Motor']
-const terminal8=()=>[9,10,11,12,22,24].includes(tab8())
+const terminal8=()=>![8,13,15,26,27].includes(tab8())
 const ik8=()=>[9,11,12].includes(tab8())
 const map8=(i=tab8())=>i===9?['AI31','Spannung','AI32','AI33','R0','RL','AI35']:['13','14','17','18','15','19','21']
 const num8=s=>{s=String(s??'').trim().replace(',','.');return /^(?:\d+\.?\d*|\.\d+)$/.test(s)&&isFinite(+s)?+s:NaN}
@@ -92,10 +92,10 @@ function auto8(i=tab8()){
  if(i===8||i===13)Object.assign(a,{BE6:c['Auftrags-Nr. Installateur'],AC8:t,...(i===13?{AA6:b}:{})})
  if([4,7,8,13].includes(i))rows.slice(0,18).forEach((r,j)=>{
  const y=j+19,ex=i===8||i===13
- let z=ex?{A:[r.Bezeichnung,r.Beurteilung,r['Istwert mit Einheit']].filter(Boolean).join(' / '),R:c.Stockwerk,BE:dt}:{A:[r['Stromkreis / Abgang'],r.Beurteilung].filter(Boolean).join(' / '),R:c.Stockwerk,U:r['Schutzorgan / In'],W:r['Leitung / Querschnitt'],AZ:r['Riso (MΩ)'],BJ:r['RPE (Ω)'],BM:dt,BF:r['RCD (mA / ms)']?.split('/')[0],BH:r['RCD (mA / ms)']?.split('/')[1]}
+ let z=ex?{A:[r.Bezeichnung,r.Beurteilung,r['Istwert mit Einheit']].filter(Boolean).join(' / '),R:c.Stockwerk,BE:dt}:{A:[r['Stromkreis / Abgang'],r.Beurteilung].filter(Boolean).join(' / '),R:c.Stockwerk,AB:r['Schutzorgan / In'],AN:r['Ik (A)'],Y:r['Prüfspannung (V)']||p.d[0]['Nennspannung (V)'],W:r['Leitung / Querschnitt'],AZ:r['Riso (MΩ)'],BJ:r['RPE (Ω)'],BM:dt,BF:r['RCD (mA / ms)']?.split('/')[0],BH:r['RCD (mA / ms)']?.split('/')[1]}
  for(let [k,v] of Object.entries(z))if(v)a[k+y]=v
  })
- if(i===22){let g=floor8();Object.assign(a,{AO35:g.ok?g.avg:'',Y35:'',U30:d['Art der Kontrolle']==='Abnahmekontrolle'?'X':'',AI30:d['Art der Kontrolle']==='Periodische Kontrolle'?'X':'',K38:d.Ergebnis==='Ohne festgestellte Mängel'?'X':'',AA38:d.Ergebnis==='Mängel behoben'?'X':'',Y27:d['Messgerät / Seriennummer']})}
+ if(i===22){let g=floor8();Object.assign(a,{AO35:g.ok?g.avg:'',Y35:'',U30:d['Art der Kontrolle']==='Abnahmekontrolle'?'X':'',AI30:d['Art der Kontrolle']==='Periodische Kontrolle'?'X':'',K38:d.Ergebnis==='Ohne festgestellte Mängel'?'X':'',AA38:d.Ergebnis==='Mängel behoben'?'X':'',O27:d.Prüfnummer,O28:dt,Y27:d['Messgerät / Seriennummer']})}
  if(i===9||i===10)a={AJ2:j,N4:i===9?b:[t,s].filter(Boolean).join(' / '),...(i===9?{N5:r,N6:t,N7:s,D39:dt}:{})}
  if(i===11||i===12)a={C8:b,C9:t,C11:s,K8:b,K9:t,K11:s,F4:j,N4:j,B34:dt,J34:dt}
  if(i===24)for(let offset of [0,105,170]){let q=offset?'L':'M';Object.assign(a,{['D'+(10+offset)]:b,['D'+(11+offset)]:r,['D'+(13+offset)]:c.Stockwerk,['D'+(15+offset)]:t,[q+(8+offset)]:dt,[q+(9+offset)]:d.Prüfperson,[q+(11+offset)]:s})}
@@ -112,8 +112,8 @@ function grid8(){
  let a=col8(x)+y;if(skip.has(a))continue
  let [w,h]=m[a]||[1,1]
  for(let r=0;r<h;r++)for(let j=0;j<w;j++)if(j||r)skip.add(col8(x+j)+(y+r))
- let t=b.v[a],ctrl=b.b.includes(a),isAuto=a in auto
- let inner=sheetValue8(i,a)||(isAuto?'<span data-auto="'+a+'">'+esc(auto[a])+'</span>':ctrl?zinput(a,'checkbox'):t?esc(t):a in b.f?'<small title="'+esc(b.f[a])+'">ƒx</small>':zinput(a,numberKey8(a,i)?'num':i===24&&ex8.some(([r,n,id])=>a===(id<32?'M':'L')+r)?'date':'text'))
+ let t=b.v[a],ctrl=isBox9(i,a),isAuto=a in auto&&(!rv8(a)||rv8(a)===auto[a])
+ let inner=!isAuto&&(!t||ctrl)&&!(a in b.f)&&!rv8(a)&&!available9(a)?'<small>–</small>':sheetValue8(i,a)||(isAuto?'<span data-auto="'+a+'">'+esc(auto[a])+'</span>':ctrl?zinput(a,'checkbox'):t?esc(t):a in b.f?'<small title="'+esc(b.f[a])+'">ƒx</small>':zinput(a,numberKey8(a,i)?'num':i===24&&ex8.some(([r,n,id])=>a===(id<32?'M':'L')+r)?'date':'text'))
  out+='<td colspan='+w+' rowspan='+h+' title="'+a+'" class="'+(isAuto?'auto8':t?'heading8':'')+'">'+inner+'</td>'
  }
  out+='</tr>'
@@ -121,6 +121,7 @@ function grid8(){
  return out+'</tbody></table>'
 }
 function sheetValue8(i,a){
+ if(rv8(a)&&!available9(a))return zinput(a)
  if(i===10&&['A6','W6','A24','W24'].includes(a))return '<small>Bild unter «Fotodokumentation» erfassen</small>'
  if(i===22&&/^A[ST](4[7-9]|5[0-7])$/.test(a))return '<small>–</small>'
  return ''
@@ -129,15 +130,15 @@ function show8(){
  let i=tab8()
  if(i<0)return alert('Bitte zuerst den Dokumenttyp wählen.')
  if(custom8(i))return draft8()
- modal('<div class=line><h2>'+esc(register[i][0])+'</h2>'+closeBtn+'</div><p>Weiss ist editierbar. Grün übernimmt Formularwerte. ƒx kennzeichnet Excel-Formeln. Zusätzliche Eingaben erscheinen im PDF als Zellliste, sofern kein Druckfeld zugeordnet ist.</p><div class=actions><button onclick="draft8()">PDF-Entwurf</button><button onclick="xlsx8()">Excel speichern</button><input id=goto8 placeholder="Zelle, z. B. C24" aria-label="Zelle suchen" style="max-width:160px"><button onclick="find8()">Gehe zu</button></div><div class="scroll8 book8">'+grid8()+'</div>')
+ modal('<div class=line><h2>'+esc(register[i][0])+'</h2>'+closeBtn+'</div><p>Weiss ist editierbar. Grün übernimmt Formularwerte. ƒx kennzeichnet Excel-Formeln. Ein Strich markiert Bereiche ohne Druckfeld.</p><div class=actions><button onclick="draft8()">PDF-Entwurf</button><button onclick="xlsx8()">Excel speichern</button><input id=goto8 placeholder="Zelle, z. B. C24" aria-label="Zelle suchen" style="max-width:160px"><button onclick="find8()">Gehe zu</button></div><div class="scroll8 book8">'+grid8()+'</div>')
  $('goto8').onkeydown=e=>{if(e.key==='Enter')find8()}
 }
 function find8(){let a=$('goto8').value.trim().toUpperCase(),t=$('dlg').querySelector('td[title="'+CSS.escape(a)+'"]');if(!t)return alert('Zelle nicht gefunden. Bei verbundenen Zellen die erste Adresse eingeben.');t.scrollIntoView({block:'center',inline:'center'});t.querySelector('input')?.focus();t.animate([{background:'#ffe385'},{background:'transparent'}],1800)}
 function bar8(){
  let i=tab8();if(i<0||k===10&&!plan())return ''
- return panel(0,esc(register[i][0]),'<div class=actions>'+(!custom8(i)?'<button onclick="show8()">Excel-Blatt ausfüllen</button><button onclick="xlsx8()">Excel speichern</button>':'')+'<button class=primary onclick="draft8()">PDF-Entwurf</button></div><small>'+(custom8(i)?'Ergänztes Formular direkt unten ausfüllen.':'Die Arbeitsmappe enthält die Zelleneingaben des aktuellen Blatts. Fotos sind im PDF verfügbar.')+'</small>')+special8()+(k===11?panel(9,'Fotodokumentation','<p>Fotos bleiben lokal in diesem Browser und werden direkt im PDF eingebettet. Die JSON-Sicherung enthält nur die Verweise.</p><div id=photos8></div>'):'')
+ return panel(0,esc(register[i][0]),'<div class=actions>'+(!custom8(i)?'<button onclick="show8()">Excel-Blatt ausfüllen</button><button onclick="xlsx8()">Excel speichern</button>':'')+'<button class=primary onclick="draft8()">PDF-Entwurf</button></div><small>'+(custom8(i)?'Ergänztes Formular direkt unten ausfüllen.':'Die Arbeitsmappe enthält die Zelleneingaben des aktuellen Blatts. Fotos sind im PDF verfügbar.')+'</small>')+special8()+([10,11].includes(k)?panel(9,'Fotodokumentation','<p>Fotos bleiben lokal in diesem Browser und werden direkt im PDF eingebettet. Die JSON-Sicherung enthält nur die Verweise.</p><div id=photos8></div>'):'')
 }
-function photos8(o=d){return Array.from({length:12},(_,j)=>j).filter(j=>o['foto'+j])}
+function photos8(o=d){return Object.keys(o).filter(t=>/^foto[0-9]+$/.test(t)&&o[t]).map(t=>Number(t.slice(4))).sort((a,b)=>a-b)}
 function mediaDB8(){
  return new Promise((res,rej)=>{let q=indexedDB.open('bbu-bilder',1);q.onupgradeneeded=()=>q.result.createObjectStore('bilder');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})
 }
@@ -145,11 +146,12 @@ async function media8(id,val){
  let db=await mediaDB8()
  return new Promise((res,rej)=>{let t=db.transaction('bilder',val===undefined?'readonly':'readwrite'),s=t.objectStore('bilder'),q=val===undefined?s.get(id):val===null?s.delete(id):s.put(val,id);t.oncomplete=()=>{db.close();res(q.result)};t.onabort=()=>{db.close();rej(t.error)}})
 }
-function photoPanel8(){
- let root=$('photos8');if(!root)return
- let motor=tab8()===10,used=photos8(),slot=Array.from({length:12},(_,i)=>i).find(i=>!used.includes(i)),list8=motor?[0,1,2,3]:used.concat(slot??[])
- root.innerHTML='<div class=gallery8>'+list8.map(i=>'<div class=card8><b>'+esc(motor?captions[i]:'Foto '+(i+1))+'</b>'+(d['foto'+i]?'<img id="img8'+i+'" alt="Foto lokal nicht verfügbar"><label>Beschriftung'+zinput('bild'+i)+'</label><button onclick="remove8('+i+')">Entfernen</button>':'<div class=actions>'+['Kamera','Bild auswählen'].map((t,j)=>'<label class=upload8>'+t+'<input type=file hidden accept="image/*" '+(j?'':'capture=environment')+' onchange="take8(this,'+i+')"></label>').join('')+'</div>')+'</div>').join('')+'</div>'
- for(let i of used){let img=$('img8'+i);media8(d['foto'+i]).then(blob=>{if(img&&blob){img.src=URL.createObjectURL(blob);img.onload=()=>URL.revokeObjectURL(img.src)}}).catch(()=>{})}
+function photoPanel8(){syncPhotos9()}
+function deleteRow9(j){
+ if(custom8(tab8()))for(let n=j;n<rows.length;n++)for(let t of ['foto','Z.bild']){
+ let v=d[t+(n+1)];if(v)d[t+n]=v;else delete d[t+n]
+ }
+ rows.splice(j,1)
 }
 async function take8(input,i){
  let file=input.files[0],o=d;if(!file)return
@@ -162,7 +164,7 @@ async function take8(input,i){
  d['foto'+i]=id;change();save();photoPanel8()
  }catch{alert('Bild konnte nicht gespeichert werden. Bitte JPEG oder PNG und lokalen Speicher prüfen.')}input.value=''
 }
-function remove8(i){if(confirm('Foto aus diesem Stand entfernen?')){delete d['foto'+i];setZ('bild'+i,'');change();save();photoPanel8();clean8()}}
+function remove8(i){if(confirm('Foto aus diesem Stand entfernen?')){delete d['foto'+i];setZ('bild'+i,'');setZ('punkt'+i,'');change();save();photoPanel8();clean8()}}
 async function clean8(){
  try{if(conflict)return;let db=await mediaDB8(),keep=JSON.stringify(list),q=db.transaction('bilder').objectStore('bilder').getAllKeys();q.onsuccess=()=>{db.close();for(let id of q.result)if(!keep.includes(id)&&!JSON.stringify(list).includes(id))media8(id,null)}}catch{}
 }
